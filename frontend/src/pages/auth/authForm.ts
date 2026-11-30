@@ -13,7 +13,7 @@ export const a11y = (id: string, error?: FieldError) => ({
 
 // Mirrors the backend register validators so most mistakes are caught before submitting.
 export const accountFields = z.object({
-  username: z.string().trim().min(2, 'Enter your full name').max(60, 'Keep it under 60 characters'),
+  username: z.string().trim().min(2, 'Enter your full name').max(60, 'Keep it under 60 characters').regex(/^[^<>{}[\]\\^`;]*$/, 'Name contains invalid characters'),
   email: z.string().trim().email('Enter a valid email address'),
   phone: z
     .string()

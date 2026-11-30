@@ -71,7 +71,7 @@ export const getAvailableSlots = async (req: AuthRequest, res: Response) => {
       ? await prisma.memberDetails.findFirst({ where: { userId, gymId: trainer.gymId, status: 'ACTIVE' }, select: { id: true } })
       : null;
     if (!member) {
-      return res.status(403).json({ error: 'You can only view trainers at your own gym' });
+      return res.status(403).json({ error: 'Your membership must be active at this trainer\'s gym to see slots' });
     }
 
     const taken = await prisma.booking.findMany({

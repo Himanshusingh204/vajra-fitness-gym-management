@@ -10,6 +10,7 @@ import { getEquipment, addEquipment, deleteEquipment } from '../api/equipment.ap
 import { getBranches, createBranch, deleteBranch, type GymBranch } from '../api/branch.api';
 import { getReferrals, createReferral, updateReferralStatus, getReferralStats } from '../api/referral.api';
 import TrainerInvites from '../components/gym-admin/TrainerInvites';
+import TrainerApplications from '../components/gym-admin/TrainerApplications';
 import { getGymAnalytics, getTrainerPerformance, type TrainerPerformance } from '../api/reports.api';
 import { getMyGymSubscription, getInvoices } from '../api/saas.api';
 import { localDateString } from '../utils/format';
@@ -2020,6 +2021,7 @@ const GymAdminDashboard = () => {
                 )}
               </div>
             </div>
+            {activeTab === 'trainers' && branch?.id && <TrainerApplications gymId={branch.id} />}
             {activeTab === 'trainers' && <TrainerInvites />}
           </div>
         )}
