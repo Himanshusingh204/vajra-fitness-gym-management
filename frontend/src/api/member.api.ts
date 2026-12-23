@@ -38,3 +38,15 @@ export const getMyGyms = async (): Promise<MyGym[]> => {
   const response = await api.get('/members/my-gyms');
   return response.data;
 };
+
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+  errors: { row: number; email: string | null; error: string }[];
+}
+
+export const importMembers = async (gymId: string, csv: string, planId?: string): Promise<ImportResult> =>
+  (await api.post(`/members/gym/${gymId}/import`, { csv, ...(planId ? { planId } : {}) })).data;
+
+export const getActivationLink = async (memberId: string): Promise<{ activationLink: string }> =>
+  (await api.post(`/members/${memberId}/activation-link`)).data;

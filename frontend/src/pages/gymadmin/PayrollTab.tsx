@@ -336,7 +336,7 @@ export default function PayrollTab({ gymId }: { gymId: string }) {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="table-stack w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-white/5">
                   <tr>
                     {['Employee', 'Period', 'Basic', 'Bonuses', 'Deductions', 'Net Pay', 'Status', 'Paid Date', 'Actions'].map((h) => (
@@ -347,20 +347,20 @@ export default function PayrollTab({ gymId }: { gymId: string }) {
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                   {payslips.map((p) => (
                     <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                      <td className="px-4 py-4">
+                      <td data-label="Employee" className="px-4 py-4">
                         <div className="font-semibold dark:text-white">{p.user?.username || '—'}</div>
                         <div className="text-xs text-[var(--color-muted)]">{p.user?.email}</div>
                       </td>
-                      <td className="px-4 py-4 whitespace-nowrap text-[var(--color-charcoal)]">{MONTH_NAMES[p.month - 1]} {p.year}</td>
-                      <td className="px-4 py-4 tabular-nums text-[var(--color-charcoal)]">₹{p.basicSalary.toLocaleString('en-IN')}</td>
-                      <td className="px-4 py-4 tabular-nums text-green-600">₹{p.bonuses.toLocaleString('en-IN')}</td>
-                      <td className="px-4 py-4 tabular-nums text-red-500">₹{p.deductions.toLocaleString('en-IN')}</td>
-                      <td className="px-4 py-4 tabular-nums font-semibold text-[var(--color-primary)]">₹{p.netPay.toLocaleString('en-IN')}</td>
-                      <td className="px-4 py-4">{payslipStatusBadge(p.status)}</td>
-                      <td className="px-4 py-4 whitespace-nowrap text-[var(--color-muted)]">
+                      <td data-label="Period" className="px-4 py-4 whitespace-nowrap text-[var(--color-charcoal)]">{MONTH_NAMES[p.month - 1]} {p.year}</td>
+                      <td data-label="Basic" className="px-4 py-4 tabular-nums text-[var(--color-charcoal)]">₹{p.basicSalary.toLocaleString('en-IN')}</td>
+                      <td data-label="Bonuses" className="px-4 py-4 tabular-nums text-green-600">₹{p.bonuses.toLocaleString('en-IN')}</td>
+                      <td data-label="Deductions" className="px-4 py-4 tabular-nums text-red-500">₹{p.deductions.toLocaleString('en-IN')}</td>
+                      <td data-label="Net Pay" className="px-4 py-4 tabular-nums font-semibold text-[var(--color-primary)]">₹{p.netPay.toLocaleString('en-IN')}</td>
+                      <td data-label="Status" className="px-4 py-4">{payslipStatusBadge(p.status)}</td>
+                      <td data-label="Paid Date" className="px-4 py-4 whitespace-nowrap text-[var(--color-muted)]">
                         {p.paidDate ? new Date(p.paidDate).toLocaleDateString('en-IN') : '—'}
                       </td>
-                      <td className="px-4 py-4">
+                      <td data-label="Actions" className="px-4 py-4">
                         <div className="flex items-center gap-3">
                           {p.status !== 'PAID' && (
                             <button

@@ -1,19 +1,17 @@
 import { useState } from 'react';
-import { useAuthStore } from '../store/useAuthStore';
-import DashboardSignOut from '../components/DashboardSignOut';
+import { Navigate, useOutletContext } from 'react-router';
+import AccountSettings from './AccountSettings';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMe } from '../api/auth.api';
 import { getGymMembers } from '../api/member.api';
 import { getGymAttendance, markAttendance } from '../api/staff.api';
-import { CalendarDays, Users, UserPlus, Search, CheckCircle2, Loader2, Menu, X } from 'lucide-react';
+import { UserPlus, Search, CheckCircle2, Loader2 } from 'lucide-react';
 import { localDateString } from '../utils/format';
 
 const StaffDashboard = () => {
-  const user = useAuthStore(state => state.user);
+  const activeTab = useOutletContext<string | undefined>();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('checkin');
   const [search, setSearch] = useState('');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const { data: me, isLoading: meLoading, isError: meError, refetch: refetchMe } = useQuery({
     queryKey: ['me'],
@@ -61,80 +59,10 @@ const StaffDashboard = () => {
     m.user?.email?.toLowerCase().includes(search.toLowerCase())
   );
 
-  const tabs = [
-    { id: 'checkin', label: 'Check-In', icon: UserPlus },
-    { id: 'attendance', label: "Today's Attendance", icon: CalendarDays },
-    { id: 'members', label: 'Member Lookup', icon: Users },
-  ];
+  if (!activeTab) return <Navigate to="/staff" replace />;
+  if (activeTab === 'account') return <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10"><AccountSettings /></div>;
 
   return (
-    <div className="dash min-h-screen bg-[var(--color-base)] lg:flex">
-      {/* Mobile top bar */}
-      <div className="lg:hidden flex items-center justify-between px-4 py-4 border-b border-[var(--color-border)] bg-[var(--color-surface)] sticky top-0 z-30">
-        <div className="min-w-0">
-          <h1 className="text-lg font-extrabold text-[var(--color-deepgray)] dark:text-white truncate">Staff Portal</h1>
-        </div>
-        <button
-          onClick={() => setSidebarOpen(true)}
-          aria-label="Open navigation menu"
-          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10 shrink-0"
-        >
-          <Menu className="w-6 h-6" />
-        </button>
-      </div>
-
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="p-6 border-b border-[var(--color-border)] flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="text-xl font-extrabold text-[var(--color-deepgray)] dark:text-white truncate">Staff Portal</h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
-              {user?.username}
-              {gymId && <> · {me?.staffDetails?.gym?.name}</>}
-            </p>
-          </div>
-          <button
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close navigation menu"
-            className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        <nav className="min-h-0 flex-1 overflow-y-auto p-4 space-y-0.5">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => { setActiveTab(id); setSidebarOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors duration-150 ${
-                activeTab === id
-                  ? 'bg-[var(--color-primary)] text-white'
-                  : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              <Icon aria-hidden="true" className="w-4 h-4 shrink-0" />
-              <span className="truncate">{label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="border-t border-[var(--color-border)] p-4">
-          <DashboardSignOut />
-        </div>
-      </aside>
-
-      <div className="flex-1 min-w-0">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
         <div aria-live="polite" className="sr-only">{checkinAnnouncement}</div>
         {meLoading && <p>Loading your staff profile…</p>}
@@ -278,8 +206,6 @@ const StaffDashboard = () => {
           </div>
         )}
       </div>
-      </div>
-    </div>
   );
 };
 

@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useMemo, memo } from 'react';
 import type { ChartSeries, ChartConfig } from './types';
 import { drawYAxis, drawEmpty } from './axis';
+import { labelStep, useChartWidth } from './useChartWidth';
 
 interface LineChartProps {
   series: ChartSeries[];
@@ -26,7 +27,6 @@ const LineChartImpl: React.FC<LineChartProps> = ({
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const {
-    width = 600,
     height = 300,
     padding = DEFAULT_PADDING,
     showGrid = true,
@@ -37,6 +37,7 @@ const LineChartImpl: React.FC<LineChartProps> = ({
     colors = DEFAULT_COLORS,
     fitAxis = false,
   } = config;
+  const width = useChartWidth(svgRef, config.width ?? 600);
 
   const pad = useMemo(
     () => ({ top: padding.top, right: padding.right, bottom: padding.bottom, left: padding.left }),
@@ -133,7 +134,7 @@ const LineChartImpl: React.FC<LineChartProps> = ({
       if (animate) {
         linePath.style.strokeDasharray = String(linePath.getTotalLength());
         linePath.style.strokeDashoffset = String(linePath.getTotalLength());
-        linePath.style.animation = 'dash 1s ease-out forwards';
+        linePath.style.animation = 'chart-draw 1s ease-out forwards';
       }
       svg.appendChild(linePath);
 
@@ -148,7 +149,7 @@ const LineChartImpl: React.FC<LineChartProps> = ({
           circle.setAttribute('stroke-width', '2');
           if (animate) {
             circle.style.opacity = '0';
-            circle.style.animation = `popIn 0.3s ease-out ${0.3 + i * 0.1}s forwards`;
+            circle.style.animation = `chart-show 0.3s ease-out ${0.3 + i * 0.1}s forwards`;
           }
           svg.appendChild(circle);
         });
@@ -163,6 +164,7 @@ const LineChartImpl: React.FC<LineChartProps> = ({
       labelsGroup.setAttribute('text-anchor', 'middle');
 
       series[0].data.forEach((d, i) => {
+        if (i % labelStep(series[0].data.length, chartWidth) !== 0) return;
         const x = xScale(i);
         const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         text.setAttribute('x', String(x));
@@ -173,16 +175,6 @@ const LineChartImpl: React.FC<LineChartProps> = ({
       svg.appendChild(labelsGroup);
     }
 
-    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-    style.textContent = `
-      @keyframes dash {
-        to { stroke-dashoffset: 0; }
-      }
-      @keyframes popIn {
-        to { opacity: 1; }
-      }
-    `;
-    svg.appendChild(style);
   }, [series, width, height, pad, showGrid, showLabels, showPoints, showArea, animate, colors, fitAxis]);
 
   return (

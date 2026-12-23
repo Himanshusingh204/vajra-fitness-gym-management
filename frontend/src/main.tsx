@@ -5,6 +5,7 @@ import './index.css';
 import App from './App.tsx';
 import { useAuthStore } from './store/useAuthStore';
 import { reportWebVitals } from './utils/reportWebVitals';
+import { setupBotId } from './utils/botid';
 
 // Restore persisted theme before first paint
 const stored = localStorage.getItem('vf-theme');
@@ -29,6 +30,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+setupBotId();
 
 // Restore an existing httpOnly refresh-token session on startup (no token is
 // persisted in localStorage, so a refresh cookie is the only thing that can

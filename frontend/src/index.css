@@ -127,6 +127,17 @@
   }
 }
 
+/* Height the floating navbar takes; --nav-offset is what is on screen right now. */
+:root {
+  --nav-height: 5.25rem;
+  --nav-offset: 0px;
+}
+
+/* Hero photos run up behind the glass navbar. Outside the layers so it beats the padding utility. */
+main:has(.under-nav) {
+  padding-top: 0;
+}
+
 /* Components */
 @layer components {
   /* ---------- Buttons ---------- */
@@ -182,6 +193,32 @@
     @apply bg-[var(--color-surface)] border border-[var(--color-border)] shadow-md;
   }
 
+  /* Frosted glass for the navbar and other bars that content scrolls behind. */
+  .glass-nav {
+    background: color-mix(in srgb, var(--color-surface) 76%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgb(255 255 255 / 0.55);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 0 0 1px rgb(0 0 0 / 0.04), 0 12px 32px -16px rgb(0 0 0 / 0.28);
+  }
+  [data-theme="dark"] .glass-nav {
+    border-color: rgb(255 255 255 / 0.12);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 12px 32px -16px rgb(0 0 0 / 0.8);
+  }
+  /* Same glass, less see-through, for menus that sit over text. */
+  .glass-menu {
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  }
+  .glass-bar {
+    background: color-mix(in srgb, var(--color-surface) 75%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border-bottom: 1px solid var(--color-border);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-nav, .glass-bar { background: var(--color-surface); }
+  }
+
   /* ---------- Typography helpers ---------- */
   .display {
     @apply font-display uppercase tracking-wide text-[var(--color-deepgray)] dark:text-white;
@@ -219,6 +256,14 @@
    Keyframe animations (used sparingly; reveal-on-scroll is
    handled by the Reveal component with transition transforms)
    ============================================================ */
+/* Shared by the SVG charts. Kept here because keyframe names are global. */
+@keyframes chart-draw { to { stroke-dashoffset: 0; } }
+@keyframes chart-show { to { opacity: 1; } }
+@keyframes chart-area { to { opacity: 0.15; } }
+@keyframes chart-scale { to { transform: scale(1); } }
+@keyframes chart-grow-y { to { transform: scaleY(1); } }
+@keyframes chart-grow-x { to { transform: scaleX(1); } }
+
 @keyframes float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-14px); }
@@ -279,22 +324,6 @@
     animation-timeline: scroll(root);
     animation-range: 0 700px;
   }
-  /* Gym page photos grow in as they enter and dim as they leave. */
-  .scroll-photo {
-    animation: photo-in linear both, photo-out linear both;
-    animation-timeline: view(), view();
-    animation-range: entry 0% cover 35%, exit 0% exit 100%;
-  }
-  /* Words light up one after another; --i sets each word's turn. */
-  .scrub-word {
-    opacity: 0.15;
-    animation: word-on linear both;
-    animation-timeline: view();
-    animation-range: cover calc(10% + var(--i) * 1%) cover calc(14% + var(--i) * 1%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .scroll-photo, .scrub-word { animation: none; opacity: 1; }
 }
 @keyframes photo-in { from { transform: scale(0.85); } to { transform: scale(1); } }
 @keyframes photo-out { to { opacity: 0.25; } }
@@ -305,7 +334,7 @@
 /* Route/tab content entrance — used by PageTransition and content panels.
    Staggered via animation-delay with the .stagger utility on parents. */
 .animate-page {
-  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .stagger > * {
   animation: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -387,6 +416,10 @@
   --color-purple-700: var(--color-steel);
 }
 
+/* In dark mode gray-300 is used for text, not borders. */
+[data-theme="dark"] .dash {
+  --color-gray-300: var(--color-charcoal);
+}
 .dash table {
   border-collapse: collapse;
 }
@@ -401,6 +434,45 @@
     linear-gradient(to left, var(--color-surface) 30%, transparent) right center / 24px 100% no-repeat local,
     radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.22), transparent) left center / 10px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.22), transparent) right center / 10px 100% no-repeat scroll;
+}
+/* On phones a wide table becomes one card per row; data-label repeats the column name. */
+@media (max-width: 639px) {
+  .dash table.table-stack,
+  .dash .table-stack tbody,
+  .dash .table-stack tr,
+  .dash .table-stack td {
+    display: block;
+    width: 100%;
+  }
+  .dash .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dash .table-stack tr {
+    padding: 0.875rem 1rem;
+  }
+  .dash .table-stack td[data-label] {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.3rem 0;
+    justify-items: start;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .dash .table-stack td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .dash .overflow-x-auto:has(> .table-stack) {
+    background: none;
+  }
 }
 .dash tbody tr {
   transition: background-color 0.15s ease;
@@ -422,21 +494,6 @@
 }
 .gym-site-tabs::-webkit-scrollbar {
   display: none;
-}
-
-/* Gym cover photo settles from a slight zoom as the page scrolls past it. */
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .gym-hero-photo {
-      animation: gym-hero-settle linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 600px;
-    }
-  }
-}
-@keyframes gym-hero-settle {
-  from { transform: scale(1.08); }
-  to { transform: scale(1); }
 }
 
 /* Auth pages: fields rise in one after another. */

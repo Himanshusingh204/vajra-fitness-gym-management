@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, CalendarDays, ClipboardList, Dumbbell, TrendingUp, Users, Wallet } from 'lucide-react';
+import { Calendar, CalendarDays, ClipboardList, Dumbbell, TrendingUp, UserCircle, Users, Wallet } from 'lucide-react';
 import DashboardShell from '../components/shell/DashboardShell';
 import { useAuthStore } from '../store/useAuthStore';
 import { getMe } from '../api/auth.api';
@@ -27,6 +27,9 @@ export default function TrainerLayout() {
         ] },
         { label: 'Money', links: [
           { to: '/trainer/earnings', id: 'earnings', label: 'Earnings', icon: Wallet },
+        ] },
+        { label: 'You', links: [
+          { to: '/trainer/account', id: 'account', label: 'Account', icon: UserCircle },
         ] },
       ]}
     />

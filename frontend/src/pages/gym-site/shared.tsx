@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { sendGymEnquiry, type PublicGym } from '../../api/gym.api';
 import { DAYS, useGymSite } from './gymData';
 import { Reveal } from '../../components/Reveal';
@@ -32,18 +32,12 @@ export const TextLink = ({ to, children }: { to: string; children: ReactNode }) 
 
 // Sub-page header: back to the gym, a plain title, and one of the gym's own photos on wider screens
 export function GymPageIntro({ eyebrow, title, description, photo = 1 }: { eyebrow: string; title: string; description: string; photo?: number }) {
-  const { gym, base, images } = useGymSite();
-  const cover = images[0];
+  const { gym, images } = useGymSite();
   const side = images[photo % images.length];
   return (
     <section className="grid items-stretch gap-8 pt-6 sm:pt-8 md:grid-cols-[minmax(0,1fr)_22rem] md:pt-12 lg:grid-cols-[minmax(0,1fr)_26rem]">
       <div className="min-w-0">
-        <Link to={base} className="group inline-flex min-h-11 max-w-full items-center gap-3 rounded-full py-1 pl-1 pr-4 text-sm font-semibold text-[var(--color-charcoal)] ring-1 ring-[var(--color-border)] transition-colors hover:ring-[var(--color-border-strong)]">
-          {cover && <img src={cover.src} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />}
-          <ArrowLeft className="h-4 w-4 shrink-0 transition-transform group-hover:-translate-x-0.5 motion-reduce:transition-none" />
-          <span className="truncate">{gym.name}</span>
-        </Link>
-        <p className="mt-9 text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-primary)]">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-primary)]">
           {eyebrow} <span aria-hidden="true">·</span> {gym.location || gym.city}
         </p>
         <h1 className="mt-3 break-words font-display text-5xl uppercase leading-[0.95] tracking-wide text-[var(--color-deepgray)] sm:text-6xl lg:text-7xl">{title}</h1>

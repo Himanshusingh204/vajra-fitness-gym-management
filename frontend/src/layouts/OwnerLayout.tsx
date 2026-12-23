@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  Banknote, BarChart3, Bell, Building2, Calendar, CalendarDays, ClipboardCheck, ClipboardList,
+  Banknote, BarChart3, Bell, BellRing, Building2, Calendar, CalendarDays, ClipboardCheck, ClipboardList,
   CreditCard, Diamond, Dumbbell, Gift, HandCoins, LifeBuoy, Megaphone, Package, PieChart, Settings,
-  Shield, Sparkles, Store, UserCog, Users, Wallet, Wrench,
+  Shield, Sparkles, Star, Store, UserCircle, UserCog, Users, Wallet, Wrench,
 } from 'lucide-react';
 import DashboardShell from '../components/shell/DashboardShell';
 import { useAuthStore } from '../store/useAuthStore';
@@ -63,10 +63,13 @@ export default function OwnerLayout() {
           { to: '/owner/inventory', id: 'inventory', label: 'Inventory & POS', icon: Package },
         ] },
         { label: 'Engagement', links: [
+          { to: '/owner/reminders', id: 'reminders', label: 'Reminders', icon: BellRing },
+          { to: '/owner/reviews', id: 'reviews', label: 'Reviews', icon: Star },
           { to: '/owner/notices', id: 'notices', label: 'Notices', icon: Megaphone },
           { to: '/owner/notifications', id: 'notifications', label: 'Notifications', icon: Bell },
           { to: '/owner/referrals', id: 'referrals', label: 'Referrals', icon: Gift },
           { to: '/owner/support', id: 'support', label: 'Support', icon: LifeBuoy },
+          { to: '/owner/account', id: 'account', label: 'Account', icon: UserCircle },
         ] },
       ]}
     />

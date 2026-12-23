@@ -104,7 +104,7 @@ const AboutPage = () => {
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-hidden">
       {/* Hero */}
-      <section className="relative isolate flex min-h-[34rem] items-center overflow-hidden py-16 sm:min-h-[39rem] md:py-20">
+      <section className="under-nav relative isolate flex min-h-[38rem] items-center overflow-hidden pb-16 pt-32 sm:min-h-[44rem]">
         <img
           src="/images/about-team.webp"
           alt="A gym owner and coach reviewing a training plan together"

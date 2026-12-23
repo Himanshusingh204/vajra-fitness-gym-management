@@ -121,7 +121,7 @@ export default function EarningsTab() {
       )}
 
       <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
+        <table className="table-stack w-full text-sm">
           <thead>
             <tr className="text-left text-[var(--color-muted)] border-b border-[var(--color-border)]">
               <th className="p-4 font-semibold">Plan</th>
@@ -133,13 +133,13 @@ export default function EarningsTab() {
           <tbody>
             {data.recentOrders.map((o) => (
               <tr key={o.id} className="border-b border-[var(--color-border)] last:border-0">
-                <td className="p-4 dark:text-white">
+                <td data-label="Plan" className="p-4 dark:text-white">
                   {o.planSnapshot.name}
                   {o.status !== 'PAID' && <StatusBadge status={o.status} className="ml-2" />}
                 </td>
-                <td className="p-4 text-[var(--color-muted)]">{o.paidAt ? date(o.paidAt) : '-'}</td>
-                <td className="p-4 text-right dark:text-white">{rupees(o.totalPaise)}</td>
-                <td className="p-4 text-right font-semibold dark:text-white">{rupees(o.gymNetPaise)}</td>
+                <td data-label="Paid on" className="p-4 text-[var(--color-muted)]">{o.paidAt ? date(o.paidAt) : '-'}</td>
+                <td data-label="Member paid" className="p-4 text-right dark:text-white">{rupees(o.totalPaise)}</td>
+                <td data-label="Your share" className="p-4 text-right font-semibold dark:text-white">{rupees(o.gymNetPaise)}</td>
               </tr>
             ))}
           </tbody>

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity, BarChart3, Building2, CalendarDays, CreditCard, Diamond, FileText, Globe,
-  Landmark, LayoutDashboard, LifeBuoy, MapPinned, MessageSquare, Users,
+  Landmark, LayoutDashboard, LifeBuoy, MapPinned, MessageSquare, UserCircle, Users,
 } from 'lucide-react';
 import DashboardShell from '../components/shell/DashboardShell';
 import { useAuthStore } from '../store/useAuthStore';
@@ -53,6 +53,7 @@ export default function AdminLayout() {
         { label: 'System', links: [
           { to: '/admin/audit', id: 'audit', label: 'Audit log', icon: FileText },
           { to: '/admin/system', id: 'system', label: 'System status', icon: Activity },
+          { to: '/admin/account', id: 'account', label: 'Account', icon: UserCircle },
         ] },
       ]}
     />

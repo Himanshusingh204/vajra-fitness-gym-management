@@ -13,6 +13,8 @@ const api = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true,
+  // Long enough for a cold database and a file upload on a slow phone connection.
+  timeout: 60_000,
 });
 
 api.interceptors.request.use((config) => {

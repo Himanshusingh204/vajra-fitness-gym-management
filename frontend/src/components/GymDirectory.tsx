@@ -6,6 +6,8 @@ import { getGymCities, searchGyms, type Gym } from '../api/gym.api';
 import { useTableQuery } from './ui/useTableQuery';
 import { formatDuration, formatPrice } from '../utils/format';
 import { Reveal } from './Reveal';
+import SaveGymButton from './SaveGymButton';
+import { RatingBadge } from './Stars';
 import { cheapestPlan, gymAccent, splitList } from '../pages/gym-site/gymData';
 
 const MAX_FACILITIES = 4;
@@ -52,6 +54,7 @@ function GymCard({ gym, featured, index }: { gym: Gym; featured: boolean; index:
               {gym.distanceKm} km away
             </span>
           )}
+          <SaveGymButton gymId={gym.id} name={gym.name} className="absolute right-3 top-3" />
         </div>
 
         <div className={`flex min-w-0 flex-1 flex-col p-5 sm:p-6 ${featured ? 'md:justify-center md:p-8' : ''}`}>
@@ -61,6 +64,7 @@ function GymCard({ gym, featured, index }: { gym: Gym; featured: boolean; index:
                 {gym.name}
               </Link>
             </h3>
+            <RatingBadge avg={gym.ratingAvg} count={gym.ratingCount} />
             {gym.isApproved && (
               <BadgeCheck aria-label="Verified gym" className="mt-1 h-5 w-5 shrink-0 text-[var(--color-secondary)]" />
             )}

@@ -19,7 +19,7 @@ export default function GymContactPage() {
   ].filter((a): a is { href: string; label: string; detail: string; icon: typeof Phone; external?: boolean } => Boolean(a));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <GymPageIntro eyebrow="Visit" title="Contact and directions" description={`Call, message or get directions to ${gym.name}.`} photo={4} />
 
       <ul className="mt-8 grid grid-cols-2 gap-3 md:mt-12 lg:grid-cols-4">

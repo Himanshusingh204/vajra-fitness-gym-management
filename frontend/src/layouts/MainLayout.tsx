@@ -20,6 +20,7 @@ const FOOTER_LINKS = {
     ['Privacy Policy', '/privacy'],
     ['Cookie Policy', '/cookies'],
     ['Refund Policy', '/refund'],
+    ['Delete Account', '/delete-account'],
   ],
 };
 
@@ -30,7 +31,7 @@ const MainLayout = () => {
     <div className="min-h-screen flex flex-col bg-[var(--color-base)] dark:bg-[var(--color-base)]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[var(--color-primary)] focus:text-white">Skip to content</a>
       <Navbar />
-      <main id="main" className="flex-grow pt-20 md:pt-[88px]">
+      <main id="main" className="flex-grow pt-[var(--nav-height)]">
         <PageTransition>
           <Outlet />
         </PageTransition>

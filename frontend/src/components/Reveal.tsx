@@ -13,7 +13,7 @@ type RevealProps = {
 };
 
 const HIDDEN_STYLES: Record<NonNullable<RevealProps['variant']>, string> = {
-  up: 'opacity-0 translate-y-8',
+  up: 'opacity-0 translate-y-4',
   left: 'opacity-0 -translate-x-8',
   right: 'opacity-0 translate-x-8',
   scale: 'opacity-0 scale-95',
@@ -27,7 +27,7 @@ export function Reveal({
   className = '',
   delay = 0,
   variant = 'up',
-  threshold = 0.15,
+  threshold = 0,
   as: Tag = 'div',
 }: RevealProps) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -50,7 +50,7 @@ export function Reveal({
           }
         });
       },
-      { threshold, rootMargin: '0px 0px -48px 0px' },
+      { threshold, rootMargin: '0px 0px 200px 0px' },
     );
 
     observer.observe(el);
@@ -63,7 +63,7 @@ export function Reveal({
     <Tag
       ref={ref as never}
       style={style}
-      className={`transition-all duration-700 ease-out will-change-transform ${visible ? VISIBLE_STYLES : HIDDEN_STYLES[variant]} ${className}`}
+      className={`transition-all duration-500 ease-out will-change-transform ${visible ? VISIBLE_STYLES : HIDDEN_STYLES[variant]} ${className}`}
     >
       {children}
     </Tag>

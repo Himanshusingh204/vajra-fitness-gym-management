@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useMemo, useCallback, memo } from 'react';
 import type { ChartSeries, ChartConfig } from './types';
 import { drawYAxis, drawEmpty } from './axis';
+import { labelStep, useChartWidth } from './useChartWidth';
 
 interface BarChartProps {
   series: ChartSeries[];
@@ -30,7 +31,6 @@ const BarChartImpl: React.FC<BarChartProps> = ({
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const {
-    width = 600,
     height = 300,
     padding = DEFAULT_PADDING,
     showGrid = true,
@@ -38,6 +38,7 @@ const BarChartImpl: React.FC<BarChartProps> = ({
     animate = true,
     colors = DEFAULT_COLORS,
   } = config;
+  const width = useChartWidth(svgRef, config.width ?? 600);
 
   const pad = useMemo(
     () => ({ top: padding.top, right: padding.right, bottom: padding.bottom, left: padding.left }),
@@ -52,7 +53,7 @@ const BarChartImpl: React.FC<BarChartProps> = ({
       maxValue: number
     ) => {
       const xScale = (index: number) =>
-        pad.left + (index / Math.max(1, series[0].data.length - 1)) * chartWidth;
+        pad.left + ((index + 0.5) / series[0].data.length) * chartWidth;
 
       const yScale = (value: number) =>
         pad.top + chartHeight - (value / maxValue) * chartHeight;
@@ -105,12 +106,13 @@ const BarChartImpl: React.FC<BarChartProps> = ({
           rect.setAttribute('ry', '4');
           if (animate) {
             rect.style.transform = 'scaleY(0)';
+            rect.style.transformBox = 'fill-box';
             rect.style.transformOrigin = 'bottom';
-            rect.style.animation = `grow 0.5s ease-out ${seriesIndex * 0.1 + i * 0.05}s forwards`;
+            rect.style.animation = `chart-grow-y 0.5s ease-out ${seriesIndex * 0.1 + i * 0.02}s forwards`;
           }
           svg.appendChild(rect);
 
-          if (showLabels && d.value > 0) {
+          if (showLabels && d.value > 0 && seriesItem.data.length <= 14) {
             const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
             text.setAttribute('x', String(barX + barWidth / 2));
             text.setAttribute('y', String(y - 4));
@@ -131,7 +133,10 @@ const BarChartImpl: React.FC<BarChartProps> = ({
         labelsGroup.setAttribute('opacity', '0.6');
         labelsGroup.setAttribute('text-anchor', 'middle');
 
+        // Daily series have too many dates to print them all.
+        const every = labelStep(series[0].data.length, chartWidth);
         series[0].data.forEach((d, i) => {
+          if (i % every !== 0) return;
           const x = xScale(i);
           const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
           text.setAttribute('x', String(x));
@@ -142,13 +147,6 @@ const BarChartImpl: React.FC<BarChartProps> = ({
         svg.appendChild(labelsGroup);
       }
 
-      const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-      style.textContent = `
-        @keyframes grow {
-          to { transform: scaleY(1); }
-        }
-      `;
-      svg.appendChild(style);
     },
     [pad, width, height, series, grouped, colors, showGrid, showLabels, animate]
   );
@@ -161,7 +159,7 @@ const BarChartImpl: React.FC<BarChartProps> = ({
       maxValue: number
     ) => {
       const yScale = (index: number) =>
-        pad.top + (index / Math.max(1, series[0].data.length - 1)) * chartHeight;
+        pad.top + ((index + 0.5) / series[0].data.length) * chartHeight;
 
       const barHeight = grouped
         ? chartHeight / series[0].data.length / series.length * 0.8
@@ -208,8 +206,9 @@ const BarChartImpl: React.FC<BarChartProps> = ({
           rect.setAttribute('ry', '4');
           if (animate) {
             rect.style.transform = 'scaleX(0)';
+            rect.style.transformBox = 'fill-box';
             rect.style.transformOrigin = 'left';
-            rect.style.animation = `growH 0.5s ease-out ${seriesIndex * 0.1 + i * 0.05}s forwards`;
+            rect.style.animation = `chart-grow-x 0.5s ease-out ${seriesIndex * 0.1 + i * 0.02}s forwards`;
           }
           svg.appendChild(rect);
         });
@@ -224,7 +223,7 @@ const BarChartImpl: React.FC<BarChartProps> = ({
         labelsGroup.setAttribute('dominant-baseline', 'middle');
 
         series[0].data.forEach((d, i) => {
-          const y = yScale(i) + barHeight / 2;
+          const y = yScale(i);
           const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
           text.setAttribute('x', String(pad.left - 8));
           text.setAttribute('y', String(y));
@@ -234,13 +233,6 @@ const BarChartImpl: React.FC<BarChartProps> = ({
         svg.appendChild(labelsGroup);
       }
 
-      const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-      style.textContent = `
-        @keyframes growH {
-          to { transform: scaleX(1); }
-        }
-      `;
-      svg.appendChild(style);
     },
     [pad, height, series, grouped, colors, showGrid, animate, showLabels]
   );

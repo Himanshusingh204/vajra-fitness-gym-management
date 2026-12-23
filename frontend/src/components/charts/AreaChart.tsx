@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useMemo, memo } from 'react';
 import type { ChartSeries, ChartConfig } from './types';
 import { drawYAxis, drawEmpty } from './axis';
+import { labelStep, useChartWidth } from './useChartWidth';
 
 interface AreaChartProps {
   series: ChartSeries[];
@@ -26,7 +27,6 @@ const AreaChartImpl: React.FC<AreaChartProps> = ({
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const {
-    width = 600,
     height = 300,
     padding = DEFAULT_PADDING,
     showGrid = true,
@@ -34,6 +34,7 @@ const AreaChartImpl: React.FC<AreaChartProps> = ({
     animate = true,
     colors = DEFAULT_COLORS,
   } = config;
+  const width = useChartWidth(svgRef, config.width ?? 600);
 
   const pad = useMemo(
     () => ({ top: padding.top, right: padding.right, bottom: padding.bottom, left: padding.left }),
@@ -101,7 +102,7 @@ const AreaChartImpl: React.FC<AreaChartProps> = ({
       areaPath.setAttribute('opacity', '0.15');
       if (animate) {
         areaPath.style.opacity = '0';
-        areaPath.style.animation = `fadeIn 0.8s ease-out ${seriesIndex * 0.2}s forwards`;
+        areaPath.style.animation = `chart-area 0.8s ease-out ${seriesIndex * 0.2}s forwards`;
       }
       svg.appendChild(areaPath);
 
@@ -119,7 +120,7 @@ const AreaChartImpl: React.FC<AreaChartProps> = ({
       if (animate) {
         linePath.style.strokeDasharray = String(linePath.getTotalLength());
         linePath.style.strokeDashoffset = String(linePath.getTotalLength());
-        linePath.style.animation = `dash 1s ease-out ${seriesIndex * 0.2}s forwards`;
+        linePath.style.animation = `chart-draw 1s ease-out ${seriesIndex * 0.2}s forwards`;
       }
       svg.appendChild(linePath);
 
@@ -133,7 +134,7 @@ const AreaChartImpl: React.FC<AreaChartProps> = ({
         circle.setAttribute('stroke-width', '1.5');
         if (animate) {
           circle.style.opacity = '0';
-          circle.style.animation = `popIn 0.3s ease-out ${0.5 + i * 0.05}s forwards`;
+          circle.style.animation = `chart-show 0.3s ease-out ${0.5 + i * 0.05}s forwards`;
         }
         svg.appendChild(circle);
       });
@@ -147,6 +148,7 @@ const AreaChartImpl: React.FC<AreaChartProps> = ({
       labelsGroup.setAttribute('text-anchor', 'middle');
 
       series[0].data.forEach((d, i) => {
+        if (i % labelStep(series[0].data.length, chartWidth) !== 0) return;
         const x = xScale(i);
         const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         text.setAttribute('x', String(x));
@@ -157,19 +159,6 @@ const AreaChartImpl: React.FC<AreaChartProps> = ({
       svg.appendChild(labelsGroup);
     }
 
-    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-    style.textContent = `
-      @keyframes dash {
-        to { stroke-dashoffset: 0; }
-      }
-      @keyframes popIn {
-        to { opacity: 1; }
-      }
-      @keyframes fadeIn {
-        to { opacity: 0.15; }
-      }
-    `;
-    svg.appendChild(style);
   }, [series, width, height, pad, showGrid, showLabels, animate, colors]);
 
   return (

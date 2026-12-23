@@ -1,31 +1,8 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
-import { ImageCarousel, type CarouselImage } from '../../components/ImageCarousel';
+import { useState } from 'react';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useGymSite } from './gymData';
+import Lightbox from './Lightbox';
 import { GymPageIntro, JoinBand } from './shared';
-
-function Lightbox({ images, start, onClose }: { images: CarouselImage[]; start: number; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [onClose]);
-
-  return (
-    <div role="dialog" aria-modal aria-label="Gym photos" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4">
-      <button type="button" autoFocus aria-label="Close gallery" onClick={onClose} className="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/30 text-white hover:bg-white/10">
-        <X className="h-5 w-5" />
-      </button>
-      <ImageCarousel images={images} startIndex={start} fit="contain" className="h-[75vh] w-full max-w-5xl bg-transparent!" />
-    </div>
-  );
-}
 
 export default function GymGalleryPage() {
   const { gym, images, joinUrl } = useGymSite();
@@ -36,7 +13,7 @@ export default function GymGalleryPage() {
   const lastSpan = `${rest % 2 ? 'col-span-2 aspect-[8/3]' : ''} ${['md:col-span-1 md:aspect-[4/3]', 'md:col-span-3 md:aspect-[4/1]', 'md:col-span-2 md:aspect-[8/3]'][(rest - 2 + 3) % 3]}`;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <GymPageIntro eyebrow="Photos" title="Inside the gym" description={`The training floor and facilities at ${gym.name}. Tap a photo to see it full screen.`} photo={2} />
       {images.some((image) => image.alt === 'Illustrative gym photo') && <p className="mt-5 text-sm text-[var(--color-muted)]">Illustrative photos are included where the gym has not provided enough images.</p>}
       <div className="mt-8 md:mt-12">

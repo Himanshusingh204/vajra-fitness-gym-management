@@ -13,6 +13,7 @@ import WebsiteRequestsPanel from './superadmin/WebsiteRequestsPanel';
 import ChangeRequestsPanel from './superadmin/ChangeRequestsPanel';
 import SystemStatus from './superadmin/SystemStatus';
 import FinancePanel from './superadmin/FinancePanel';
+import AccountSettings from './AccountSettings';
 import PanelEmpty from '../components/ui/EmptyState';
 import DataTable, { type Column } from '../components/ui/DataTable';
 import StatusBadge from '../components/ui/StatusBadge';
@@ -447,6 +448,10 @@ const SuperAdminDashboard = () => {
     mutationFn: (data: typeof subForm) => api.post('/saas/subscriptions', { ...data, startDate: data.startDate || undefined }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['analytics'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); setSubForm({ gymId: '', planId: '', startDate: '' }); },
   });
+  const extendSub = useMutation({
+    mutationFn: ({ id, days }: { id: string; days: number }) => api.post(`/saas/subscriptions/${id}/extend`, { days }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); },
+  });
   const updateSubStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.patch(`/saas/subscriptions/${id}`, { status }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['analytics'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); },
@@ -572,6 +577,8 @@ const SuperAdminDashboard = () => {
   return (
     <>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        {activeTab === 'account' && <AccountSettings />}
+
         {/* ANALYTICS */}
         {activeTab === 'analytics' && (
           <div className="space-y-8">
@@ -676,34 +683,6 @@ const SuperAdminDashboard = () => {
                   />
                 </div>
 
-                {/* Third Row - Operational Metrics */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 stagger">
-                  <StatCard 
-                    label="Total Gyms" 
-                    value={analytics?.totalGyms ?? 0} 
-                    sub={`${analytics?.activeGyms ?? 0} active`} 
-                    color="text-[var(--color-primary)]" 
-                  />
-                  <StatCard 
-                    label="Total Members" 
-                    value={analytics?.totalMembers ?? 0} 
-                    sub={`${analytics?.activeMembers ?? 0} active`} 
-                    color="text-[var(--color-secondary)]" 
-                  />
-                  <StatCard 
-                    label="Platform Revenue" 
-                    value={`₹${(analytics?.platformRevenue ?? 0).toLocaleString('en-IN')}`} 
-                    sub="All-time fees" 
-                    color="text-green-600" 
-                  />
-                  <StatCard 
-                    label="Staff & Trainers" 
-                    value={(analytics?.totalStaff ?? 0) + (analytics?.totalTrainers ?? 0)} 
-                    sub={`${analytics?.totalTrainers ?? 0} trainers`} 
-                    color="text-purple-500" 
-                  />
-                </div>
-
                 {/* Revenue Trend Chart */}
                 <Panel title="Subscription Revenue Trend (Last 6 Months)">
                   <div className="h-80">
@@ -777,7 +756,7 @@ const SuperAdminDashboard = () => {
                     <EmptyState text="No gyms with members yet." />
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
+                      <table className="table-stack w-full text-sm">
                         <thead className="bg-gray-50 dark:bg-white/5">
                           <tr>
                             {['Gym', 'Location', 'Members', 'Plan', 'Subscription'].map((h) => (
@@ -788,11 +767,11 @@ const SuperAdminDashboard = () => {
                         <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                           {analytics?.topGyms?.map((gym) => (
                             <tr key={gym.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                              <td className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white max-w-50 truncate">{gym.name}</td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400 max-w-40 truncate">{gym.city}</td>
-                              <td className="px-6 py-4 font-bold dark:text-white">{gym.memberCount}</td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.plan}</td>
-                              <td className="px-6 py-4">
+                              <td data-label="Gym" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white max-w-50 truncate">{gym.name}</td>
+                              <td data-label="Location" className="px-6 py-4 text-gray-500 dark:text-gray-400 max-w-40 truncate">{gym.city}</td>
+                              <td data-label="Members" className="px-6 py-4 font-bold dark:text-white">{gym.memberCount}</td>
+                              <td data-label="Plan" className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.plan}</td>
+                              <td data-label="Subscription" className="px-6 py-4">
                                 <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                                   gym.subscriptionStatus === 'ACTIVE' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' :
                                   gym.subscriptionStatus === 'TRIAL' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' :
@@ -816,7 +795,7 @@ const SuperAdminDashboard = () => {
                     <EmptyState text="No gyms registered yet." />
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
+                      <table className="table-stack w-full text-sm">
                         <thead className="bg-gray-50 dark:bg-white/5">
                           <tr>
                             {['Gym Name', 'Location', 'Owner', 'Registered', 'Status'].map((h) => (
@@ -827,11 +806,11 @@ const SuperAdminDashboard = () => {
                         <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                           {gyms.slice(0, 5).map((gym) => (
                             <tr key={gym.id}>
-                              <td className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{gym.name}</td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.city}, {gym.state}</td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.owner?.email}</td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(gym.createdAt).toLocaleDateString('en-IN')}</td>
-                              <td className="px-6 py-4">
+                              <td data-label="Gym Name" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{gym.name}</td>
+                              <td data-label="Location" className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.city}, {gym.state}</td>
+                              <td data-label="Owner" className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.owner?.email}</td>
+                              <td data-label="Registered" className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(gym.createdAt).toLocaleDateString('en-IN')}</td>
+                              <td data-label="Status" className="px-6 py-4">
                                 {gym.isApproved ? (
                                   <span className="inline-flex items-center gap-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-bold px-2.5 py-1 rounded-full"><CheckCircle className="w-3 h-3" /> Active</span>
                                 ) : (
@@ -860,7 +839,7 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No gyms registered yet." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
                       {['Gym Name', 'Location', 'Owner', 'Registered', 'Status', 'Action'].map((h) => (
@@ -871,18 +850,18 @@ const SuperAdminDashboard = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                     {gyms.map((gym) => (
                       <tr key={gym.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                        <td className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{gym.name}</td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.city}, {gym.state}</td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.owner?.email}</td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(gym.createdAt).toLocaleDateString('en-IN')}</td>
-                        <td className="px-6 py-4">
+                        <td data-label="Gym Name" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{gym.name}</td>
+                        <td data-label="Location" className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.city}, {gym.state}</td>
+                        <td data-label="Owner" className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.owner?.email}</td>
+                        <td data-label="Registered" className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(gym.createdAt).toLocaleDateString('en-IN')}</td>
+                        <td data-label="Status" className="px-6 py-4">
                           {gym.isApproved ? (
                             <span className="inline-flex items-center gap-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-bold px-2.5 py-1 rounded-full"><CheckCircle className="w-3 h-3" /> Active</span>
                           ) : (
                             <span className="inline-flex items-center gap-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-bold px-2.5 py-1 rounded-full"><Clock className="w-3 h-3" /> Pending</span>
                           )}
                         </td>
-                        <td className="px-6 py-4">
+                        <td data-label="Action" className="px-6 py-4">
                           <div className="flex items-center gap-3">
                             <button onClick={() => openGymEditor(gym)} className="inline-flex items-center gap-1 text-gray-500 hover:text-[var(--color-primary)] font-semibold text-sm"><Pencil className="w-3.5 h-3.5" /> Edit</button>
                             {!gym.isApproved ? (
@@ -1100,7 +1079,7 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No fee records yet." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
                       {['Member', 'Gym', 'Amount', 'Due', 'Status', 'Receipt'].map((h) => (
@@ -1111,14 +1090,14 @@ const SuperAdminDashboard = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                     {platformFees.map((fee) => (
                       <tr key={fee.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                        <td className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{fee.member?.user?.username || '—'}</td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{fee.gym?.name || '—'}</td>
-                        <td className="px-6 py-4 font-semibold dark:text-white">₹{fee.amount.toLocaleString('en-IN')}</td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(fee.dueDate).toLocaleDateString('en-IN')}</td>
-                        <td className="px-6 py-4">
+                        <td data-label="Member" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{fee.member?.user?.username || '—'}</td>
+                        <td data-label="Gym" className="px-6 py-4 text-gray-500 dark:text-gray-400">{fee.gym?.name || '—'}</td>
+                        <td data-label="Amount" className="px-6 py-4 font-semibold dark:text-white">₹{fee.amount.toLocaleString('en-IN')}</td>
+                        <td data-label="Due" className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(fee.dueDate).toLocaleDateString('en-IN')}</td>
+                        <td data-label="Status" className="px-6 py-4">
                           <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${fee.status === 'PAID' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : fee.status === 'OVERDUE' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400'}`}>{fee.status}</span>
                         </td>
-                        <td className="px-6 py-4">
+                        <td data-label="Receipt" className="px-6 py-4">
                           <button
                             onClick={() => downloadFile(`/fees/${fee.id}/receipt`, `receipt-${fee.id.slice(0, 8)}.pdf`)}
                             disabled={fee.status !== 'PAID'}
@@ -1403,7 +1382,7 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No support tickets yet." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
                       {['From', 'Subject', 'Priority', 'Status', 'Created', 'Actions'].map((h) => (
@@ -1414,18 +1393,18 @@ const SuperAdminDashboard = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                     {tickets.map((t) => (
                       <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                        <td className="px-6 py-4">
+                        <td data-label="From" className="px-6 py-4">
                           <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">{t.user?.username}</p>
                           <p className="text-xs text-gray-500">{t.user?.email}</p>
                         </td>
-                        <td className="px-6 py-4">
-                          <p className="font-semibold text-gray-800 dark:text-gray-200">{t.subject}</p>
+                        <td data-label="Subject" className="px-6 py-4">
+                          <p className="font-semibold text-gray-800 dark:text-gray-300">{t.subject}</p>
                           <p className="text-xs text-gray-500 line-clamp-1 max-w-[260px]">{t.message}</p>
                         </td>
-                        <td className="px-6 py-4"><span className={`text-xs font-bold px-2.5 py-1 rounded-full ${PRIORITY_STYLES[t.priority]}`}>{t.priority}</span></td>
-                        <td className="px-6 py-4"><span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_STYLES[t.status]}`}>{t.status}</span></td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(t.createdAt).toLocaleDateString('en-IN')}</td>
-                        <td className="px-6 py-4">
+                        <td data-label="Priority" className="px-6 py-4"><span className={`text-xs font-bold px-2.5 py-1 rounded-full ${PRIORITY_STYLES[t.priority]}`}>{t.priority}</span></td>
+                        <td data-label="Status" className="px-6 py-4"><span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_STYLES[t.status]}`}>{t.status}</span></td>
+                        <td data-label="Created" className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(t.createdAt).toLocaleDateString('en-IN')}</td>
+                        <td data-label="Actions" className="px-6 py-4">
                           <div className="flex gap-1.5 flex-wrap">
                             {['IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((s) => (
                               <button
@@ -1503,7 +1482,7 @@ const SuperAdminDashboard = () => {
                 <EmptyState text="No SaaS plans yet. Create one below." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
                         {['Plan', 'Cycle', 'Price', 'Limits', 'Status', 'Action'].map((h) => (
@@ -1514,7 +1493,7 @@ const SuperAdminDashboard = () => {
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                       {saasPlans.map((p) => (
                         <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                          <td className="px-6 py-4">
+                          <td data-label="Plan" className="px-6 py-4">
                             <div className="flex items-center gap-2">
                               <Diamond className="w-4 h-4 text-[var(--color-primary)]" />
                               <span className="font-semibold text-[var(--color-deepgray)] dark:text-white">{p.name}</span>
@@ -1522,23 +1501,23 @@ const SuperAdminDashboard = () => {
                             </div>
                             {p.description && <p className="text-xs text-gray-400 mt-0.5 max-w-[260px] truncate">{p.description}</p>}
                           </td>
-                          <td className="px-6 py-4 text-gray-500 dark:text-gray-400">Monthly</td>
-                          <td className="px-6 py-4 font-semibold">₹{p.monthlyPrice.toLocaleString('en-IN')}/mo</td>
-                          <td className="px-6 py-4 text-gray-500 dark:text-gray-400 text-xs">
+                          <td data-label="Cycle" className="px-6 py-4 text-gray-500 dark:text-gray-400">Monthly</td>
+                          <td data-label="Price" className="px-6 py-4 font-semibold">₹{p.monthlyPrice.toLocaleString('en-IN')}/mo</td>
+                          <td data-label="Limits" className="px-6 py-4 text-gray-500 dark:text-gray-400 text-xs">
                             {p.maxGyms} gym{p.maxGyms > 1 ? 's' : ''}
                             {p.maxMembers ? `, ${p.maxMembers} members` : ''}
                             {p.maxTrainers ? `, ${p.maxTrainers} trainers` : ''}
                             {p.maxStaff ? `, ${p.maxStaff} staff` : ''}
                             {p.advancedReports ? ', reports' : ''}
                           </td>
-                          <td className="px-6 py-4">
+                          <td data-label="Status" className="px-6 py-4">
                             {p.isActive ? (
                               <span className="inline-flex items-center gap-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-bold px-2.5 py-1 rounded-full"><CheckCircle className="w-3 h-3" /> Active</span>
                             ) : (
                               <span className="inline-flex items-center gap-1 bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-400 text-xs font-bold px-2.5 py-1 rounded-full"><XCircle className="w-3 h-3" /> Inactive</span>
                             )}
                           </td>
-                          <td className="px-6 py-4">
+                          <td data-label="Action" className="px-6 py-4">
                             <button onClick={() => togglePlan.mutate(p)} disabled={togglePlan.isPending} className="text-[var(--color-primary)] hover:underline font-semibold text-sm disabled:opacity-50">
                               {p.isActive ? 'Deactivate' : 'Activate'}
                             </button>
@@ -1577,7 +1556,7 @@ const SuperAdminDashboard = () => {
                 <EmptyState text="No subscriptions yet. Assign a plan to a gym below." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
                         {['Gym', 'Plan', 'Amount', 'Period', 'Status', 'Update'].map((h) => (
@@ -1588,18 +1567,22 @@ const SuperAdminDashboard = () => {
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                       {subscriptions.map((s) => (
                         <tr key={s.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                          <td className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{s.gym.name}<div className="text-xs text-gray-400 font-normal">{s.gym.city}</div></td>
-                          <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{s.plan.name} <span className="text-xs text-gray-400">(₹{s.plan.monthlyPrice.toLocaleString('en-IN')}/mo)</span></td>
-                          <td className="px-6 py-4 font-semibold">₹{s.amount.toLocaleString('en-IN')}</td>
-                          <td className="px-6 py-4 text-gray-500 dark:text-gray-400 text-xs">{new Date(s.startDate).toLocaleDateString('en-IN')} → {new Date(s.endDate).toLocaleDateString('en-IN')}</td>
-                          <td className="px-6 py-4">
+                          <td data-label="Gym" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{s.gym.name}<div className="text-xs text-gray-400 font-normal">{s.gym.city}</div></td>
+                          <td data-label="Plan" className="px-6 py-4 text-gray-500 dark:text-gray-400">{s.plan.name} <span className="text-xs text-gray-400">(₹{s.plan.monthlyPrice.toLocaleString('en-IN')}/mo)</span></td>
+                          <td data-label="Amount" className="px-6 py-4 font-semibold">₹{s.amount.toLocaleString('en-IN')}</td>
+                          <td data-label="Period" className="px-6 py-4 text-gray-500 dark:text-gray-400 text-xs">{new Date(s.startDate).toLocaleDateString('en-IN')} → {new Date(s.endDate).toLocaleDateString('en-IN')}</td>
+                          <td data-label="Status" className="px-6 py-4">
                             <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${s.status === 'ACTIVE' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : s.status === 'SUSPENDED' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400'}`}>
                               <CreditCard className="w-3 h-3" /> {s.status}
                             </span>
                           </td>
-                          <td className="px-6 py-4">
+                          <td data-label="Update" className="px-6 py-4">
                             <select aria-label={`Update status for ${s.gym.name}`} value={s.status} onChange={(e) => updateSubStatus.mutate({ id: s.id, status: e.target.value })} disabled={updateSubStatus.isPending} className="input-field py-1.5! text-xs bg-white! dark:bg-[#1a1a1a]!">
                               {['ACTIVE', 'PENDING', 'SUSPENDED', 'EXPIRED', 'CANCELLED'].map((st) => <option key={st} value={st}>{st}</option>)}
+                            </select>
+                            <select aria-label={`Extend the plan for ${s.gym.name}`} value="" onChange={(e) => extendSub.mutate({ id: s.id, days: Number(e.target.value) })} disabled={extendSub.isPending} className="input-field mt-2 py-1.5! text-xs bg-white! dark:bg-[#1a1a1a]!">
+                              <option value="" disabled>Extend by…</option>
+                              {[7, 14, 30, 90, 365].map((d) => <option key={d} value={d}>{d} days</option>)}
                             </select>
                           </td>
                         </tr>
@@ -1640,7 +1623,7 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No audit events recorded yet." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
                       {['Action', 'Entity', 'Details', 'Performed By', 'When'].map((h) => (
@@ -1651,15 +1634,15 @@ const SuperAdminDashboard = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                     {logs.map((log) => (
                       <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                        <td className="px-6 py-4">
+                        <td data-label="Action" className="px-6 py-4">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
                             <FileText className="w-3 h-3" /> {log.action}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{log.entity}</td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400 max-w-[300px] truncate">{log.details || log.entityId || '—'}</td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{log.user ? `${log.user.username} (${log.user.email})` : 'System'}</td>
-                        <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(log.createdAt).toLocaleString('en-IN')}</td>
+                        <td data-label="Entity" className="px-6 py-4 text-gray-500 dark:text-gray-400">{log.entity}</td>
+                        <td data-label="Details" className="px-6 py-4 text-gray-500 dark:text-gray-400 max-w-[300px] truncate">{log.details || log.entityId || '—'}</td>
+                        <td data-label="Performed By" className="px-6 py-4 text-gray-500 dark:text-gray-400">{log.user ? `${log.user.username} (${log.user.email})` : 'System'}</td>
+                        <td data-label="When" className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(log.createdAt).toLocaleString('en-IN')}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,5 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
 import { useOutletContext } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { getReviews } from '../../api/review.api';
 import type { PublicGym } from '../../api/gym.api';
 import type { CarouselImage } from '../../components/ImageCarousel';
 
@@ -13,6 +15,9 @@ export interface GymSite {
 }
 
 export const useGymSite = () => useOutletContext<GymSite>();
+
+export const useGymReviews = (gymId: string, page = 1) =>
+  useQuery({ queryKey: ['reviews', gymId, page], queryFn: () => getReviews(gymId, page), placeholderData: (previous) => previous });
 
 export const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 const INDIA_DIAL_CODE = '91';
@@ -63,6 +68,7 @@ export function useGymJsonLd(gym?: PublicGym, phone?: string | null, siteUrl?: s
       url: `${siteUrl}/gyms/${gym.id}`,
       image: gym.imageUrl ?? gym.logoUrl ?? undefined,
       telephone: phone ?? undefined,
+      aggregateRating: gym.ratingCount ? { '@type': 'AggregateRating', ratingValue: gym.ratingAvg, reviewCount: gym.ratingCount } : undefined,
       address: {
         '@type': 'PostalAddress',
         streetAddress: gym.address,

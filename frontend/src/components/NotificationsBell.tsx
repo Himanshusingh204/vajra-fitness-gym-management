@@ -109,7 +109,7 @@ const NotificationsBell = () => {
           if (!open) load();
         }}
         aria-label="Notifications"
-        className="relative p-2.5 rounded-xl text-[var(--color-charcoal)] dark:text-gray-200 hover:bg-[var(--color-primary)]/10 transition-colors"
+        className="relative p-2.5 rounded-xl text-[var(--color-charcoal)] dark:text-gray-300 hover:bg-[var(--color-primary)]/10 transition-colors"
       >
         <Bell className="w-5 h-5" />
         {unread > 0 && (

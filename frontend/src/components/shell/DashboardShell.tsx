@@ -31,10 +31,12 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 const siteLink =
   'rounded-lg px-3 py-2 text-sm font-semibold text-[var(--color-muted)] hover:bg-[var(--color-border)]/40 hover:text-[var(--color-deepgray)] dark:hover:text-white';
 
-// Trainers and the platform admin have no account page of their own yet.
 const accountPage: Record<string, { to: string; label: string }> = {
   MEMBER: { to: '/profile', label: 'Profile' },
-  GYM_ADMIN: { to: '/owner/settings', label: 'Gym settings' },
+  GYM_ADMIN: { to: '/owner/account', label: 'Account' },
+  TRAINER: { to: '/trainer/account', label: 'Account' },
+  STAFF: { to: '/staff/account', label: 'Account' },
+  SUPER_ADMIN: { to: '/admin/account', label: 'Account' },
 };
 
 function AccountMenu() {
@@ -195,7 +197,7 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-2 sm:gap-2 sm:px-4 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-1 glass-bar px-2 sm:gap-2 sm:px-4 lg:px-6">
           <button
             type="button"
             onClick={openDrawer}

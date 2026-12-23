@@ -67,7 +67,7 @@ const HeatmapChartImpl: React.FC<HeatmapChartProps> = ({
       rect.setAttribute('ry', '2');
       if (animate) {
         rect.style.opacity = '0';
-        rect.style.animation = `fadeIn 0.3s ease-out ${i * 0.01}s forwards`;
+        rect.style.animation = `chart-show 0.3s ease-out ${i * 0.01}s forwards`;
       }
       svg.appendChild(rect);
     });
@@ -141,13 +141,6 @@ const HeatmapChartImpl: React.FC<HeatmapChartProps> = ({
     }
     svg.appendChild(legend);
 
-    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-    style.textContent = `
-      @keyframes fadeIn {
-        to { opacity: 1; }
-      }
-    `;
-    svg.appendChild(style);
   }, [data, width, height, padding, days, hours, animate]);
 
   return (

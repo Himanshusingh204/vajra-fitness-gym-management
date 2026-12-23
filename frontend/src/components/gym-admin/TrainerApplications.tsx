@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, UserCheck, X } from 'lucide-react';
 import { approveTrainerApplication, getTrainerApplications, rejectTrainerApplication } from '../../api/staff.api';
@@ -6,6 +7,7 @@ import EmptyState from '../ui/EmptyState';
 
 const TrainerApplications = ({ gymId }: { gymId: string }) => {
   const queryClient = useQueryClient();
+  const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null);
   const addNotification = useNotificationStore((s) => s.addNotification);
 
   const { data: applications = [], isLoading, isError, refetch } = useQuery({
@@ -28,8 +30,9 @@ const TrainerApplications = ({ gymId }: { gymId: string }) => {
     onError: failed,
   });
   const reject = useMutation({
-    mutationFn: (id: string) => rejectTrainerApplication(id),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => rejectTrainerApplication(id, reason.trim() || undefined),
     onSuccess: () => {
+      setRejecting(null);
       addNotification('success', 'Application rejected.');
       refresh();
     },
@@ -66,10 +69,20 @@ const TrainerApplications = ({ gymId }: { gymId: string }) => {
                 <button type="button" className="btn-primary px-3 py-1.5 text-sm" onClick={() => approve.mutate(a.id)} disabled={busy}>
                   <Check className="w-4 h-4" /> Approve
                 </button>
-                <button type="button" className="text-red-600 hover:underline inline-flex items-center gap-1" onClick={() => reject.mutate(a.id)} disabled={busy}>
+                <button type="button" className="text-red-600 hover:underline inline-flex items-center gap-1" onClick={() => setRejecting({ id: a.id, reason: '' })} disabled={busy}>
                   <X className="w-4 h-4" /> Reject
                 </button>
               </div>
+              {rejecting?.id === a.id && (
+                <form className="flex w-full flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); reject.mutate(rejecting); }}>
+                  <div className="min-w-0 flex-1 basis-64">
+                    <label htmlFor={`reject-${a.id}`} className="mb-1.5 block text-sm font-semibold dark:text-white">Reason (optional, the trainer sees it)</label>
+                    <input id={`reject-${a.id}`} autoFocus maxLength={300} className="input-field" value={rejecting.reason} onChange={(e) => setRejecting({ id: a.id, reason: e.target.value })} />
+                  </div>
+                  <button type="submit" className="btn-primary px-4 py-2 text-sm" disabled={busy}>Reject application</button>
+                  <button type="button" className="btn-outline px-4 py-2 text-sm" onClick={() => setRejecting(null)}>Back</button>
+                </form>
+              )}
             </li>
           ))}
         </ul>

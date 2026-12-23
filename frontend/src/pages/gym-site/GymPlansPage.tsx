@@ -9,7 +9,7 @@ export default function GymPlansPage() {
   if (gym.plans.length === 0) return <Navigate to={base} replace />;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <GymPageIntro
         eyebrow="Membership"
         title="Plans and prices"

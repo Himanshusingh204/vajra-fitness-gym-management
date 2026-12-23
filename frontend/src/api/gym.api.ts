@@ -35,6 +35,8 @@ export interface Gym {
   isApproved: boolean;
   membershipPlans: GymPlan[];
   distanceKm?: number | null;
+  ratingAvg?: number;
+  ratingCount?: number;
 }
 
 export const getPublicGyms = async (): Promise<Gym[]> => {
@@ -85,6 +87,8 @@ export interface PublicGym {
   phone?: string | null;
   email?: string | null;
   description?: string | null;
+  ratingAvg: number;
+  ratingCount: number;
   plans: { id: string; name: string; description: string | null; price: number; duration: number }[];
   trainers: { name: string; specialization: string | null; experienceYears: number | null }[];
   branches: { id: string; name: string; address: string; city: string; phone: string | null }[];

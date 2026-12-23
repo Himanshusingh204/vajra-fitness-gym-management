@@ -29,3 +29,6 @@ export const acceptTrainerInvite = async (token: string, name: string, password:
   const response = await api.post('/auth/accept-invite', { token, name, password });
   return response.data;
 };
+
+export const deleteAccount = async (password: string): Promise<{ status: 'DELETED' | 'REQUESTED'; message: string }> =>
+  (await api.post('/auth/delete-account', { password })).data;

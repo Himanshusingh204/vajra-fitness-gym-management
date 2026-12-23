@@ -296,7 +296,7 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
             </div>
           ) : (
             <div className="overflow-x-auto mt-4">
-              <table className="w-full text-sm">
+              <table className="table-stack w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-white/5">
                   <tr>
                     {['Date', 'Category', 'Description', 'Amount', 'Recurring', 'Notes', 'Actions'].map((h) => (
@@ -307,15 +307,15 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                   {expenses.map((exp) => (
                     <tr key={exp.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                      <td className="px-6 py-4 text-[var(--color-muted)] whitespace-nowrap">{new Date(exp.date).toLocaleDateString('en-IN')}</td>
-                      <td className="px-6 py-4">
+                      <td data-label="Date" className="px-6 py-4 text-[var(--color-muted)] whitespace-nowrap">{new Date(exp.date).toLocaleDateString('en-IN')}</td>
+                      <td data-label="Category" className="px-6 py-4">
                         <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${CATEGORY_STYLES[exp.category] || CATEGORY_STYLES.MISC}`}>
                           {categoryLabel(exp.category)}
                         </span>
                       </td>
-                      <td className="px-6 py-4 font-semibold dark:text-white max-w-[220px] truncate" title={exp.description}>{exp.description}</td>
-                      <td className="px-6 py-4 font-semibold text-[var(--color-primary)] tabular-nums whitespace-nowrap">₹{exp.amount.toLocaleString('en-IN')}</td>
-                      <td className="px-6 py-4">
+                      <td data-label="Description" className="px-6 py-4 font-semibold dark:text-white max-w-[220px] truncate" title={exp.description}>{exp.description}</td>
+                      <td data-label="Amount" className="px-6 py-4 font-semibold text-[var(--color-primary)] tabular-nums whitespace-nowrap">₹{exp.amount.toLocaleString('en-IN')}</td>
+                      <td data-label="Recurring" className="px-6 py-4">
                         {exp.isRecurring ? (
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)]">
                             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> Recurring
@@ -324,8 +324,8 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
                           <span className="text-xs text-[var(--color-muted)]">—</span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-[var(--color-muted)] max-w-[200px] truncate" title={exp.notes || ''}>{exp.notes || '—'}</td>
-                      <td className="px-6 py-4">
+                      <td data-label="Notes" className="px-6 py-4 text-[var(--color-muted)] max-w-[200px] truncate" title={exp.notes || ''}>{exp.notes || '—'}</td>
+                      <td data-label="Actions" className="px-6 py-4">
                         <button
                           onClick={() => setDeleteTarget(exp)}
                           aria-label={`Delete expense: ${exp.description}`}

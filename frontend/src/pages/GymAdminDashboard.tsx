@@ -6,6 +6,8 @@ import api, { downloadFile } from '../services/api';
 import { getGymBookings, updateBookingStatus, getGymMemberships, createMembership, renewMembership } from '../api/booking.api';
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notification.api';
 import { getGymNotices, createNotice, updateNotice, deleteNotice } from '../api/notice.api';
+import { getActivationLink } from '../api/member.api';
+import { useNotificationStore } from '../store/useNotificationStore';
 import { getEquipment, addEquipment, deleteEquipment } from '../api/equipment.api';
 import { getBranches, createBranch, deleteBranch, type GymBranch } from '../api/branch.api';
 import { getReferrals, createReferral, updateReferralStatus, getReferralStats } from '../api/referral.api';
@@ -27,6 +29,11 @@ import WebsiteRequestCard from './gymadmin/WebsiteRequestCard';
 import GymProfileEditor from '../components/gym-admin/GymProfileEditor';
 import SupportTab from './gymadmin/SupportTab';
 import EarningsTab from './gymadmin/EarningsTab';
+import RemindersTab from './gymadmin/RemindersTab';
+import ReviewsTab from './gymadmin/ReviewsTab';
+import ImportMembers from './gymadmin/ImportMembers';
+import AccountingExport from './gymadmin/AccountingExport';
+import AccountSettings from './AccountSettings';
 
 type Plan = { id: string; name: string; description: string | null; duration: number; price: number; isActive: boolean };
 type Member = { id: string; status: string; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; membershipPlan: Plan | null; branch?: { id: string; name: string } | null };
@@ -83,21 +90,21 @@ const GymAdminDashboard = () => {
   const { data: members = [], isLoading: membersLoading } = useQuery<Member[]>({
     queryKey: ['members', branch?.id, branchFilter],
     queryFn: () => api.get(`/members/gym/${branch?.id}`, { params: branchFilter ? { branchId: branchFilter } : undefined }).then((r) => r.data),
-    enabled: !!branch?.id && ['members', 'memberships', 'fees', 'workouts', 'attendance', 'referrals'].includes(activeTab),
+    enabled: !!branch?.id && ['members', 'memberships', 'fees', 'workouts', 'attendance', 'referrals', 'reports'].includes(activeTab),
     refetchInterval: 30000,
   });
 
   const { data: plans = [], isLoading: plansLoading } = useQuery<Plan[]>({
     queryKey: ['plans', branch?.id],
     queryFn: () => api.get(`/plans/admin/gym/${branch?.id}`).then((r) => r.data),
-    enabled: !!branch?.id && ['plans', 'memberships', 'fees'].includes(activeTab),
+    enabled: !!branch?.id && ['members', 'plans', 'memberships', 'fees', 'reports'].includes(activeTab),
     refetchInterval: 30000,
   });
 
   const { data: fees = [], isLoading: feesLoading } = useQuery({
     queryKey: ['fees', branch?.id],
     queryFn: () => api.get(`/fees/gym/${branch?.id}`).then((r) => r.data),
-    enabled: !!branch?.id && activeTab === 'fees',
+    enabled: !!branch?.id && (activeTab === 'fees' || activeTab === 'reports'),
     refetchInterval: 30000,
   });
 
@@ -403,6 +410,19 @@ const GymAdminDashboard = () => {
     },
   });
 
+  const copyActivationLink = useMutation({
+    mutationFn: getActivationLink,
+    onSuccess: async ({ activationLink }) => {
+      try {
+        await navigator.clipboard.writeText(activationLink);
+        useNotificationStore.getState().addNotification('success', 'Login link copied. Send it to the member.');
+      } catch {
+        // Clipboard needs https and permission, so fall back to showing the link.
+        window.prompt('Copy this login link', activationLink);
+      }
+    },
+  });
+
   // ---------- Attendance ----------
   const [checkInForm, setCheckInForm] = useState({ memberId: '', staffId: '' });
   const markAttendance = useMutation({
@@ -586,7 +606,7 @@ const GymAdminDashboard = () => {
                     { label: 'Total Revenue', value: `₹${(stats?.totalRevenue ?? 0).toLocaleString('en-IN')}`, color: 'text-emerald-600' },
                     { label: 'Check-ins Today', value: stats?.attendanceToday ?? 0, color: 'text-blue-500' },
                     { label: 'Pending Fees', value: stats?.pendingFees ?? 0, color: 'text-red-500' },
-                    { label: 'Open Enquiries', value: enquiries.filter((e: any) => e.status === 'PENDING').length, color: 'text-purple-500' },
+                    { label: 'Open Enquiries', value: enquiries.filter((e: any) => !['CONVERTED', 'LOST', 'CLOSED'].includes(e.status)).length, color: 'text-purple-500' },
                   ].map(({ label, value, color }) => (
                     <div key={label} className="bg-[var(--color-surface)] rounded-lg p-6 border border-[var(--color-border)]">
                       <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">{label}</p>
@@ -924,7 +944,7 @@ const GymAdminDashboard = () => {
                     <EmptyState icon={<Dumbbell className="h-8 w-8" />} title="No trainers yet" hint="Add a trainer with the form on this page and they get an activation email." />
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
+                      <table className="table-stack w-full text-sm">
                         <thead className="bg-gray-50 dark:bg-white/5">
                           <tr>
                             {['Trainer', 'Bookings', 'Completion', 'Cancellation', 'Members Served', 'Slips Assigned', 'Classes Taught'].map((h) => (
@@ -935,21 +955,21 @@ const GymAdminDashboard = () => {
                         <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                           {trainerPerformance.map((t) => (
                             <tr key={t.trainerId} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                              <td className="px-6 py-4">
+                              <td data-label="Trainer" className="px-6 py-4">
                                 <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">{t.name}</p>
                                 <p className="text-xs text-gray-500">{t.email} · {t.specialization || 'Trainer'}</p>
                               </td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                              <td data-label="Bookings" className="px-6 py-4 text-gray-500 dark:text-gray-400">
                                 {t.bookings.total} total
                                 <p className="text-xs text-gray-400 mt-0.5">
                                   {t.bookings.byStatus.PENDING ?? 0} pending · {t.bookings.byStatus.CONFIRMED ?? 0} confirmed · {t.bookings.byStatus.COMPLETED ?? 0} done · {t.bookings.byStatus.CANCELLED ?? 0} cancelled
                                 </p>
                               </td>
-                              <td className="px-6 py-4 font-semibold text-green-600">{(t.bookings.completionRate * 100).toFixed(0)}%</td>
-                              <td className="px-6 py-4 font-semibold text-red-500">{(t.bookings.cancellationRate * 100).toFixed(0)}%</td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{t.bookings.distinctMembers}</td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{t.workoutSlips.assigned} <span className="text-xs text-gray-400">({t.workoutSlips.distinctMembers} members)</span></td>
-                              <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{t.classesTaught}</td>
+                              <td data-label="Completion" className="px-6 py-4 font-semibold text-green-600">{(t.bookings.completionRate * 100).toFixed(0)}%</td>
+                              <td data-label="Cancellation" className="px-6 py-4 font-semibold text-red-500">{(t.bookings.cancellationRate * 100).toFixed(0)}%</td>
+                              <td data-label="Members Served" className="px-6 py-4 text-gray-500 dark:text-gray-400">{t.bookings.distinctMembers}</td>
+                              <td data-label="Slips Assigned" className="px-6 py-4 text-gray-500 dark:text-gray-400">{t.workoutSlips.assigned} <span className="text-xs text-gray-400">({t.workoutSlips.distinctMembers} members)</span></td>
+                              <td data-label="Classes Taught" className="px-6 py-4 text-gray-500 dark:text-gray-400">{t.classesTaught}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -983,7 +1003,7 @@ const GymAdminDashboard = () => {
               </div>
               {membersLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
                         {['Name', 'Email', 'Plan', 'Branch', 'Joined', 'Status', 'Action'].map((h) => (
@@ -996,10 +1016,10 @@ const GymAdminDashboard = () => {
                         <tr><td colSpan={7}>{memberSearch ? <EmptyState title="No members match your search" hint="Check the spelling or clear the search box." actionLabel="Clear search" onAction={() => setMemberSearch('')} /> : <EmptyState icon={<Users className="h-8 w-8" />} title="No members yet" hint="Add your first member with the form below, or share your gym page so people can join." />}</td></tr>
                       ) : filteredMembers.map((m) => (
                         <tr key={m.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td className="px-6 py-4 font-semibold dark:text-white">{m.user?.username}</td>
-                          <td className="px-6 py-4 text-gray-500">{m.user?.email}</td>
-                          <td className="px-6 py-4 text-gray-500">{m.membershipPlan?.name || '—'}</td>
-                          <td className="px-6 py-4">
+                          <td data-label="Name" className="px-6 py-4 font-semibold dark:text-white">{m.user?.username}</td>
+                          <td data-label="Email" className="px-6 py-4 text-gray-500">{m.user?.email}</td>
+                          <td data-label="Plan" className="px-6 py-4 text-gray-500">{m.membershipPlan?.name || '—'}</td>
+                          <td data-label="Branch" className="px-6 py-4">
                             {approvedBranches.length > 0 ? (
                               <select
                                 className="text-sm border border-[var(--color-border)] rounded-lg px-2 py-1 bg-transparent text-gray-600 dark:text-gray-300"
@@ -1015,15 +1035,15 @@ const GymAdminDashboard = () => {
                               <span className="text-gray-400">—</span>
                             )}
                           </td>
-                          <td className="px-6 py-4 text-gray-500">{new Date(m.joiningDate).toLocaleDateString('en-IN')}</td>
-                          <td className="px-6 py-4">
+                          <td data-label="Joined" className="px-6 py-4 text-gray-500">{new Date(m.joiningDate).toLocaleDateString('en-IN')}</td>
+                          <td data-label="Status" className="px-6 py-4">
                             <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                               m.status === 'ACTIVE' ? 'bg-green-100 text-green-700' :
                               m.status === 'PENDING' ? 'bg-amber-100 text-amber-700' :
                               'bg-gray-100 text-gray-600'
                             }`}>{m.status}</span>
                           </td>
-                          <td className="px-6 py-4">
+                          <td data-label="Action" className="px-6 py-4">
                             {m.status === 'PENDING' ? (
                               <div className="flex items-center gap-2">
                                 <button
@@ -1052,7 +1072,15 @@ const GymAdminDashboard = () => {
                                 </button>
                               </div>
                             ) : (
-                              <div className="flex items-center gap-3">
+                              <div className="flex flex-wrap items-center gap-3">
+                                <button
+                                  onClick={() => copyActivationLink.mutate(m.id)}
+                                  disabled={copyActivationLink.isPending}
+                                  className="text-sm font-semibold text-gray-500 hover:text-[var(--color-primary)] hover:underline"
+                                  title="New link for the member to set their password"
+                                >
+                                  Login link
+                                </button>
                                 <button
                                   onClick={() => updateMemberStatus.mutate({ id: m.id, status: m.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}
                                   className="text-sm font-semibold text-gray-500 hover:text-[var(--color-primary)] hover:underline"
@@ -1082,7 +1110,8 @@ const GymAdminDashboard = () => {
               )}
             </div>
 
-            <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6 max-w-3xl">
+            <div className="grid items-start gap-6 xl:grid-cols-2">
+            <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6">
               <h3 className="font-bold text-lg dark:text-white mb-4">Add Member Manually</h3>
               <form
                 className="grid sm:grid-cols-2 gap-4"
@@ -1119,6 +1148,8 @@ const GymAdminDashboard = () => {
                   </div>
                 )}
               </form>
+            </div>
+            {branch?.id && <ImportMembers gymId={branch.id} plans={plans} />}
             </div>
           </div>
         )}
@@ -1549,7 +1580,7 @@ const GymAdminDashboard = () => {
                   <div className="p-8 text-center text-gray-400">{fees.length === 0 ? 'No fee records yet.' : 'No fees match this filter.'}</div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="table-stack w-full text-sm">
                       <thead className="bg-gray-50 dark:bg-white/5">
                         <tr>
                           {['Member', 'Amount', 'Due Date', 'Status', 'Notes', 'Actions'].map((h) => (
@@ -1560,12 +1591,12 @@ const GymAdminDashboard = () => {
                       <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                         {filteredFees.map((f: any) => (
                           <tr key={f.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                            <td className="px-6 py-4 font-semibold dark:text-white">{f.member?.user?.username || '—'}</td>
-                            <td className="px-6 py-4 font-semibold text-[var(--color-primary)]">₹{f.amount.toLocaleString('en-IN')}</td>
-                            <td className="px-6 py-4 text-gray-500">{new Date(f.dueDate).toLocaleDateString('en-IN')}</td>
-                            <td className="px-6 py-4">{statusBadge(f.status)}</td>
-                            <td className="px-6 py-4 text-gray-500 max-w-[200px] truncate" title={f.notes || ''}>{f.notes || '—'}</td>
-                            <td className="px-6 py-4">
+                            <td data-label="Member" className="px-6 py-4 font-semibold dark:text-white">{f.member?.user?.username || '—'}</td>
+                            <td data-label="Amount" className="px-6 py-4 font-semibold text-[var(--color-primary)]">₹{f.amount.toLocaleString('en-IN')}</td>
+                            <td data-label="Due Date" className="px-6 py-4 text-gray-500">{new Date(f.dueDate).toLocaleDateString('en-IN')}</td>
+                            <td data-label="Status" className="px-6 py-4">{statusBadge(f.status)}</td>
+                            <td data-label="Notes" className="px-6 py-4 text-gray-500 max-w-[200px] truncate" title={f.notes || ''}>{f.notes || '—'}</td>
+                            <td data-label="Actions" className="px-6 py-4">
                               <div className="flex items-center gap-2">
                                 {f.status !== 'PAID' && (
                                   <button
@@ -1766,7 +1797,7 @@ const GymAdminDashboard = () => {
                     <div className="p-8 text-center text-gray-400">No invoices generated yet.</div>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
+                      <table className="table-stack w-full text-sm">
                         <thead className="bg-gray-50 dark:bg-white/5">
                           <tr>
                             {['Invoice #', 'Plan', 'Period', 'Total', 'Status', 'Issued'].map((h) => (
@@ -1777,14 +1808,14 @@ const GymAdminDashboard = () => {
                         <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                           {subscriptionInvoices.map((inv) => (
                             <tr key={inv.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                              <td className="px-6 py-3 font-mono text-xs dark:text-white">{inv.invoiceNumber}</td>
-                              <td className="px-6 py-3 text-gray-500">{inv.planName}</td>
-                              <td className="px-6 py-3 text-gray-500">{inv.billingPeriod}</td>
-                              <td className="px-6 py-3 font-semibold dark:text-white">₹{inv.total.toLocaleString('en-IN')}</td>
-                              <td className="px-6 py-3">
+                              <td data-label="Invoice #" className="px-6 py-3 font-mono text-xs dark:text-white">{inv.invoiceNumber}</td>
+                              <td data-label="Plan" className="px-6 py-3 text-gray-500">{inv.planName}</td>
+                              <td data-label="Period" className="px-6 py-3 text-gray-500">{inv.billingPeriod}</td>
+                              <td data-label="Total" className="px-6 py-3 font-semibold dark:text-white">₹{inv.total.toLocaleString('en-IN')}</td>
+                              <td data-label="Status" className="px-6 py-3">
                                 <span className={`text-xs font-bold px-2 py-1 rounded-full ${inv.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{inv.status}</span>
                               </td>
-                              <td className="px-6 py-3 text-gray-500">{new Date(inv.issueDate).toLocaleDateString('en-IN')}</td>
+                              <td data-label="Issued" className="px-6 py-3 text-gray-500">{new Date(inv.issueDate).toLocaleDateString('en-IN')}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -2034,7 +2065,7 @@ const GymAdminDashboard = () => {
             </div>
             {enquiriesLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
                       {['Name', 'Phone', 'Email', 'Date', 'Status', 'Actions'].map((h) => (
@@ -2047,18 +2078,21 @@ const GymAdminDashboard = () => {
                       <tr><td colSpan={6}><EmptyState icon={<Users className="h-8 w-8" />} title="No enquiries yet" hint="Leads from your public gym page and the contact form will land here." /></td></tr>
                     ) : enquiries.map((e: any) => (
                       <tr key={e.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                        <td className="px-6 py-4 font-semibold dark:text-white">{e.name}</td>
-                        <td className="px-6 py-4 text-gray-500">{e.phone}</td>
-                        <td className="px-6 py-4 text-gray-500">{e.email || '—'}</td>
-                        <td className="px-6 py-4 text-gray-500">{new Date(e.date).toLocaleDateString('en-IN')}</td>
-                        <td className="px-6 py-4">
+                        <td data-label="Name" className="px-6 py-4 font-semibold dark:text-white">
+                          {e.name}
+                          {e.notes && <p className="mt-1 max-w-xs whitespace-pre-line break-words text-xs font-normal text-gray-500 dark:text-gray-400">{e.notes}</p>}
+                        </td>
+                        <td data-label="Phone" className="px-6 py-4 text-gray-500">{e.phone}</td>
+                        <td data-label="Email" className="px-6 py-4 text-gray-500">{e.email || '—'}</td>
+                        <td data-label="Date" className="px-6 py-4 text-gray-500">{new Date(e.date).toLocaleDateString('en-IN')}</td>
+                        <td data-label="Status" className="px-6 py-4">
                           <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                             e.status === 'CONVERTED' ? 'bg-green-100 text-green-700' :
                             e.status === 'CLOSED' ? 'bg-gray-100 text-gray-600' :
                             'bg-blue-100 text-blue-700'
                           }`}>{e.status}</span>
                         </td>
-                        <td className="px-6 py-4">
+                        <td data-label="Actions" className="px-6 py-4">
                           <div className="flex items-center gap-2">
                             {e.status !== 'CONVERTED' && (
                               <button
@@ -2339,7 +2373,7 @@ const GymAdminDashboard = () => {
                 <div className="h-32 bg-gray-100 dark:bg-white/5 rounded-lg animate-pulse" />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
                         {['Name', 'Serial', 'Condition', 'Location', 'Value', 'Actions'].map((h) => (
@@ -2350,12 +2384,12 @@ const GymAdminDashboard = () => {
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                       {equipment.map((eq: any) => (
                         <tr key={eq.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td className="px-6 py-3 font-semibold dark:text-white">{eq.name}</td>
-                          <td className="px-6 py-3 text-gray-500">{eq.serialNumber || '—'}</td>
-                          <td className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${eq.condition === 'EXCELLENT' || eq.condition === 'GOOD' ? 'bg-green-100 text-green-700' : eq.condition === 'FAIR' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{eq.condition}</span></td>
-                          <td className="px-6 py-3 text-gray-500">{eq.location || '—'}</td>
-                          <td className="px-6 py-3 font-semibold dark:text-white">₹{(eq.purchaseCost || 0).toLocaleString('en-IN')}</td>
-                          <td className="px-6 py-3">
+                          <td data-label="Name" className="px-6 py-3 font-semibold dark:text-white">{eq.name}</td>
+                          <td data-label="Serial" className="px-6 py-3 text-gray-500">{eq.serialNumber || '—'}</td>
+                          <td data-label="Condition" className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${eq.condition === 'EXCELLENT' || eq.condition === 'GOOD' ? 'bg-green-100 text-green-700' : eq.condition === 'FAIR' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{eq.condition}</span></td>
+                          <td data-label="Location" className="px-6 py-3 text-gray-500">{eq.location || '—'}</td>
+                          <td data-label="Value" className="px-6 py-3 font-semibold dark:text-white">₹{(eq.purchaseCost || 0).toLocaleString('en-IN')}</td>
+                          <td data-label="Actions" className="px-6 py-3">
                             <button onClick={() => deleteEquipMut.mutate(eq.id)} className="text-red-500 hover:text-red-700" aria-label={`Delete ${eq.name}`}><Trash2 className="w-4 h-4" /></button>
                           </td>
                         </tr>
@@ -2418,7 +2452,7 @@ const GymAdminDashboard = () => {
                 <EmptyState icon={<Gift className="h-8 w-8" />} title="No referrals yet" hint="Pick the member who brought a friend and the friend who joined above, set a reward, and create the first one." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
                         {['Code', 'Reward Type', 'Value', 'Status', 'Created', 'Actions'].map((h) => (
@@ -2429,12 +2463,12 @@ const GymAdminDashboard = () => {
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                       {referrals.map((ref: any) => (
                         <tr key={ref.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td className="px-6 py-3 font-mono text-sm dark:text-white">{ref.referralCode}</td>
-                          <td className="px-6 py-3 text-gray-500">{ref.rewardType}</td>
-                          <td className="px-6 py-3 font-semibold dark:text-white">₹{ref.rewardValue.toLocaleString('en-IN')}</td>
-                          <td className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${ref.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : ref.status === 'PENDING' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>{ref.status}</span></td>
-                          <td className="px-6 py-3 text-gray-500">{new Date(ref.createdAt).toLocaleDateString('en-IN')}</td>
-                          <td className="px-6 py-3">
+                          <td data-label="Code" className="px-6 py-3 font-mono text-sm dark:text-white">{ref.referralCode}</td>
+                          <td data-label="Reward Type" className="px-6 py-3 text-gray-500">{ref.rewardType}</td>
+                          <td data-label="Value" className="px-6 py-3 font-semibold dark:text-white">₹{ref.rewardValue.toLocaleString('en-IN')}</td>
+                          <td data-label="Status" className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${ref.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : ref.status === 'PENDING' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>{ref.status}</span></td>
+                          <td data-label="Created" className="px-6 py-3 text-gray-500">{new Date(ref.createdAt).toLocaleDateString('en-IN')}</td>
+                          <td data-label="Actions" className="px-6 py-3">
                             {ref.status !== 'COMPLETED' && (
                               <button onClick={() => updateReferralStatusMut.mutate({ id: ref.id, status: 'COMPLETED' })} className="text-green-500 hover:text-green-700" aria-label={`Mark referral ${ref.referralCode} as completed`}><CheckCircle className="w-4 h-4" /></button>
                             )}
@@ -2486,7 +2520,7 @@ const GymAdminDashboard = () => {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
                         {['Month', 'Records', 'Collected', 'Outstanding'].map((h) => (
@@ -2497,10 +2531,10 @@ const GymAdminDashboard = () => {
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                       {monthlyRows.map(([key, m]) => (
                         <tr key={key} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td className="px-6 py-3 font-semibold dark:text-white">{monthLabel(key)}</td>
-                          <td className="px-6 py-3 text-gray-500">{m.count}</td>
-                          <td className="px-6 py-3 font-semibold text-green-600">₹{m.collected.toLocaleString('en-IN')}</td>
-                          <td className="px-6 py-3 text-amber-500">₹{m.outstanding.toLocaleString('en-IN')}</td>
+                          <td data-label="Month" className="px-6 py-3 font-semibold dark:text-white">{monthLabel(key)}</td>
+                          <td data-label="Records" className="px-6 py-3 text-gray-500">{m.count}</td>
+                          <td data-label="Collected" className="px-6 py-3 font-semibold text-green-600">₹{m.collected.toLocaleString('en-IN')}</td>
+                          <td data-label="Outstanding" className="px-6 py-3 text-amber-500">₹{m.outstanding.toLocaleString('en-IN')}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2508,6 +2542,7 @@ const GymAdminDashboard = () => {
                 </div>
               )}
             </div>
+            {branch?.id && <AccountingExport gymId={branch.id} />}
           </div>
         )}
 
@@ -2520,6 +2555,9 @@ const GymAdminDashboard = () => {
         {activeTab === 'profile' && <GymProfileEditor />}
         {activeTab === 'support' && <SupportTab />}
         {activeTab === 'earnings' && <EarningsTab />}
+        {activeTab === 'reviews' && branch?.id && <ReviewsTab gymId={branch.id} live={branch.status === 'APPROVED'} />}
+        {activeTab === 'reminders' && branch?.id && <RemindersTab gymId={branch.id} />}
+        {activeTab === 'account' && <AccountSettings />}
       </div>
 
       <ConfirmDialog

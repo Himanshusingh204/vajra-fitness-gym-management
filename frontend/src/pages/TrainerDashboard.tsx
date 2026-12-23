@@ -1,3 +1,4 @@
+import AccountSettings from './AccountSettings';
 import React, { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useAuthStore } from '../store/useAuthStore';
@@ -103,6 +104,7 @@ const TrainerDashboard = () => {
   return (
     <>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        {activeTab === 'account' && <AccountSettings />}
         {activeTab === 'overview' && (
           <div className="mb-6">
             <h2 className="text-2xl font-extrabold dark:text-white">Welcome back, {user?.username?.split(' ')[0]}</h2>
@@ -326,7 +328,7 @@ const TrainerDashboard = () => {
                     <h2 className="font-bold text-lg dark:text-white">Measurement History</h2>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="table-stack w-full text-sm">
                       <thead className="bg-gray-50 dark:bg-white/5">
                         <tr>
                           {['Date', 'Weight', 'Height', 'Body Fat'].map((h) => (
@@ -337,10 +339,10 @@ const TrainerDashboard = () => {
                       <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                         {progress.logs.map((l) => (
                           <tr key={l.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                            <td className="px-6 py-3 text-gray-500">{new Date(l.date).toLocaleDateString('en-IN')}</td>
-                            <td className="px-6 py-3 font-semibold dark:text-white">{l.weight} kg</td>
-                            <td className="px-6 py-3 text-gray-500">{l.height ? `${l.height} cm` : '—'}</td>
-                            <td className="px-6 py-3 text-gray-500">{l.bodyFat ? `${l.bodyFat}%` : '—'}</td>
+                            <td data-label="Date" className="px-6 py-3 text-gray-500">{new Date(l.date).toLocaleDateString('en-IN')}</td>
+                            <td data-label="Weight" className="px-6 py-3 font-semibold dark:text-white">{l.weight} kg</td>
+                            <td data-label="Height" className="px-6 py-3 text-gray-500">{l.height ? `${l.height} cm` : '—'}</td>
+                            <td data-label="Body Fat" className="px-6 py-3 text-gray-500">{l.bodyFat ? `${l.bodyFat}%` : '—'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -380,7 +382,7 @@ const TrainerDashboard = () => {
                 <EmptyState icon={<Wallet className="h-8 w-8" />} title="No payslips yet" hint="Your gym adds a payslip each month. Salary, bonuses and deductions will be broken down here." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
                         {['Month', 'Basic', 'Bonus', 'Deductions', 'Net pay', 'Status'].map((h) => (
@@ -391,12 +393,12 @@ const TrainerDashboard = () => {
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                       {payslips.map((p) => (
                         <tr key={p.id}>
-                          <td className="px-6 py-3 font-semibold dark:text-white">{new Date(p.year, p.month - 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</td>
-                          <td className="px-6 py-3 text-gray-500">₹{Number(p.basicSalary).toLocaleString('en-IN')}</td>
-                          <td className="px-6 py-3 text-green-600">+₹{Number(p.bonuses).toLocaleString('en-IN')}</td>
-                          <td className="px-6 py-3 text-red-500">-₹{Number(p.deductions).toLocaleString('en-IN')}</td>
-                          <td className="px-6 py-3 font-bold dark:text-white">₹{Number(p.netPay).toLocaleString('en-IN')}</td>
-                          <td className="px-6 py-3">
+                          <td data-label="Month" className="px-6 py-3 font-semibold dark:text-white">{new Date(p.year, p.month - 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</td>
+                          <td data-label="Basic" className="px-6 py-3 text-gray-500">₹{Number(p.basicSalary).toLocaleString('en-IN')}</td>
+                          <td data-label="Bonus" className="px-6 py-3 text-green-600">+₹{Number(p.bonuses).toLocaleString('en-IN')}</td>
+                          <td data-label="Deductions" className="px-6 py-3 text-red-500">-₹{Number(p.deductions).toLocaleString('en-IN')}</td>
+                          <td data-label="Net pay" className="px-6 py-3 font-bold dark:text-white">₹{Number(p.netPay).toLocaleString('en-IN')}</td>
+                          <td data-label="Status" className="px-6 py-3">
                             <span className={`text-xs font-bold px-2 py-1 rounded-full ${p.status === 'PAID' ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'}`}>{p.status}</span>
                           </td>
                         </tr>

@@ -66,7 +66,8 @@ const DonutChartImpl: React.FC<DonutChartProps> = ({
     let currentAngle = -Math.PI / 2;
 
     data.forEach((d, i) => {
-      const sliceAngle = (d.value / total) * 2 * Math.PI;
+      // An arc that ends where it starts draws nothing, so a 100% slice stops just short.
+      const sliceAngle = Math.min((d.value / total) * 2 * Math.PI, 2 * Math.PI - 0.0001);
       const startAngle = currentAngle;
       const endAngle = currentAngle + sliceAngle;
 
@@ -92,7 +93,7 @@ const DonutChartImpl: React.FC<DonutChartProps> = ({
       if (animate) {
         path.style.transform = 'scale(0)';
         path.style.transformOrigin = `${cx}px ${cy}px`;
-        path.style.animation = `popIn 0.5s ease-out ${i * 0.1}s forwards`;
+        path.style.animation = `chart-scale 0.5s ease-out ${i * 0.1}s forwards`;
       }
       svg.appendChild(path);
 
@@ -109,7 +110,7 @@ const DonutChartImpl: React.FC<DonutChartProps> = ({
         text.setAttribute('dominant-baseline', 'middle');
         text.setAttribute('font-size', '12');
         text.setAttribute('font-weight', 'bold');
-        text.setAttribute('fill', '#fff');
+        text.setAttribute('fill', 'var(--color-surface)');
         text.textContent = `${((d.value / total) * 100).toFixed(0)}%`;
         svg.appendChild(text);
       }
@@ -144,13 +145,6 @@ const DonutChartImpl: React.FC<DonutChartProps> = ({
       svg.appendChild(legendGroup);
     }
 
-    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-    style.textContent = `
-      @keyframes popIn {
-        to { transform: scale(1); }
-      }
-    `;
-    svg.appendChild(style);
   }, [data, width, height, pad, innerRadius, showLegend, animate, colors]);
 
   return (

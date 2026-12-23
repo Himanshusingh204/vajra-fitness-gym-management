@@ -1,9 +1,11 @@
 import { Link, NavLink, Outlet, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Phone } from 'lucide-react';
+import { ChevronRight, Phone, Share2 } from 'lucide-react';
 import { getPublicGym, getPublicSite } from '../api/gym.api';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { SITE_URL } from '../utils/constants';
+import SaveGymButton from '../components/SaveGymButton';
+import { useNotificationStore } from '../store/useNotificationStore';
 import NotFoundPage from './NotFoundPage';
 import { formatDuration, formatPrice } from '../utils/format';
 import { buildImages, cheapestPlan, gymAccent, useGymJsonLd, type GymSite } from './gym-site/gymData';
@@ -11,6 +13,7 @@ import { buildImages, cheapestPlan, gymAccent, useGymJsonLd, type GymSite } from
 // Shell for every page of one gym's public site: slim sticky nav plus the routed page
 export default function PublicGymSitePage() {
   const { gymId, slug } = useParams();
+  const addNotification = useNotificationStore((s) => s.addNotification);
   const { data: gym, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['public-gym', gymId ?? slug],
     queryFn: () => (gymId ? getPublicGym(gymId) : getPublicSite(slug ?? '')),
@@ -60,15 +63,42 @@ export default function PublicGymSitePage() {
     gym.plans.length > 0 && { to: `${base}/plans`, label: 'Plans' },
     gym.trainers.length > 0 && { to: `${base}/trainers`, label: 'Trainers' },
     { to: `${base}/gallery`, label: 'Gallery' },
+    { to: `${base}/reviews`, label: 'Reviews' },
     { to: `${base}/contact`, label: 'Contact' },
   ].filter((l): l is { to: string; label: string; end?: boolean } => Boolean(l));
 
   const from = cheapestPlan(gym.plans);
 
+  const share = async () => {
+    const url = window.location.origin + base;
+    try {
+      if (navigator.share) return await navigator.share({ title: gym.name, url });
+      await navigator.clipboard.writeText(url);
+      addNotification('success', 'Link copied.');
+    } catch (e) {
+      // AbortError: the visitor closed the share sheet.
+      if ((e as Error).name !== 'AbortError') addNotification('error', "Couldn't share. Copy the link from the address bar.");
+    }
+  };
+
   return (
-    <main style={gymAccent(gym.brandColor)} className="relative isolate min-h-screen overflow-x-hidden bg-[var(--color-base)] pb-28 sm:pb-24">
-      <div className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-base)]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <main style={gymAccent(gym.brandColor)} className="relative isolate min-h-screen overflow-x-clip bg-[var(--color-base)] pb-28 sm:pb-24">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 pt-6 sm:px-6 lg:px-8">
+        <nav aria-label="Breadcrumb" className="mr-auto min-w-0">
+          <ol className="flex items-center gap-1.5 text-sm text-[var(--color-muted)]">
+            <li><Link to="/gyms" className="inline-flex min-h-11 items-center hover:text-[var(--color-primary)]">Gyms</Link></li>
+            <li className="hidden items-center gap-1.5 sm:flex"><ChevronRight aria-hidden="true" className="h-4 w-4" /><Link to={`/gyms?city=${encodeURIComponent(gym.city)}`} className="hover:text-[var(--color-primary)]">{gym.city}</Link></li>
+            <li className="flex min-w-0 items-center gap-1.5"><ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" /><span aria-current="page" className="truncate font-semibold text-[var(--color-deepgray)]">{gym.name}</span></li>
+          </ol>
+        </nav>
+        <button type="button" onClick={share} aria-label={`Share ${gym.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-charcoal)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]">
+          <Share2 aria-hidden="true" className="h-5 w-5" />
+        </button>
+        <SaveGymButton gymId={gym.id} name={gym.name} />
+      </div>
+      {/* Starts behind the navbar so nothing shows through the gap between them. */}
+      <div className="sticky top-[calc(var(--nav-offset)-1.25rem)] z-30 border-b pt-5 border-[var(--color-border)] bg-[var(--color-base)]/90 backdrop-blur-xl transition-[top] duration-300">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <nav aria-label={`${gym.name} pages`} className="gym-site-tabs -mx-1 flex min-w-0 flex-1 overflow-x-auto overscroll-x-contain" tabIndex={0}>
             {links.map((l) => (
               <NavLink

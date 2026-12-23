@@ -20,11 +20,11 @@ const PrivacyPage = () => {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20">
       <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-3">Privacy Policy</h1>
       <p className="text-gray-500 dark:text-gray-400 mb-12 text-sm">
-        Last updated: 1 August 2026 · Effective for all Kavach Fitness platform users
+        Last updated: 23 December 2026 · Effective for all Kavach Fitness platform users
       </p>
 
       <Section title="1. Information We Collect">
-        <p>When you register or use the Kavach Fitness platform, we collect your name, email address, mobile number, and gym affiliation. Payment transactions are processed via Razorpay and we do not store card or bank details on our servers.</p>
+        <p>When you register or use the Kavach Fitness platform, we collect your name, email address, mobile number, and gym affiliation. If you allow notifications in the mobile app, we also store a device token to deliver them. Payment transactions are processed via Razorpay and we do not store card or bank details on our servers.</p>
       </Section>
 
       <Section title="2. How We Use Your Information">
@@ -36,7 +36,8 @@ const PrivacyPage = () => {
       </Section>
 
       <Section title="4. Data Retention">
-        <p>Member records are retained for a minimum of 3 years in accordance with Indian GST regulations. You may request deletion of your account by contacting <a href="mailto:support@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">support@kavachfitness.in</a>. Financial transaction records will be retained as legally required.</p>
+        <p>If you review a gym, your first name and the first letter of your surname appear publicly with it. You can edit or delete the review at any time.</p>
+        <p>Member records are retained for a minimum of 3 years in accordance with Indian GST regulations. You can delete your account from your profile, as described on the <Link to="/delete-account" className="text-[var(--color-primary)] underline underline-offset-2">account deletion page</Link>, or by contacting <a href="mailto:support@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">support@kavachfitness.in</a>. Financial transaction records will be retained as legally required.</p>
       </Section>
 
       <Section title="5. Cookies">
@@ -44,7 +45,7 @@ const PrivacyPage = () => {
       </Section>
 
       <Section title="6. Third-Party Services">
-        <p>We integrate with Razorpay (payments), Neon (database hosting), Upstash (caching), Vercel (application hosting), and Vercel Analytics and Speed Insights (cookieless, privacy-friendly page-view and performance analytics — no personal data or cross-site tracking). Each operates under its own privacy policy.</p>
+        <p>We integrate with Razorpay (payments), Neon (database hosting), Upstash (caching), Vercel and Render (application hosting), Expo, Google and Apple (delivery of phone notifications), and Vercel Analytics and Speed Insights (cookieless, privacy-friendly page-view and performance analytics — no personal data or cross-site tracking). Each operates under its own privacy policy.</p>
       </Section>
 
       <Section title="7. Contact">

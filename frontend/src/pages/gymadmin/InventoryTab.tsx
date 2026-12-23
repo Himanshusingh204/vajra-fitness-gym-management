@@ -277,7 +277,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
           <div className="p-8 text-center text-[var(--color-muted)]">No products yet.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="table-stack w-full text-sm">
               <thead className="bg-gray-50 dark:bg-white/5">
                 <tr>
                   {['Name', 'SKU', 'Category', 'Stock', 'Selling Price', 'Actions'].map((h) => (
@@ -290,17 +290,17 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                   const isLow = p.stock <= p.minimumStock;
                   return (
                     <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                      <td className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{p.name}</td>
-                      <td className="px-6 py-4 text-[var(--color-muted)]">{p.sku || '—'}</td>
-                      <td className="px-6 py-4 text-[var(--color-muted)]">{p.category?.name || '—'}</td>
-                      <td className="px-6 py-4">
+                      <td data-label="Name" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{p.name}</td>
+                      <td data-label="SKU" className="px-6 py-4 text-[var(--color-muted)]">{p.sku || '—'}</td>
+                      <td data-label="Category" className="px-6 py-4 text-[var(--color-muted)]">{p.category?.name || '—'}</td>
+                      <td data-label="Stock" className="px-6 py-4">
                         <span className={`inline-flex items-center gap-1 font-semibold tabular-nums ${isLow ? (p.stock <= 0 ? 'text-red-500' : 'text-amber-500') : 'text-[var(--color-deepgray)] dark:text-white'}`}>
                           {isLow && <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />}
                           {p.stock}
                         </span>
                       </td>
-                      <td className="px-6 py-4 font-semibold text-[var(--color-primary)] tabular-nums">₹{p.sellingPrice.toLocaleString('en-IN')}</td>
-                      <td className="px-6 py-4">
+                      <td data-label="Selling Price" className="px-6 py-4 font-semibold text-[var(--color-primary)] tabular-nums">₹{p.sellingPrice.toLocaleString('en-IN')}</td>
+                      <td data-label="Actions" className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <button
                             type="button"
@@ -368,7 +368,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
 
             {saleItems.length > 0 && (
               <div className="border border-[var(--color-border)] rounded-lg overflow-hidden">
-                <table className="w-full text-sm">
+                <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
                       {['Product', 'Qty', 'Line Total', ''].map((h) => (
@@ -382,9 +382,9 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                       const lineTotal = (product?.sellingPrice || 0) * item.quantity;
                       return (
                         <tr key={item.productId}>
-                          <td className="px-4 py-2 font-semibold text-[var(--color-deepgray)] dark:text-white">{product?.name || 'Unknown product'}</td>
-                          <td className="px-4 py-2 tabular-nums text-[var(--color-muted)]">{item.quantity}</td>
-                          <td className="px-4 py-2 font-semibold tabular-nums text-[var(--color-primary)]">₹{lineTotal.toLocaleString('en-IN')}</td>
+                          <td data-label="Product" className="px-4 py-2 font-semibold text-[var(--color-deepgray)] dark:text-white">{product?.name || 'Unknown product'}</td>
+                          <td data-label="Qty" className="px-4 py-2 tabular-nums text-[var(--color-muted)]">{item.quantity}</td>
+                          <td data-label="Line Total" className="px-4 py-2 font-semibold tabular-nums text-[var(--color-primary)]">₹{lineTotal.toLocaleString('en-IN')}</td>
                           <td className="px-4 py-2">
                             <button
                               type="button"
@@ -448,7 +448,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
           <div className="p-8 text-center text-[var(--color-muted)]">No sales yet.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="table-stack w-full text-sm">
               <thead className="bg-gray-50 dark:bg-white/5">
                 <tr>
                   {['Date', 'Items', 'Final Amount', 'Payment Method'].map((h) => (
@@ -459,12 +459,12 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
               <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                 {sales.map((s) => (
                   <tr key={s.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                    <td className="px-6 py-4 text-[var(--color-muted)]">{new Date(s.createdAt).toLocaleDateString('en-IN')}</td>
-                    <td className="px-6 py-4 text-[var(--color-muted)] max-w-[280px] truncate" title={s.items.map((i) => `${i.product.name} x${i.quantity}`).join(', ')}>
+                    <td data-label="Date" className="px-6 py-4 text-[var(--color-muted)]">{new Date(s.createdAt).toLocaleDateString('en-IN')}</td>
+                    <td data-label="Items" className="px-6 py-4 text-[var(--color-muted)] max-w-[280px] truncate" title={s.items.map((i) => `${i.product.name} x${i.quantity}`).join(', ')}>
                       {s.items.map((i) => `${i.product.name} x${i.quantity}`).join(', ') || '—'}
                     </td>
-                    <td className="px-6 py-4 font-semibold text-[var(--color-primary)] tabular-nums">₹{s.finalAmount.toLocaleString('en-IN')}</td>
-                    <td className="px-6 py-4 text-[var(--color-muted)]">{s.paymentMethod || '—'}</td>
+                    <td data-label="Final Amount" className="px-6 py-4 font-semibold text-[var(--color-primary)] tabular-nums">₹{s.finalAmount.toLocaleString('en-IN')}</td>
+                    <td data-label="Payment Method" className="px-6 py-4 text-[var(--color-muted)]">{s.paymentMethod || '—'}</td>
                   </tr>
                 ))}
               </tbody>

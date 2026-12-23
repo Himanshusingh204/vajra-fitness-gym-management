@@ -23,7 +23,6 @@ const menuItem =
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -51,7 +50,6 @@ const Navbar = () => {
       rafId = requestAnimationFrame(() => {
         rafId = 0;
         const y = window.scrollY;
-        setScrolled(y > 16);
         setHidden(y > 140 && y > lastY);
         lastY = y;
       });
@@ -96,19 +94,20 @@ const Navbar = () => {
     [location.pathname],
   );
 
-  const navClass = `fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
-    hidden && !mobileOpen && !menuOpen ? '-translate-y-full' : 'translate-y-0'
-  }`;
-
-  const barClass = scrolled
-    ? 'bg-white/70 dark:bg-[var(--color-base)]/70 backdrop-blur-2xl border border-[var(--color-border)] shadow-[0_8px_32px_rgba(0,0,0,0.08)] mt-4 mx-4 lg:mx-auto max-w-7xl rounded-2xl'
-    : 'bg-transparent border border-transparent mt-4 mx-4 lg:mx-auto max-w-7xl';
+  const away = hidden && !mobileOpen && !menuOpen;
+  // Sticky bars on the page below sit under the navbar, and move up when it slides away.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--nav-offset', away ? '0px' : 'var(--nav-height)');
+    return () => {
+      document.documentElement.style.removeProperty('--nav-offset');
+    };
+  }, [away]);
 
   return (
-    <nav className={navClass}>
-      <div className={`transition-all duration-500 ${barClass}`}>
+    <nav className={`fixed top-0 inset-x-0 z-50 px-3 pt-3 transition-transform duration-300 sm:px-4 ${away ? '-translate-y-full' : ''}`}>
+      <div className="glass-nav mx-auto max-w-7xl rounded-2xl">
         <div className="px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 md:h-[72px]">
+          <div className="flex items-center justify-between h-16">
 
             <Link to="/" className="flex items-center gap-2 sm:gap-3 group min-w-0">
               <img src="/logo.svg" alt="" width="40" height="40" className="h-9 w-auto shrink-0" />
@@ -122,8 +121,8 @@ const Navbar = () => {
                 <Link
                   key={path}
                   to={path}
-                  className={`px-3 lg:px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${
-                    isActive(path) ? 'text-[var(--color-primary)]' : 'text-[var(--color-charcoal)] hover:text-[var(--color-primary)]'
+                  className={`px-3 lg:px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ${
+                    isActive(path) ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]' : 'text-[var(--color-charcoal)] hover:text-[var(--color-primary)]'
                   }`}
                 >
                   {label}
@@ -197,7 +196,7 @@ const Navbar = () => {
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden absolute top-20 left-4 right-4 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] shadow-2xl">
+        <div className="glass-nav glass-menu md:hidden absolute top-[5.25rem] left-3 right-3 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl">
           <div className="px-4 py-3 space-y-1">
             {NAV_LINKS.map(([label, path]) => (
               <Link

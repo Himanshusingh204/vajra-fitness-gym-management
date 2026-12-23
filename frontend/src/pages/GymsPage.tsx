@@ -13,7 +13,7 @@ const GymsPage = () => {
   );
   return (
     <div className="overflow-x-hidden bg-[var(--color-base)]">
-      <section className="relative overflow-hidden pb-20 pt-36 md:pb-24 md:pt-44">
+      <section className="under-nav relative overflow-hidden pb-20 pt-36 md:pb-24 md:pt-44">
         <div className="absolute inset-0" aria-hidden="true">
           <img src="/gym/hero.webp" alt="" fetchPriority="high" className="h-full w-full object-cover opacity-30" />
           <div className="absolute inset-0 bg-gradient-to-b from-[var(--color-base)]/75 via-[var(--color-base)]/55 to-[var(--color-base)] dark:from-[#0d0d0d]/85 dark:via-[#0d0d0d]/70 dark:to-[#0d0d0d]" />

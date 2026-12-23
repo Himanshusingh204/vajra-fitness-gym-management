@@ -320,7 +320,7 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="table-stack w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-white/5">
                   <tr>
                     {['Class', 'Schedule', 'Capacity', 'Location', 'Trainer', 'Actions'].map((h) => (
@@ -336,8 +336,8 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
                     return (
                       <Fragment key={cls.id}>
                         <tr className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td className="px-6 py-4 font-semibold dark:text-white">{cls.name}</td>
-                          <td className="px-6 py-4 text-[var(--color-muted)]">
+                          <td data-label="Class" className="px-6 py-4 font-semibold dark:text-white">{cls.name}</td>
+                          <td data-label="Schedule" className="px-6 py-4 text-[var(--color-muted)]">
                             {cls.dayOfWeek || cls.startTime ? (
                               <div className="flex flex-col gap-0.5">
                                 {cls.dayOfWeek && (
@@ -353,16 +353,16 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
                               </div>
                             ) : '—'}
                           </td>
-                          <td className={`px-6 py-4 font-semibold ${isFull ? 'text-red-500' : 'text-[var(--color-deepgray)] dark:text-white'}`}>
+                          <td data-label="Capacity" className={`px-6 py-4 font-semibold ${isFull ? 'text-red-500' : 'text-[var(--color-deepgray)] dark:text-white'}`}>
                             {booked} / {cls.capacity}
                           </td>
-                          <td className="px-6 py-4 text-[var(--color-muted)]">
+                          <td data-label="Location" className="px-6 py-4 text-[var(--color-muted)]">
                             {cls.location ? (
                               <span className="inline-flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {cls.location}</span>
                             ) : '—'}
                           </td>
-                          <td className="px-6 py-4 text-[var(--color-muted)]">{cls.trainer?.user.username || '—'}</td>
-                          <td className="px-6 py-4">
+                          <td data-label="Trainer" className="px-6 py-4 text-[var(--color-muted)]">{cls.trainer?.user.username || '—'}</td>
+                          <td data-label="Actions" className="px-6 py-4">
                             <div className="flex items-center gap-3">
                               <button
                                 onClick={() => setExpandedId(isExpanded ? null : cls.id)}
@@ -424,9 +424,9 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
                                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                                       {bookings.map((b) => (
                                         <tr key={b.id}>
-                                          <td className="px-3 py-2 font-semibold dark:text-white">{b.member.user.username}</td>
-                                          <td className="px-3 py-2 text-[var(--color-muted)]">{b.member.user.email}</td>
-                                          <td className="px-3 py-2">{bookingStatusBadge(b.status)}</td>
+                                          <td data-label="Class" className="px-3 py-2 font-semibold dark:text-white">{b.member.user.username}</td>
+                                          <td data-label="Schedule" className="px-3 py-2 text-[var(--color-muted)]">{b.member.user.email}</td>
+                                          <td data-label="Capacity" className="px-3 py-2">{bookingStatusBadge(b.status)}</td>
                                         </tr>
                                       ))}
                                     </tbody>

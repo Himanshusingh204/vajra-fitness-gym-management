@@ -8,18 +8,19 @@ import SlotPicker from '../components/ui/SlotPicker';
 import { LineChart } from '../components/charts';
 import { CheckInButton, ReferralCard } from './member/SelfService';
 import OnlineOrders from './member/OnlineOrders';
+import AccountSettings from './AccountSettings';
 import { listTrainers, createBooking, getMyBookings, updateBookingStatus, rescheduleBooking } from '../api/booking.api';
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notification.api';
 import { getMyGymNotices } from '../api/notice.api';
 import { getPaymentConfig, createCheckout, verifyPayment, loadRazorpayScript } from '../api/payment.api';
-import { changePassword } from '../api/auth.api';
 import { getMyProgress, createProgressLog } from '../api/progress.api';
 import { getMyNutritionPlans, createNutritionPlan, deleteNutritionPlan, parseNutritionMeals } from '../api/nutrition.api';
 import { getClasses, bookClass } from '../api/class.api';
 import { ExercisePlanView } from '../components/ExercisePlan';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { CreditCard, Dumbbell, Calendar, Activity, ChevronRight, MapPin, Building2, BadgeCheck, Download, Users, XCircle, Clock, Bell, CalendarDays, KeyRound, UserCircle, Megaphone, ExternalLink, Loader2, TrendingUp, Salad, Trash2, Dumbbell as DumbbellIcon } from 'lucide-react';
+import { CreditCard, Dumbbell, Calendar, Activity, ChevronRight, MapPin, Building2, BadgeCheck, Download, Users, XCircle, Clock, Bell, CalendarDays, Megaphone, ExternalLink, Loader2, TrendingUp, Salad, Trash2, Dumbbell as DumbbellIcon } from 'lucide-react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
+import SavedGyms from './member/SavedGyms';
 import { GymDirectory } from '../components/GymDirectory';
 import { formatPrice, localDateString } from '../utils/format';
 import { downloadFile } from '../services/api';
@@ -419,7 +420,6 @@ const MemberDashboard = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 stagger">
               <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)] shadow-sm relative overflow-hidden group">
-                <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-[var(--color-primary)]/5 rounded-full group-hover:scale-150 transition-transform duration-500" />
                 <Activity className="w-8 h-8 text-[var(--color-primary)] mb-4" />
                 <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Current Plan</h3>
                 <p className="text-2xl font-extrabold dark:text-white truncate">
@@ -428,7 +428,6 @@ const MemberDashboard = () => {
               </div>
 
               <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)] shadow-sm relative overflow-hidden group">
-                <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-amber-500/5 rounded-full group-hover:scale-150 transition-transform duration-500" />
                 <CreditCard className="w-8 h-8 text-amber-500 mb-4" />
                 <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Next Payment</h3>
                 <p className="text-2xl font-extrabold dark:text-white">
@@ -437,7 +436,6 @@ const MemberDashboard = () => {
               </div>
 
               <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)] shadow-sm relative overflow-hidden group">
-                <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-emerald-500/5 rounded-full group-hover:scale-150 transition-transform duration-500" />
                 <CalendarDays className="w-8 h-8 text-emerald-500 mb-4" />
                 <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">This Month</h3>
                 <p className="text-2xl font-extrabold dark:text-white">
@@ -448,13 +446,13 @@ const MemberDashboard = () => {
               <button
                 type="button"
                 onClick={() => navigate('/bookings')}
-                className="bg-[var(--color-primary)] p-6 rounded-lg border border-[var(--color-primary)] shadow-sm relative overflow-hidden group text-white flex flex-col justify-center text-left w-full hover:bg-[var(--color-accent)] transition-colors"
+                className="bg-[var(--color-primary)] p-6 rounded-lg border border-[var(--color-primary)] shadow-sm relative overflow-hidden group text-white dark:text-[#0d0d0d] flex flex-col justify-center text-left w-full hover:bg-[var(--color-accent)] transition-colors"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xl font-bold">Book a PT</h3>
+                  <span className="text-xl font-bold">Book a PT</span>
                   <ChevronRight className="w-6 h-6 opacity-70 group-hover:translate-x-1 transition-transform" />
                 </div>
-                <p className="text-white/70 text-sm mt-2">Get personalized training sessions</p>
+                <p className="opacity-80 text-sm mt-2">Get personalized training sessions</p>
               </button>
             </div>
 
@@ -479,7 +477,7 @@ const MemberDashboard = () => {
               ) : (attendance?.records?.length ?? 0) === 0 ? (
                 <div className="h-40 flex items-center justify-center text-[var(--color-muted)]">No check-ins yet — head to your gym and check in!</div>
               ) : (
-                <div className="text-gray-800 dark:text-gray-200">
+                <div className="text-gray-800 dark:text-gray-300">
                   <ActivityChart data={dailyAttendance(14)} color="var(--color-primary)" />
                 </div>
               )}
@@ -791,7 +789,7 @@ const MemberDashboard = () => {
 
         {/* SETTINGS TAB */}
         {activeTab === 'settings' && (
-          <SettingsTab />
+          <AccountSettings />
         )}
 
         {activeTab === 'workouts' && (
@@ -813,7 +811,7 @@ const MemberDashboard = () => {
                   <p className="text-xs text-gray-500">Plans assigned to you each month</p>
                 </div>
               </div>
-              <div className="text-gray-800 dark:text-gray-200">
+              <div className="text-gray-800 dark:text-gray-300">
                 <ActivityChart data={monthlyWorkouts()} color="var(--color-accent)" />
               </div>
             </div>
@@ -985,6 +983,7 @@ const MemberDashboard = () => {
               <h2 className="text-2xl font-bold dark:text-white">Find Gyms</h2>
             </div>
             <p className="-mt-3 mb-6 text-sm text-[var(--color-muted)]">Join another gym and keep your current membership. Each gym approves its own members.</p>
+            <SavedGyms />
             <GymDirectory />
           </div>
         )}
@@ -1340,129 +1339,6 @@ const NutritionPlanForm = ({ onCreated }: { onCreated: () => void }) => {
         </button>
       </div>
     </form>
-  );
-};
-
-const SettingsTab = () => {
-  const user = useAuthStore(state => state.user);
-  const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
-  const [error, setError] = useState('');
-  const [newPasswordError, setNewPasswordError] = useState('');
-  const [confirmPasswordError, setConfirmPasswordError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [loading, setLoading] = useState(false);
-  const newPasswordRef = useRef<HTMLInputElement>(null);
-  const confirmPasswordRef = useRef<HTMLInputElement>(null);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(''); setSuccess(''); setNewPasswordError(''); setConfirmPasswordError('');
-    if (form.newPassword.length < 8) {
-      setNewPasswordError('New password must be at least 8 characters');
-      newPasswordRef.current?.focus();
-      return;
-    }
-    if (form.newPassword !== form.confirmPassword) {
-      setConfirmPasswordError('Passwords do not match');
-      confirmPasswordRef.current?.focus();
-      return;
-    }
-    setLoading(true);
-    try {
-      await changePassword(form.currentPassword, form.newPassword);
-      setSuccess('Password changed successfully.');
-      setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to change password.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="max-w-2xl space-y-6">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-lg bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center">
-          <UserCircle className="w-5 h-5" />
-        </div>
-        <h2 className="text-2xl font-bold dark:text-white">Account Settings</h2>
-      </div>
-
-      <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
-        <h3 className="font-bold dark:text-white mb-4">Profile</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-          <div>
-            <p className="text-gray-400 uppercase tracking-wider text-xs font-bold mb-1">Username</p>
-            <p className="font-semibold dark:text-white">{user?.username}</p>
-          </div>
-          <div>
-            <p className="text-gray-400 uppercase tracking-wider text-xs font-bold mb-1">Email</p>
-            <p className="font-semibold dark:text-white">{user?.email}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
-        <h3 className="font-bold dark:text-white mb-4 flex items-center gap-2"><KeyRound className="w-4 h-4" /> Change Password</h3>
-        {error && <div className="text-red-500 mb-4 bg-red-50 dark:bg-red-900/20 p-3 rounded text-sm">{error}</div>}
-        {success && <div className="text-green-500 mb-4 bg-green-50 dark:bg-green-900/20 p-3 rounded text-sm">{success}</div>}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="password-current" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Current Password</label>
-            <input
-              id="password-current"
-              name="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              required
-              className="input-field"
-              value={form.currentPassword}
-              onChange={(e) => setForm({...form, currentPassword: e.target.value})}
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="password-new" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">New Password</label>
-              <input
-                id="password-new"
-                name="newPassword"
-                ref={newPasswordRef}
-                type="password"
-                autoComplete="new-password"
-                required
-                className="input-field"
-                value={form.newPassword}
-                onChange={(e) => setForm({...form, newPassword: e.target.value})}
-                placeholder="At least 8 characters"
-                aria-invalid={!!newPasswordError}
-                aria-describedby={newPasswordError ? 'password-new-error' : undefined}
-              />
-              {newPasswordError && <p id="password-new-error" className="mt-1 text-sm text-red-500">{newPasswordError}</p>}
-            </div>
-            <div>
-              <label htmlFor="password-confirm" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Confirm New Password</label>
-              <input
-                id="password-confirm"
-                name="confirmPassword"
-                ref={confirmPasswordRef}
-                type="password"
-                autoComplete="new-password"
-                required
-                className="input-field"
-                value={form.confirmPassword}
-                onChange={(e) => setForm({...form, confirmPassword: e.target.value})}
-                aria-invalid={!!confirmPasswordError}
-                aria-describedby={confirmPasswordError ? 'password-confirm-error' : undefined}
-              />
-              {confirmPasswordError && <p id="password-confirm-error" className="mt-1 text-sm text-red-500">{confirmPasswordError}</p>}
-            </div>
-          </div>
-          <button type="submit" disabled={loading} className="btn-primary">
-            {loading ? 'Updating…' : 'Update Password'}
-          </button>
-        </form>
-      </div>
-    </div>
   );
 };
 

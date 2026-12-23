@@ -141,7 +141,7 @@ const HomePage = () => {
     <div className="min-h-screen bg-[var(--color-base)] overflow-x-hidden">
       <div className="scroll-progress" aria-hidden="true" />
       {/* 1. HERO */}
-      <section className="relative pt-36 pb-24 md:pt-44 md:pb-32 overflow-hidden">
+      <section className="under-nav relative pt-36 pb-24 md:pt-44 md:pb-32 overflow-hidden">
         <div className="absolute inset-0 z-0">
           <img
             src="/gym/hero.webp"
@@ -208,7 +208,7 @@ const HomePage = () => {
                       {statsLoading ? (
                         <span className="inline-block h-10 w-16 rounded-lg bg-[var(--color-primary)]/10 animate-pulse" />
                       ) : (
-                        <Counter end={value} suffix={value > 0 ? '+' : ''} />
+                        <Counter end={value} />
                       )}
                     </p>
                     <p className="mt-2 text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">{STAT_LABELS[key]}</p>
@@ -342,7 +342,7 @@ const HomePage = () => {
                             }`}>
                               <Check className="w-3.5 h-3.5" />
                             </span>
-                            {f}
+                            <span className="first-letter:uppercase">{f.replace(/-/g, ' ')}</span>
                           </li>
                         ))}
                       </ul>

@@ -35,6 +35,7 @@ const GymOverviewPage = lazy(() => import('./pages/gym-site/GymOverviewPage'));
 const GymPlansPage = lazy(() => import('./pages/gym-site/GymPlansPage'));
 const GymTrainersPage = lazy(() => import('./pages/gym-site/GymTrainersPage'));
 const GymGalleryPage = lazy(() => import('./pages/gym-site/GymGalleryPage'));
+const GymReviewsPage = lazy(() => import('./pages/gym-site/GymReviewsPage'));
 const GymContactPage = lazy(() => import('./pages/gym-site/GymContactPage'));
 const MembershipPage = lazy(() => import('./pages/MembershipPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
@@ -43,6 +44,7 @@ const TermsPage = lazy(() => import('./pages/TermsPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
 const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage'));
 const RefundPage = lazy(() => import('./pages/RefundPage'));
 const CookiesPage = lazy(() => import('./pages/CookiesPage'));
 const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage'));
@@ -57,6 +59,7 @@ const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const OwnerLayout = lazy(() => import('./layouts/OwnerLayout'));
 const MemberLayout = lazy(() => import('./layouts/MemberLayout'));
 const TrainerLayout = lazy(() => import('./layouts/TrainerLayout'));
+const StaffLayout = lazy(() => import('./layouts/StaffLayout'));
 
 type Role = 'SUPER_ADMIN' | 'GYM_ADMIN' | 'MEMBER' | 'TRAINER' | 'STAFF';
 
@@ -106,6 +109,7 @@ function App() {
               <Route path="plans" element={<GymPlansPage />} />
               <Route path="trainers" element={<GymTrainersPage />} />
               <Route path="gallery" element={<GymGalleryPage />} />
+              <Route path="reviews" element={<GymReviewsPage />} />
               <Route path="contact" element={<GymContactPage />} />
             </Route>
             <Route path="g/:slug" element={<PublicGymSitePage />}>
@@ -113,6 +117,7 @@ function App() {
               <Route path="plans" element={<GymPlansPage />} />
               <Route path="trainers" element={<GymTrainersPage />} />
               <Route path="gallery" element={<GymGalleryPage />} />
+              <Route path="reviews" element={<GymReviewsPage />} />
               <Route path="contact" element={<GymContactPage />} />
             </Route>
             <Route path="membership" element={<MembershipPage />} />
@@ -122,6 +127,7 @@ function App() {
             <Route path="faq" element={<FAQPage />} />
             <Route path="terms" element={<TermsPage />} />
             <Route path="privacy" element={<PrivacyPage />} />
+            <Route path="delete-account" element={<DeleteAccountPage />} />
             <Route path="refund" element={<RefundPage />} />
             <Route path="cookies" element={<CookiesPage />} />
             <Route path="login" element={<LoginPage />} />
@@ -166,7 +172,10 @@ function App() {
             <Route path="profile" element={<MemberDashboard />} />
             <Route path="notifications" element={<MemberDashboard />} />
           </Route>
-          <Route path="staff" element={<ProtectedRoute roles={['STAFF']}><StaffDashboard /></ProtectedRoute>} />
+          <Route path="staff" element={<ProtectedRoute roles={['STAFF']}><StaffLayout /></ProtectedRoute>}>
+            <Route index element={<StaffDashboard />} />
+            <Route path=":section" element={<StaffDashboard />} />
+          </Route>
 
           {/* Old console URLs, still used by notification links. */}
           <Route path="admin/super" element={<Navigate to="/admin" replace />} />
