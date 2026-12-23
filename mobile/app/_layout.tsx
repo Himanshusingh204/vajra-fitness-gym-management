@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
@@ -14,7 +14,8 @@ import {
   Outfit_700Bold,
 } from '@expo-google-fonts/outfit';
 import { queryClient } from '@/lib/queryClient';
-import { AuthProvider } from '@/providers/AuthProvider';
+import { NotificationTaps } from '@/components/NotificationTaps';
+import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 import { fonts } from '@/theme';
 
@@ -22,6 +23,18 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Navigator() {
   const { colors, scheme, reduceMotion } = useTheme();
+  const { status } = useAuth();
+  const router = useRouter();
+
+  // When a session ends, close whatever was open on top and go back to the start.
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (status === 'signedOut' && wasSignedIn.current) {
+      if (router.canDismiss()) router.dismissAll();
+      router.replace('/');
+    }
+    wasSignedIn.current = status === 'signedIn';
+  }, [status, router]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
@@ -29,6 +42,7 @@ function Navigator() {
 
   return (
     <>
+      {Platform.OS !== 'web' && <NotificationTaps />}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -42,11 +56,17 @@ function Navigator() {
           headerTransparent: false,
         }}
       >
-        <Stack.Screen name="members/[id]" options={{ headerShown: true, title: 'Member' }} />
         <Stack.Screen name="gyms/[id]" options={{ headerShown: true, title: 'Gym' }} />
+        <Stack.Screen name="members/[id]" options={{ headerShown: true, title: 'Member' }} />
         <Stack.Screen name="my-gyms" options={{ headerShown: true, title: 'My gyms' }} />
         <Stack.Screen name="clients/[id]" options={{ headerShown: true, title: 'Client' }} />
         <Stack.Screen name="new-workout" options={{ headerShown: true, title: 'New workout', presentation: 'modal' }} />
+        <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications' }} />
+        <Stack.Screen name="classes" options={{ headerShown: true, title: 'Group classes' }} />
+        <Stack.Screen name="book-trainer" options={{ headerShown: true, title: 'Personal training' }} />
+        <Stack.Screen name="progress" options={{ headerShown: true, title: 'My progress' }} />
+        <Stack.Screen name="nutrition" options={{ headerShown: true, title: 'Nutrition' }} />
+        <Stack.Screen name="delete-account" options={{ headerShown: true, title: 'Delete account' }} />
         <Stack.Screen name="change-password" options={{ headerShown: true, title: 'Change password' }} />
       </Stack>
     </>

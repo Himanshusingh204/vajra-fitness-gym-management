@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { joinGym } from '@/api/gym';
+import { ActionGrid } from '@/components/ActionGrid';
+import { BellButton } from '@/components/BellButton';
 import { Button } from '@/components/Button';
 import { Card, ListRow, StatusPill } from '@/components/Card';
 import { GymPicker } from '@/components/GymPicker';
@@ -52,6 +54,9 @@ function GymSwitch({ current }: { current: string }) {
   );
 }
 
+// The burgundy brand card, the same in both themes.
+const hero = { bg: '#800020', fg: '#ffffff', soft: '#f3d5dc' };
+
 export default function MemberHome() {
   const user = useUser();
   const router = useRouter();
@@ -93,9 +98,9 @@ export default function MemberHome() {
           </Card>
         )}
 
-        <Card>
+        <Card style={{ backgroundColor: hero.bg, borderColor: hero.bg }}>
           <View style={styles.between}>
-            <Text variant="label" muted>
+            <Text variant="label" color={hero.soft}>
               Membership
             </Text>
             {current && <StatusPill status={current.lifecycleStatus ?? current.status} />}
@@ -104,16 +109,16 @@ export default function MemberHome() {
             <Loading />
           ) : current ? (
             <>
-              <Text variant="heading">{current.plan?.name ?? profile.data.membershipPlan?.name ?? 'Membership'}</Text>
-              <Text variant="title" color={days !== null && days <= 7 ? colors.warning : colors.text}>
+              <Text variant="heading" color={hero.fg}>{current.plan?.name ?? profile.data.membershipPlan?.name ?? 'Membership'}</Text>
+              <Text variant="title" color={hero.fg}>
                 {daysLeftLabel(days ?? 0)}
               </Text>
-              <Text muted>
+              <Text color={hero.soft}>
                 {formatDate(current.startDate)} to {formatDate(current.endDate)}
               </Text>
             </>
           ) : (
-            <Text muted>No membership yet. Your gym sets this up once you are approved.</Text>
+            <Text color={hero.soft}>No membership yet. Your gym sets this up once you are approved.</Text>
           )}
         </Card>
 
@@ -136,9 +141,19 @@ export default function MemberHome() {
           )}
         </Card>
 
+        <ActionGrid
+          actions={[
+            { label: 'Personal training', icon: 'people-outline', href: '/book-trainer' },
+            { label: 'Group classes', icon: 'calendar-outline', href: '/classes' },
+            { label: 'My progress', icon: 'trending-up-outline', href: '/progress' },
+            { label: 'Nutrition', icon: 'nutrition-outline', href: '/nutrition' },
+            { label: 'Payments', icon: 'card-outline', href: '/member/payments' },
+            { label: 'Find gyms', icon: 'search-outline', href: '/member/gyms' },
+          ]}
+        />
+
         <View style={styles.section}>
           <ListRow title="My gyms" subtitle="Memberships and receipts for every gym" onPress={() => router.push('/my-gyms')} />
-          <ListRow title="Join another gym" subtitle="Find a gym and send a request" onPress={() => router.push('/member/gyms')} />
         </View>
 
         <View style={styles.section}>
@@ -161,6 +176,7 @@ export default function MemberHome() {
     <Screen
       title={`Hi, ${firstName}`}
       subtitle={profile.data?.gym.name}
+      action={<BellButton />}
       refreshing={refreshing}
       onRefresh={refresh}
     >

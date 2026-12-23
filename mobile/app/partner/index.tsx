@@ -1,6 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { getEnquiries, getGymAttendance, getGymFees, getGymStats } from '@/api/gym';
+import { ActionGrid } from '@/components/ActionGrid';
+import { BellButton } from '@/components/BellButton';
 import { Card, ListRow, Stat, StatusPill } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, Loading } from '@/components/States';
@@ -37,7 +39,7 @@ export default function PartnerToday() {
   const checkIns = (attendance.data?.records ?? []).slice(0, 8);
 
   return (
-    <Screen title="Today" subtitle={gymName} refreshing={all.some((q) => q.isRefetching)} onRefresh={refresh}>
+    <Screen title="Today" subtitle={gymName} action={<BellButton />} refreshing={all.some((q) => q.isRefetching)} onRefresh={refresh}>
       {stats.isPending ? (
         <Loading />
       ) : stats.isError ? (
@@ -51,6 +53,16 @@ export default function PartnerToday() {
           <Stat label="Collected this month" value={formatMoney(stats.data.revenueThisMonth)} />
         </View>
       )}
+
+      <ActionGrid
+        actions={[
+          { label: 'Reminders', icon: 'megaphone-outline', href: '/manage/reminders' },
+          { label: 'Bookings', icon: 'calendar-outline', href: '/manage/bookings' },
+          { label: 'Plans', icon: 'pricetags-outline', href: '/manage/plans' },
+          { label: 'Team', icon: 'people-outline', href: '/manage/team' },
+          { label: 'Expenses', icon: 'wallet-outline', href: '/manage/expenses' },
+        ]}
+      />
 
       <Section title="Recent check-ins" query={attendance} empty="No one has checked in yet today.">
         {checkIns.map((r) => (

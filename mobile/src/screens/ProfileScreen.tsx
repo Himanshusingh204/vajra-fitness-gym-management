@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { updateProfile } from '../api/auth';
+import { SITE_URL } from '../api/session';
 import { Button } from '../components/Button';
 import { Card, ListRow } from '../components/Card';
 import { Field } from '../components/Field';
@@ -115,7 +116,10 @@ export default function ProfileScreen() {
         )}
       </Card>
 
-      <ListRow title="Change password" onPress={() => router.push('/change-password')} />
+      <View style={styles.section}>
+        <ListRow title="Notifications" onPress={() => router.push('/notifications')} />
+        <ListRow title="Change password" onPress={() => router.push('/change-password')} />
+      </View>
 
       <View style={styles.section}>
         <Text variant="label">Theme</Text>
@@ -129,6 +133,13 @@ export default function ProfileScreen() {
             { value: 'dark', label: 'Dark' },
           ]}
         />
+      </View>
+
+      <View style={styles.section}>
+        <ListRow title="Help" onPress={() => Linking.openURL(`${SITE_URL}/help`)} />
+        <ListRow title="Privacy policy" onPress={() => Linking.openURL(`${SITE_URL}/privacy`)} />
+        <ListRow title="Terms" onPress={() => Linking.openURL(`${SITE_URL}/terms`)} />
+        <ListRow title="Delete account" onPress={() => router.push('/delete-account')} />
       </View>
 
       <Button label="Sign out" variant="danger" icon="log-out-outline" onPress={confirmSignOut} />

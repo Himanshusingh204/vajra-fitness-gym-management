@@ -130,6 +130,7 @@ export function createApiClient({ baseUrl, tokens, onSessionEnded, getGymId, fet
       request<T>('POST', path, { body, auth, headers }),
     getBytes: (path: string) => request<ArrayBuffer>('GET', path, { raw: true }),
     put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),
+    del: <T>(path: string, body?: unknown) => request<T>('DELETE', path, { body }),
     patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),
   };
 }

@@ -58,6 +58,7 @@ export type PublicGym = {
   membershipPlans?: MembershipPlan[];
   facilities?: string[];
   tagline?: string | null;
+  imageUrl?: string | null;
   distanceKm?: number | null;
 };
 

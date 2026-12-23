@@ -2,10 +2,10 @@
 // Text and accent pairs are checked for WCAG AA (4.5:1) on both surface and background.
 
 const light = {
-  background: '#f7f6f3',
+  background: '#fdfaf6',
   surface: '#ffffff',
-  surfaceMuted: '#efede8',
-  border: '#dcd9d2',
+  surfaceMuted: '#f5eedf',
+  border: '#e5ddd0',
   text: '#17181a',
   textMuted: '#585c63',
   accent: '#800020',
@@ -13,7 +13,7 @@ const light = {
   accentSoft: '#f6e6ea',
   success: '#1d6b3f',
   successSoft: '#e3f2e8',
-  warning: '#8a5300',
+  warning: '#9a4300',
   warningSoft: '#fbefd9',
   danger: '#b42318',
   dangerSoft: '#fde8e6',
@@ -24,15 +24,15 @@ const light = {
 export type Palette = typeof light;
 
 const dark: Palette = {
-  background: '#121315',
-  surface: '#1c1d20',
-  surfaceMuted: '#26282c',
-  border: '#34363b',
+  background: '#0d0d0d',
+  surface: '#161616',
+  surfaceMuted: '#222222',
+  border: '#303030',
   text: '#f2f1ee',
   textMuted: '#a7aab0',
-  accent: '#f08a9e',
-  onAccent: '#2a0710',
-  accentSoft: '#3a1820',
+  accent: '#f87171',
+  onAccent: '#1a0505',
+  accentSoft: '#3a1a1a',
   success: '#6fd49a',
   successSoft: '#173323',
   warning: '#f2c063',

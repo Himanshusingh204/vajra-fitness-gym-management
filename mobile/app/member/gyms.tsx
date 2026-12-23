@@ -6,6 +6,7 @@ import { getGymCities, searchGyms, type GymSearch } from '@/api/gym';
 import type { PublicGym } from '@/api/types';
 import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Card';
+import { GymPhoto } from '@/components/GymPhoto';
 import { Field } from '@/components/Field';
 import { QueryList } from '@/components/QueryList';
 import { Segmented } from '@/components/Segmented';
@@ -126,11 +127,14 @@ export default function FindGyms() {
         </>
       }
       renderItem={(g) => (
+        <View style={styles.gym}>
+        <GymPhoto uri={g.imageUrl} />
         <ListRow
           title={g.name}
           subtitle={`${g.city}, ${g.state} - ${fromPrice(g)}`}
           onPress={() => router.push({ pathname: '/gyms/[id]', params: { id: g.id } })}
         />
+        </View>
       )}
       empty={{ title: 'No gyms found', body: 'Try another city or clear a filter.' }}
     />
@@ -139,6 +143,7 @@ export default function FindGyms() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  gym: { gap: space.xs, marginBottom: space.sm },
   prices: { flexDirection: 'row', gap: space.md },
   chipGroup: { gap: space.xs },
   chips: { gap: space.sm },

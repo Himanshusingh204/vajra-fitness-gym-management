@@ -1,0 +1,27 @@
+import { Redirect, Stack } from 'expo-router';
+import { useAuth } from '@/providers/AuthProvider';
+import { useTheme } from '@/providers/ThemeProvider';
+import { fonts } from '@/theme';
+
+export default function ManageLayout() {
+  const { status, user } = useAuth();
+  const { colors } = useTheme();
+  if (status !== 'signedIn' || user?.role !== 'GYM_ADMIN') return <Redirect href="/" />;
+  return (
+    <Stack
+      screenOptions={{
+        contentStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.accent,
+        headerTitleStyle: { fontFamily: fonts.semibold, color: colors.text },
+        headerBackButtonDisplayMode: 'minimal',
+      }}
+    >
+      <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
+      <Stack.Screen name="bookings" options={{ title: 'Bookings' }} />
+      <Stack.Screen name="plans" options={{ title: 'Plans' }} />
+      <Stack.Screen name="team" options={{ title: 'Team' }} />
+      <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
+    </Stack>
+  );
+}

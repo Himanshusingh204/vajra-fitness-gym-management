@@ -7,7 +7,7 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#f7f6f3",
+    "backgroundColor": "#fdfaf6",
     "ios": {
       "bundleIdentifier": "in.kavachfitness.app",
       "supportsTablet": true,
@@ -23,7 +23,10 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -39,14 +42,22 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#f7f6f3",
+          "backgroundColor": "#fdfaf6",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#17181a"
+            "backgroundColor": "#0d0d0d"
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#800020",
+          "defaultChannel": "default"
+        }
+      ]
     ]
   }
 }

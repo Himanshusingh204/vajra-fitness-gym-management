@@ -4,6 +4,7 @@ import * as auth from '../api/auth';
 import { ApiError } from '../api/errors';
 import { api, getRefreshToken, loadMemberGymId, onSessionEnded } from '../api/session';
 import type { Me } from '../api/types';
+import { registerPush, unregisterPush } from '../lib/push';
 import { onAccountStateChanged } from '../lib/queryClient';
 
 type Status = 'loading' | 'signedOut' | 'signedIn' | 'unreachable';
@@ -70,6 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt]);
 
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) registerPush();
+  }, [userId]);
+
   const loadUser = useCallback(async () => {
     const me = await auth.getMe();
     setUser(me);
@@ -101,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await loadUser();
       },
       signOut: async () => {
+        await unregisterPush();
         await auth.logout();
         endSession();
       },

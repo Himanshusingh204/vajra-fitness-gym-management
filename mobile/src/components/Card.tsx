@@ -45,12 +45,13 @@ export function Stat({ label, value, tone }: { label: string; value: string | nu
 type RowProps = {
   title: string;
   subtitle?: string;
+  subtitleLines?: number;
   right?: ReactNode;
   onPress?: () => void;
   accessibilityHint?: string;
 };
 
-export function ListRow({ title, subtitle, right, onPress, accessibilityHint }: RowProps) {
+export function ListRow({ title, subtitle, subtitleLines = 2, right, onPress, accessibilityHint }: RowProps) {
   const { colors } = useTheme();
   const body = (
     <>
@@ -59,7 +60,7 @@ export function ListRow({ title, subtitle, right, onPress, accessibilityHint }: 
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="small" muted numberOfLines={2}>
+          <Text variant="small" muted numberOfLines={subtitleLines}>
             {subtitle}
           </Text>
         ) : null}

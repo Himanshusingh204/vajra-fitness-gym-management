@@ -4,6 +4,7 @@ import { ApiError } from '@/api/errors';
 import { joinGym, listGyms } from '@/api/gym';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { GymPhoto } from '@/components/GymPhoto';
 import { Screen } from '@/components/Screen';
 import { ErrorState, FormError, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -35,6 +36,7 @@ export default function GymDetail() {
 
   return (
     <Screen edges={['bottom']} title={gym.name} subtitle={`${gym.address}, ${gym.city}`}>
+      <GymPhoto uri={gym.imageUrl} height={200} />
       {gym.tagline ? <Text muted>{gym.tagline}</Text> : null}
       {gym.facilities?.length ? <Text muted>{gym.facilities.join(', ')}</Text> : null}
 

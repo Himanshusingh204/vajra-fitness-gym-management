@@ -52,6 +52,22 @@ npx eas-cli@latest build --profile production --platform all
 npx eas-cli@latest submit --platform android   # or ios
 ```
 
+## Push notifications
+
+Push works in a real build, not in Expo Go on Android and not in a simulator. It stays off until these are done once:
+
+1. `npx eas-cli@latest init` writes the project id to `app.json`.
+2. Android: create a Firebase project for `in.kavachfitness.app`, then upload its FCM V1 service account key with `npx eas-cli@latest credentials`. Never commit the key.
+3. iOS: EAS creates the push key when you build with your Apple Developer account.
+
+## Before the first store release
+
+- Decide the bundle id. `in.kavachfitness.app` can't change after the first upload.
+- Account deletion URL for the Play Console: `<site>/delete-account`. Privacy policy: `<site>/privacy`.
+- Data safety form: name, email, phone, fitness info (weight, height, body fat), purchase history and a device token, all for app functionality. No ads or tracking.
+- Give the reviewers a demo member login and a demo gym owner login.
+- Screenshots from a real phone.
+
 ## Checks
 
 ```bash
@@ -77,6 +93,9 @@ Every request sends `X-Client: mobile`. With that header the API returns the ref
 | Profile | `PUT /auth/profile`, `PUT /auth/password` |
 | Member home, workouts, attendance, payments | `/members/my-profile`, `/members/enroll`, `/memberships/my`, `/fees/member/:id`, `/workouts/member/:id`, `/attendance/my` |
 | Trainer clients, bookings, workouts | `/members/gym/:gymId`, `/bookings/trainer/my`, `PATCH /bookings/:id`, `/workouts/gym/:gymId`, `POST /workouts/member/:id` |
+| Member classes, personal training, progress, nutrition | `/classes/gym/:gymId`, `POST /classes/:id/book`, `/bookings/trainers`, `/bookings/slots`, `/bookings`, `/progress`, `/nutrition` |
+| Partner reminders, bookings, plans, team, expenses | `/reminders/gym/:gymId`, `/bookings/gym/:gymId`, `/plans/admin/gym/:gymId`, `/staff/gym/:gymId`, `/expenses/gym/:gymId` |
+| Notifications, delete account | `/notifications`, `/notifications/push-token`, `POST /auth/delete-account` |
 | Partner today, members, fees, check-in | `/gym/:gymId/stats`, `/attendance/gym/:gymId`, `/enquiries/gym/:gymId`, `/fees/gym/:gymId`, `/members/gym/:gymId`, `/members/:id` |
 | Staff check-in, members | `/members/gym/:gymId`, `GET` and `POST /attendance/gym/:gymId` |
 

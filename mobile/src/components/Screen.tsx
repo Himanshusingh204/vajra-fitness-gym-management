@@ -9,6 +9,8 @@ type Props = {
   children: ReactNode;
   title?: string;
   subtitle?: string;
+  // Shown to the right of the title.
+  action?: ReactNode;
   // Screens inside a stack with a header do not need the top inset.
   edges?: Edge[];
   scroll?: boolean;
@@ -16,13 +18,16 @@ type Props = {
   onRefresh?: () => void;
 };
 
-export function Screen({ children, title, subtitle, edges = ['top'], scroll = true, refreshing, onRefresh }: Props) {
+export function Screen({ children, title, subtitle, action, edges = ['top'], scroll = true, refreshing, onRefresh }: Props) {
   const { colors } = useTheme();
 
   const header = title ? (
     <View style={styles.header}>
-      <Text variant="title">{title}</Text>
-      {subtitle ? <Text muted>{subtitle}</Text> : null}
+      <View style={styles.titles}>
+        <Text variant="title">{title}</Text>
+        {subtitle ? <Text muted>{subtitle}</Text> : null}
+      </View>
+      {action}
     </View>
   ) : null;
 
@@ -60,5 +65,6 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: space.lg, paddingVertical: space.lg },
   fixed: { paddingHorizontal: space.lg, paddingTop: space.lg },
   column: { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center', gap: space.lg },
-  header: { gap: space.xs },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  titles: { flex: 1, gap: space.xs },
 });
