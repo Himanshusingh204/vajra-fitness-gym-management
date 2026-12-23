@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import app from '../src/app';
 import { prisma } from '../src/utils/prisma';
@@ -84,5 +84,17 @@ describe('Gym reviews', () => {
     expect((await authPost(token, '/api/auth/delete-account', { password: PASSWORD })).status).toBe(200);
     expect(await prisma.gymReview.count()).toBe(0);
     expect(await prisma.savedGym.count()).toBe(0);
+  });
+
+  it('keeps the gym list and gym page up when ratings cannot be read', async () => {
+    const { gym } = await seedAdmin();
+    const broken = vi.spyOn(prisma.gymReview, 'groupBy').mockRejectedValue(new Error('no such table') as never);
+    const list = await request(app).get('/api/gym?paged=1&limit=12');
+    const page = await request(app).get(`/api/public/gyms/${gym.id}`);
+    expect(broken).toHaveBeenCalled();
+    broken.mockRestore();
+    expect(list.status).toBe(200);
+    expect(list.body.items[0]).toMatchObject({ id: gym.id, ratingCount: 0 });
+    expect(page.status).toBe(200);
   });
 });

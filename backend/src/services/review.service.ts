@@ -1,8 +1,15 @@
 import { prisma } from '../utils/prisma';
 import { dropCached } from '../utils/cache';
+import { logger } from '../utils/logger';
 
 export const gymRatings = async (gymIds: string[]) => {
-  const rows = await prisma.gymReview.groupBy({ by: ['gymId'], where: { gymId: { in: gymIds } }, _avg: { rating: true }, _count: true });
+  // Ratings are an extra on the gym pages: if they can't be read, the pages still load without them.
+  const rows = await prisma.gymReview
+    .groupBy({ by: ['gymId'], where: { gymId: { in: gymIds } }, _avg: { rating: true }, _count: true })
+    .catch((err) => {
+      logger.errorWith('could not read gym ratings', err);
+      return [];
+    });
   const found = new Map(rows.map((r) => [r.gymId, { ratingAvg: Math.round((r._avg.rating ?? 0) * 10) / 10, ratingCount: r._count }]));
   return new Map(gymIds.map((id) => [id, found.get(id) ?? { ratingAvg: 0, ratingCount: 0 }]));
 };
