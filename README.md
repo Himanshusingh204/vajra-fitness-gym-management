@@ -43,6 +43,10 @@ The product is called Kavach Fitness. The domain kavachfitness.in is not registe
 - Fees with offline payment recording, PDF receipts, and online payment through Razorpay when keys are configured.
 - Marketplace orders: members buy gym plans online ("Buy online"), with a commission split and a ledger for owners and admins. Needs Razorpay keys.
 - Attendance check-in, workout slips (PDF), personal training bookings, group classes, progress logs and nutrition plans.
+- Gym reminders: owners message all members, those with fees due, those whose plan is ending, or picked members, now or later, in the app, by phone push and by email.
+- Gym pages: photo gallery, plans, facilities, map, member reviews with replies from the gym, saved gyms, sharing, and visit requests that reach the owner as an enquiry.
+- Member import from Excel (CSV) and a Tally export of paid fees and expenses.
+- Account deletion from every profile page, with public instructions at `/delete-account`.
 - Enquiry (lead) tracking, notices, in-app notifications, support tickets.
 - Inventory, equipment, expenses, payslips and referrals.
 - Revenue, churn, retention and trainer performance reports, with CSV export for revenue.

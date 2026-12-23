@@ -144,6 +144,8 @@ sequenceDiagram
 - **Horizontal scaling:** API instances are stateless with respect to sessions (short-lived access JWT plus rotated refresh token); shared session revocation/database state and Redis-backed rate limits must remain external. Keep the Neon pooled URL for runtime connections to protect connection limits; use the direct URL for migrations. Bound per-instance database pools and use connection pooling when adding replicas.
 - **Rate limiting and degraded dependencies:** Route-specific limits cover login, auth, public writes and user/tenant mutations; a global `/api` ceiling is 1,000 requests per 15 minutes in production. Redis shares counters across instances. The current code falls back to in-memory counters if Redis is unavailable; those limits become per-instance and are not a distributed abuse control, so production readiness should alert on Redis health and deployment policy should decide whether Redis failure is fail-open or fail-closed.
 - **Dataflow and security boundaries:** Browser and mobile traffic enter through HTTPS. API middleware adds request IDs, security headers, rate limits, JWT role checks, Zod validation and server-derived tenant checks before controllers/services access Prisma. Payment amounts are computed server-side and Razorpay webhooks are signature-checked. No client-provided gym ID is trusted as an authorization decision.
+- **Connections and shutdown:** The long-running server keeps idle connections open for 120 seconds, longer than the proxy in front of it, so the proxy never reuses a socket the server has just closed (that shows up as random 502s). On `SIGTERM` it stops taking work, finishes open requests and exits, with a 25 second limit. The web client gives up on a request after 60 seconds.
+- **Background queue:** Slow work (reminder emails, scheduled reminders, payouts) goes in the Postgres `Job` table and is claimed with `FOR UPDATE SKIP LOCKED`, so several instances can run it without sending twice. The server checks every minute and keeps going until the queue is empty. Failed jobs retry with growing delays. Finished jobs are deleted after 30 days.
 - **Observability and recovery:** `/api/health` reports database/cache dependency status, `/api/ready` checks database readiness, and API responses carry a request ID for log correlation. Alert on health failures, elevated 5xx/latency, Redis fallback, Neon connection exhaustion and webhook failures; test backup restore and migration rollback procedures before production releases.
 
 ### Monorepo & Single-Origin Hosting
@@ -262,6 +264,12 @@ Standard responses return JSON. Errors consistently return:
 | `/api/referrals` | Gym Admin / Member | Referral codes and stats |
 | `/api/orders`, `/api/owner/earnings` | Member / Gym Admin | Marketplace orders and gym earnings |
 | `/api/uploads`, `/api/files`, `/api/images` | Authenticated / signed link / public | File uploads and downloads |
+| `/api/reminders` | Gym Admin | Send, schedule and cancel reminders to members (in-app, phone push, email) |
+| `/api/reviews` | Public read; Member writes; Gym Admin replies | One review per member per gym. Only people who trained there can post. The author or a Super Admin can delete |
+| `/api/saved-gyms` | Signed in | List, save and remove favourite gyms |
+| `/api/exports` | Gym Admin | CSV exports, and `/gym/:gymId/tally.xml` for Tally |
+| `/api/notifications/push-token` | Authenticated | Register or remove a phone for push |
+| `/api/auth/delete-account` | Authenticated | Close your own account (gym owners file a request) |
 | `/api/internal/cron` | Bearer `CRON_SECRET` | Scheduled background automation |
 
 ### Mobile Token Contract (`X-Client: mobile`)
@@ -328,9 +336,11 @@ The mobile client is built with **Expo SDK 58** and **React Native**, using **Ex
 
 ### Role-Based Mobile Navigation
 Upon launch, `app/index.tsx` inspects `user.role` and routes the user into specific tab layouts:
-- **Member**: Home, Workout Slips, Attendance History, Fee Receipts, Profile.
+- **Member**: Home, Workout Slips, Attendance History, Fee Receipts, Profile. From Home: personal training, group classes, progress, nutrition, find gyms.
 - **Trainer**: Daily Schedule, Assigned Members, PT Bookings, Profile.
-- **Gym Admin & Staff**: Front-desk check-in scanner, member lookup, active attendances.
+- **Gym Admin**: Today, members, fees, check-in, and from Today: reminders, bookings, plans, team, expenses.
+- **Staff**: Front-desk check-in and member lookup.
+- **Everyone**: Notifications, change password, delete account.
 - **Super Admin**: Not supported in the app; uses the website.
 
 ---
@@ -416,6 +426,7 @@ Automated platform operations are consolidated in `backend/src/jobs/scheduler.ts
 
 **Triggering Execution**:
 - On long-running Node/Docker servers: Runs automatically at boot and hourly.
+- Scheduled reminders and queued emails are picked up every minute on a long-running server. On Vercel alone they wait for the daily cron, so keep the Render service running.
 - On Vercel: Invoked by Vercel Cron (`GET`) or an external monitor calling `POST /api/internal/cron` with header `Authorization: Bearer <CRON_SECRET>`.
 
 ### Automated Backups & Disaster Recovery
@@ -512,6 +523,8 @@ Test commands: `npm test` in `backend` runs 133 Vitest tests and takes about 12 
 - SaaS plan prices are not decided.
 - No WhatsApp or SMS sending.
 - No real gym photos.
+- The Tally file has not been imported into a real Tally company yet.
+- Phone push needs an EAS project id (`eas init`) and Firebase credentials for Android.
 - No Expo, Google Play or Apple developer accounts yet.
 - Not done: Lighthouse runs, automated SEO checks, a manual screen reader pass.
 

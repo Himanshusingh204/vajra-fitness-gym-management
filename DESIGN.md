@@ -35,7 +35,7 @@ Borders (`--color-border`, `--color-border-strong`) and the focus ring (`--color
 - `frontend/src/layouts/MainLayout.tsx` is the public shell. `frontend/src/components/AuthSplitLayout.tsx` is the two-column layout for the sign-in and sign-up pages (form on one side, photo on the other).
 - Shared pieces live in `frontend/src/components/`: `Navbar`, `ThemeSelector`, `NotificationsBell`, `ConfirmDialog`, `CookieConsent`, `PageLoader`, and the SVG charts in `charts/`.
 - `components/ui/`: `DataTable` (client or server paging, sort, search, filters, export, stacked cards under 640px) with `useTableQuery` for URL state, `StatusBadge` (one status to tone map), `Wizard` (step rail, autosave note, sticky mobile footer), `FileDrop`, `DiffView` (current vs proposed), `PageHeader`.
-- `components/shell/DashboardShell.tsx` is the routed dashboard frame used by `layouts/AdminLayout`, `OwnerLayout`, `MemberLayout` and `TrainerLayout`.
+- `components/shell/DashboardShell.tsx` is the routed dashboard frame used by `layouts/AdminLayout`, `OwnerLayout`, `MemberLayout`, `TrainerLayout` and `StaffLayout`.
 - `DashboardShell` has a sticky top bar on every dashboard: logo to `/`, Home and Find gyms links from md up, gym switcher from sm up, `NotificationsBell`, `ThemeSelector`, and an account menu with sign out. On phones it opens a drawer from a hamburger or the bottom "More" tab.
 - Dashboards: `GymAdminDashboard`, `SuperAdminDashboard`, `MemberDashboard`, `TrainerDashboard`, `StaffDashboard`, in `frontend/src/pages/`.
 - `components/gym-admin/GymProfileEditor.tsx`: business details are read-only with a "Request a change" action. The gallery upload has a star to pick the cover image.
@@ -45,13 +45,16 @@ Borders (`--color-border`, `--color-border-strong`) and the focus ring (`--color
 - Public gym overview (`pages/gym-site/GymOverviewPage.tsx`): full-bleed cover hero with the name in Bebas Neue. The About text lights up word by word on scroll (`.scrub-word`). The photo bento uses `grid-flow-dense`, and `.scroll-photo` grows and fades in. These use CSS scroll-driven animations in `index.css` inside `@supports (animation-timeline: ...)`, with no GSAP. Browsers without support and users with reduced motion see no motion.
 - PDFs (fee receipt, workout slip) share one layout in `backend/src/utils/pdf.ts`: brand header, table with a repeating header row, totals, and "Page X of Y". Amounts print as "Rs." because the built-in font has no ₹.
 
+- Tables with the `table-stack` class turn into one card per row under 640px. Each `td` needs a `data-label`.
+- Line, area and bar charts measure their container (`components/charts/useChartWidth.ts`), so text stays the same size on phones.
+
 ## Brand assets
 
 In `frontend/public/`: `logo.svg`, `logo-horizontal.svg`, `favicon.svg`, `branding-badge.svg`, `branding-emblem.jpg`, `og-image.png`. Concept files for the other name ideas are in `branding/` and are archived.
 
 ## Mobile
 
-`mobile/src/theme.ts` reuses the burgundy accent (`#800020`) and the neutral surfaces from the web theme. The mobile app uses the Outfit font.
+`mobile/src/theme.ts` reuses the burgundy accent (`#800020`) and the cream and dark surfaces from the web theme. The mobile app uses the Outfit font.
 
 ## Accessibility
 
