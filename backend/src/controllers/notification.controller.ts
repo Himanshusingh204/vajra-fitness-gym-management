@@ -2,6 +2,19 @@ import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../utils/prisma';
 
+// A phone that allowed notifications. The same phone can switch accounts.
+export const savePushToken = async (req: AuthRequest, res: Response) => {
+  const userId = req.user!.userId;
+  const { token, platform } = req.body;
+  await prisma.pushToken.upsert({ where: { token }, create: { token, platform, userId }, update: { platform, userId } });
+  res.json({ message: 'Notifications are on for this device' });
+};
+
+export const removePushToken = async (req: AuthRequest, res: Response) => {
+  await prisma.pushToken.deleteMany({ where: { token: req.body.token, userId: req.user!.userId } });
+  res.json({ message: 'Notifications are off for this device' });
+};
+
 // List current user's notifications (newest first, optional pagination)
 export const getMyNotifications = async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;

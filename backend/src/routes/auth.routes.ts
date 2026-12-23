@@ -8,6 +8,7 @@ import {
   logout,
   refresh,
   changePassword,
+  deleteAccount,
   me,
   activateAccount,
   forgotPassword,
@@ -25,6 +26,7 @@ import {
   acceptInviteSchema,
   loginSchema,
   changePasswordSchema,
+  deleteAccountSchema,
   activateAccountSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
@@ -48,6 +50,7 @@ router.post('/refresh', authLimiter, asyncHandler(refresh));
 // authenticateAccount lets a trainer whose application is still pending (or
 // was rejected) reach their own account, and nothing else.
 router.put('/password', authenticateAccount, validate(changePasswordSchema), asyncHandler(changePassword));
+router.post('/delete-account', loginLimiter, authenticateAccount, validate(deleteAccountSchema), asyncHandler(deleteAccount));
 router.get('/me', authenticateAccount, asyncHandler(me));
 router.get('/profile', authenticateAccount, asyncHandler(getProfile));
 router.put('/profile', authenticateAccount, validate(updateProfileSchema), asyncHandler(updateProfile));

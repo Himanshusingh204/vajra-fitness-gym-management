@@ -12,6 +12,7 @@ import { isLocked, registerFailure, clearFailures } from '../utils/bruteForce';
 import { createNotification } from '../services/notification.service';
 import { generateRefreshToken, rotateRefreshToken, revokeRefreshToken, revokeAllUserTokens } from '../services/refreshToken.service';
 import { startAutomaticTrial } from '../services/subscription.service';
+import { deleteFile } from '../services/storage.service';
 import { sendPasswordResetEmail } from '../utils/email';
 import { logger } from '../utils/logger';
 
@@ -457,6 +458,70 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
   } catch (error) {
     res.status(500).json({ error: 'Failed to change password' });
   }
+};
+
+// Closes the caller's own account. Fees, orders and attendance belong to the
+// gym's books, so the row stays but everything that identifies the person goes.
+export const deleteAccount = async (req: AuthRequest, res: Response) => {
+  const userId = req.user!.userId;
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { ownedGyms: { select: { id: true } } } });
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!(await verifyPassword(req.body.password, user.password).catch(() => false))) {
+    return res.status(400).json({ error: 'Password is incorrect' });
+  }
+  if (user.role === 'SUPER_ADMIN') return res.status(403).json({ error: 'Platform admin accounts cannot be closed here' });
+
+  // Members and staff depend on an owner's gym, so our team closes it by hand.
+  if (user.ownedGyms.length > 0) {
+    const subject = 'Account deletion request';
+    const open = await prisma.supportTicket.count({ where: { userId, subject, status: 'OPEN' } });
+    if (!open) {
+      await prisma.supportTicket.create({
+        data: { userId, subject, category: 'GENERAL', priority: 'HIGH', message: 'The owner asked to close this account and its gym.' },
+      });
+    }
+    return res.status(202).json({ status: 'REQUESTED', message: 'We have your request. Our team will contact you before closing your gym and account.' });
+  }
+
+  const files = await prisma.document.findMany({ where: { ownerUserId: userId, status: { not: 'DELETED' } }, select: { storageKey: true } });
+  const today = new Date().toISOString().slice(0, 10);
+  await prisma.$transaction([
+    prisma.booking.updateMany({
+      where: { OR: [{ userId }, { trainerId: userId }], status: { in: ['PENDING', 'CONFIRMED'] }, date: { gte: today } },
+      data: { status: 'CANCELLED' },
+    }),
+    prisma.memberDetails.updateMany({
+      where: { userId },
+      data: { status: 'INACTIVE', gender: null, dateOfBirth: null, address: null, emergencyContact: null },
+    }),
+    prisma.trainerDetails.updateMany({ where: { userId }, data: { status: 'SUSPENDED', bio: null, city: null } }),
+    prisma.notification.deleteMany({ where: { userId } }),
+    prisma.pushToken.deleteMany({ where: { userId } }),
+    prisma.gymReview.deleteMany({ where: { userId } }),
+    prisma.savedGym.deleteMany({ where: { userId } }),
+    prisma.progressLog.deleteMany({ where: { userId } }),
+    prisma.nutritionPlan.deleteMany({ where: { userId } }),
+    prisma.refreshToken.deleteMany({ where: { userId } }),
+    prisma.passwordResetToken.deleteMany({ where: { userId } }),
+    prisma.activationToken.deleteMany({ where: { userId } }),
+    prisma.document.updateMany({ where: { ownerUserId: userId }, data: { status: 'DELETED' } }),
+    prisma.user.update({
+      where: { id: userId },
+      data: {
+        username: 'Deleted user',
+        email: `deleted-${userId}@deleted.invalid`,
+        phone: null,
+        password: await argon2.hash(generateSecureToken(24)),
+        isActive: false,
+        tokenVersion: { increment: 1 },
+      },
+    }),
+  ]);
+  await Promise.all(files.map((f) => deleteFile(f.storageKey).catch((err) => logger.errorWith('could not remove a deleted account\'s file', err))));
+
+  res.clearCookie('refreshToken');
+  res.clearCookie('sessionOnly');
+  res.json({ status: 'DELETED', message: 'Your account has been deleted.' });
 };
 
 // Returns the currently authenticated user with role-specific details.

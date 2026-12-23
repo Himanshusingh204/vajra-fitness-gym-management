@@ -5,7 +5,7 @@ import { processExpiredSubscriptions } from '../services/subscription.service';
 import { backgroundJobsRun, backgroundJobsErrors } from '../utils/metrics';
 import { sendMembershipExpiryEmail } from '../utils/email';
 import { logger } from '../utils/logger';
-import { runJobs } from './queue';
+import { purgeFinishedJobs, runJobs } from './queue';
 import { scheduleMoneyJobs } from '../services/payout.service';
 
 export const JOB_INTERVAL_MS = 60 * 60 * 1000; // run hourly
@@ -85,7 +85,7 @@ export const runFeeReminders = async () => {
       userId: fee.member.userId,
       type: 'WARNING',
       title: overdue ? 'Payment overdue' : 'Payment due soon',
-      message: `A payment of ₹${fee.amount.toNumber().toLocaleString('en-IN')} for ${fee.gym.name} was due on ${fee.dueDate.toLocaleDateString('en-IN')}. Please clear it to continue uninterrupted.`,
+      message: `A payment of ₹${fee.amount.toNumber().toLocaleString('en-IN')} for ${fee.gym.name} ${overdue ? 'was' : 'is'} due on ${fee.dueDate.toLocaleDateString('en-IN')}. Please clear it to continue uninterrupted.`,
       link: '/dashboard',
     });
     await prisma.fee.update({
@@ -104,7 +104,8 @@ export const runSubscriptionLifecycle = async () => {
 
 // ---- Payment retry / failed-payment handling (Phase 1.6) ----
 
-const PAYMENT_ORDER_STALE_MS = 48 * DAY_MS;
+const HOUR_MS = 60 * 60 * 1000;
+const PAYMENT_ORDER_STALE_MS = 48 * HOUR_MS;
 
 // 1. Fail Razorpay orders that were created but never completed, and notify the
 //    member (once, on the actual CREATED -> FAILED transition).
@@ -146,8 +147,8 @@ export const runPaymentReconciliation = async () => {
 
 // ---- Subscription dunning (Phase 1.7) ----
 
-const DUNNING_FIRST_REMINDER_MS = 24 * DAY_MS;
-const DUNNING_ESCALATION_MS = 72 * DAY_MS;
+const DUNNING_FIRST_REMINDER_MS = 24 * HOUR_MS;
+const DUNNING_ESCALATION_MS = 72 * HOUR_MS;
 
 // PENDING SaaS subscriptions whose Razorpay order was created but never paid
 // get a gentle reminder after 24h and escalate to PAST_DUE after 72h (status
@@ -226,6 +227,7 @@ export const runScheduledJobs = async () => {
     runTracked('subscriptionDunning', runSubscriptionDunning),
     runTracked('jobQueue', runJobs),
     runTracked('moneyJobs', scheduleMoneyJobs),
+    runTracked('jobCleanup', purgeFinishedJobs),
   ]);
   return { expired, expiryNudges, feeNudges, subscriptionLifecycle, paymentReconciliation, dunning, jobQueue };
 };

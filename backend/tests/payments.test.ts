@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import crypto from 'crypto';
+import request from 'supertest';
+import app from '../src/app';
 import { prisma } from '../src/utils/prisma';
 import { seedAdmin, seedMember, login, authPost, authGet } from './helpers';
 import { toPaise, verifyRazorpaySignature } from '../src/services/payment.service';
@@ -168,6 +170,30 @@ describe('Razorpay payments', () => {
       .set('x-razorpay-signature', '0'.repeat(64));
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Invalid webhook signature');
+  });
+
+  it('settles an order whose first attempt failed', async () => {
+    process.env.RAZORPAY_KEY_ID = 'rzp_test_keyid';
+    process.env.RAZORPAY_KEY_SECRET = 'rzp_test_secret';
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec';
+    const { gym } = await seedAdmin();
+    const { details: member } = await seedMember(gym.id);
+    const fee = await prisma.fee.create({
+      data: { memberId: member.id, gymId: gym.id, amount: 1500, dueDate: new Date(), status: 'PENDING' },
+    });
+    await prisma.paymentOrder.create({ data: { orderId: 'order_retry', amount: 150000, feeId: fee.id } });
+
+    for (const event of ['payment.failed', 'payment.captured']) {
+      const body = { event, payload: { payment: { entity: { id: `pay_${event}`, order_id: 'order_retry', amount: 150000 } } } };
+      const res = await request(app)
+        .post('/api/payments/webhook')
+        .set('x-razorpay-signature', sign(JSON.stringify(body), 'whsec'))
+        .set('Content-Type', 'application/json')
+        .send(JSON.stringify(body));
+      expect(res.status).toBe(200);
+    }
+    expect((await prisma.fee.findUnique({ where: { id: fee.id } }))?.status).toBe('PAID');
+    expect((await prisma.paymentOrder.findUnique({ where: { orderId: 'order_retry' } }))?.status).toBe('PAID');
   });
 
   it('processes a valid payment.captured webhook', async () => {

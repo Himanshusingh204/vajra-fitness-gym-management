@@ -103,7 +103,8 @@ const settleOrder = async (paymentOrderId: string, paymentId: string) => {
     }
 
     const claimed = await tx.paymentOrder.updateMany({
-      where: { id: order.id, status: 'CREATED' },
+      // Razorpay lets a member retry the same order, so a FAILED one can still be paid.
+      where: { id: order.id, status: { in: ['CREATED', 'FAILED'] } },
       data: { status: 'PAID', paymentId },
     });
     if (claimed.count === 0) {

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { gymRatings } from '../services/review.service';
 import { prisma } from '../utils/prisma';
 import { FRONTEND_URL } from '../utils/env';
 import { getOrSetJSON } from '../utils/cache';
@@ -126,6 +127,7 @@ const fetchPublicGym = (where: { id: string } | { subdomain: string }) => {
     const { membershipPlans, trainers, ...rest } = row;
     return {
       ...rest,
+      ...(await gymRatings([row.id])).get(row.id)!,
       plans: membershipPlans.map((p) => ({ ...p, price: Number(p.price) })),
       trainerCount: trainers.length,
       trainers: trainers.map((t) => ({

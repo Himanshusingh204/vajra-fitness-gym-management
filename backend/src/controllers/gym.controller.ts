@@ -9,6 +9,7 @@ import { getOrSetJSON, dropCached } from '../utils/cache';
 import { logAudit } from '../utils/audit';
 import { startOfDayIn } from '../utils/time';
 import { findDuplicateGym } from '../utils/duplicateGym';
+import { withRatings } from '../services/review.service';
 import { protectedChanges, submitGymChange } from '../services/approval.service';
 
 const num = z.coerce.number();
@@ -105,7 +106,7 @@ export const listPublicGyms = async (req: Request, res: Response) => {
           prisma.gym.findMany({ where, select, orderBy: [{ createdAt: f.sort === 'newest' ? 'desc' : 'asc' }, { id: 'asc' }], skip: (f.page - 1) * f.limit, take: f.limit }),
           prisma.gym.count({ where }),
         ]);
-        return { items: rows.map(({ lat, lng, createdAt, ...gym }) => ({ ...gym, distanceKm: null })), total, page: f.page };
+        return { items: await withRatings(rows.map(({ lat, lng, createdAt, ...gym }) => ({ ...gym, distanceKm: null }))), total, page: f.page };
       }
 
       const rows = await prisma.gym.findMany({
@@ -138,7 +139,7 @@ export const listPublicGyms = async (req: Request, res: Response) => {
 
       const slim = list.map(({ lat, lng, createdAt, ...g }) => ({ ...g, distanceKm: g.distanceKm === null ? null : Math.round(g.distanceKm * 10) / 10 }));
       const start = (f.page - 1) * f.limit;
-      return f.paged ? { items: slim.slice(start, start + f.limit), total: slim.length, page: f.page } : slim;
+      return f.paged ? { items: await withRatings(slim.slice(start, start + f.limit)), total: slim.length, page: f.page } : slim;
     });
     res.json(result);
   } catch (error) {

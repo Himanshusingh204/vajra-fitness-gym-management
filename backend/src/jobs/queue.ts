@@ -2,6 +2,7 @@ import { Job, Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { sendMail } from '../utils/email';
 import { logger } from '../utils/logger';
+import { deliverReminder } from '../services/reminder.service';
 import { runPayouts, runReconciliation } from '../services/payout.service';
 
 // Work that should not hold up a request (emails, later exports and payouts)
@@ -9,11 +10,12 @@ import { runPayouts, runReconciliation } from '../services/payout.service';
 // Don't put one-time tokens in a payload: payloads are stored in plain text.
 const handlers: Record<string, (payload: any) => Promise<unknown>> = {
   EMAIL: (p: { to: string; subject: string; html: string }) => sendMail(p.to, p.subject, p.html),
+  REMINDER: (p: { reminderId: string }) => deliverReminder(p.reminderId),
   PAYOUTS: () => runPayouts(),
   RECONCILE: () => runReconciliation(),
 };
 
-const BATCH_SIZE = 20;
+export const BATCH_SIZE = 20;
 // A worker that died mid-job leaves it RUNNING; after this long it is retried.
 const STUCK_AFTER_MS = 15 * 60 * 1000;
 
@@ -24,6 +26,10 @@ export const enqueueJob = (type: string, payload: Prisma.InputJsonValue, opts: {
   prisma.job.create({
     data: { type, payload, ...(opts.runAt ? { runAt: opts.runAt } : {}), ...(opts.maxAttempts ? { maxAttempts: opts.maxAttempts } : {}) },
   });
+
+// Finished emails hold addresses and message text, so they are not kept for long.
+export const purgeFinishedJobs = () =>
+  prisma.job.deleteMany({ where: { status: 'DONE', updatedAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60_000) } } });
 
 export const runJobs = async () => {
   await prisma.job.updateMany({

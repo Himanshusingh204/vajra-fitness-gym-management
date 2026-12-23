@@ -3,8 +3,11 @@ import { prisma } from './utils/prisma';
 import { logger } from './utils/logger';
 import { redis } from './utils/redis';
 import { runScheduledJobs, JOB_INTERVAL_MS } from './jobs/scheduler';
+import { runJobs, BATCH_SIZE } from './jobs/queue';
 
 const PORT = process.env.PORT || 5000;
+
+let stopping = false;
 
 const server = app.listen(PORT, () => {
   // Redis's own connect()/ready/error handlers (utils/redis.ts) log the actual
@@ -32,6 +35,18 @@ const server = app.listen(PORT, () => {
     runScheduledJobs().catch((err) => logger.errorWith('background jobs interval run failed', err));
   }, JOB_INTERVAL_MS);
 
+  // Queued work (scheduled reminders and their emails) runs every minute, not hourly.
+  // Keep going while batches come back full, so a reminder to a big gym isn't sent 20 a minute.
+  const drainQueue = async () => {
+    try {
+      while (!stopping && (await runJobs()).picked === BATCH_SIZE);
+    } catch (err) {
+      logger.errorWith('job queue run failed', err);
+    }
+    if (!stopping) setTimeout(drainQueue, 60 * 1000);
+  };
+  setTimeout(drainQueue, 60 * 1000);
+
   // Neon (and similar serverless Postgres) auto-suspends the compute after a
   // few minutes idle; the next query then pays a multi-second cold-start
   // tax on top of normal query time — this is the dominant cause of
@@ -50,12 +65,23 @@ const server = app.listen(PORT, () => {
   }, 4 * 60 * 1000);
 });
 
-process.on('SIGTERM', async () => {
+// Stay open longer than the proxy in front of us keeps idle connections. With Node's
+// 5 second default the proxy can reuse a socket we just closed, which shows up as a 502.
+server.keepAliveTimeout = 120_000;
+server.headersTimeout = 125_000;
+
+const shutdown = () => {
+  if (stopping) return;
+  stopping = true;
+  // A request that never finishes must not hold up the deploy.
+  setTimeout(() => process.exit(1), 25_000).unref();
   server.close(async () => {
     await redis?.quit().catch(() => undefined);
     await prisma.$disconnect();
     process.exit(0);
   });
-});
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 export default app;

@@ -3,6 +3,7 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
 import { logAudit } from '../utils/audit';
+import { tallyXml, type TallyVoucher } from '../utils/tally';
 
 const MAX_ROWS = 50_000;
 
@@ -104,6 +105,76 @@ export const exportFees = async (req: AuthRequest, res: Response) => {
   await sendCsv(req, res, 'payments', ['Member', 'Email', 'Amount', 'Discount', 'Tax', 'Status', 'Method', 'Transaction', 'Paid on', 'Due date', 'Notes'],
     fees.map((f) => [f.member.user.username, f.member.user.email, f.amount.toString(), f.discount.toString(), f.tax.toString(), f.status, f.paymentMethod, f.transactionId, f.paymentDate, f.dueDate, f.notes]),
     { entity: 'Fee', entityId: ctx.gymId });
+};
+
+const paise = (amount: { toString(): string }) => Math.round(Number(amount.toString()) * 100);
+const expenseLedger = (category: string) => `Gym ${category.charAt(0)}${category.slice(1).toLowerCase()}`;
+
+// Paid fees as Receipt vouchers and expenses as Payment vouchers, ready for
+// Tally's Import Data screen. Expenses don't record how they were paid, so they go against Cash.
+export const exportTally = async (req: AuthRequest, res: Response) => {
+  const ctx = await gymExport(req, res);
+  if (!ctx) return;
+  const [fees, expenses] = await Promise.all([
+    prisma.fee.findMany({
+      where: { gymId: ctx.gymId, status: 'PAID', ...(ctx.hasRange && { paymentDate: ctx.range }) },
+      include: { member: { include: { user: { select: { username: true } } } } },
+      orderBy: { paymentDate: 'asc' },
+      take: MAX_ROWS,
+    }),
+    prisma.expense.findMany({
+      where: { gymId: ctx.gymId, ...(ctx.hasRange && { date: ctx.range }) },
+      orderBy: { date: 'asc' },
+      take: MAX_ROWS,
+    }),
+  ]);
+
+  const vouchers: TallyVoucher[] = [
+    ...fees.filter((f) => paise(f.amount) > 0).map((f): TallyVoucher => {
+      const total = paise(f.amount);
+      const tax = paise(f.tax);
+      return {
+        id: f.id,
+        type: 'Receipt',
+        date: f.paymentDate,
+        narration: `Membership fee from ${f.member.user.username}${f.transactionId ? `, ref ${f.transactionId}` : ''}`,
+        lines: [
+          { ledger: !f.paymentMethod || f.paymentMethod === 'CASH' ? 'Cash' : 'Gym Bank Account', paise: total },
+          { ledger: 'Gym Membership Fees', paise: tax - total },
+          ...(tax > 0 ? [{ ledger: 'Output GST', paise: -tax }] : []),
+        ],
+      };
+    }),
+    ...expenses.filter((e) => paise(e.amount) > 0).map((e): TallyVoucher => ({
+      id: e.id,
+      type: 'Payment',
+      date: e.date,
+      narration: e.description,
+      lines: [{ ledger: expenseLedger(e.category), paise: paise(e.amount) }, { ledger: 'Cash', paise: -paise(e.amount) }],
+    })),
+  ];
+  const ledgers = {
+    Cash: 'Cash-in-Hand',
+    'Gym Bank Account': 'Bank Accounts',
+    'Gym Membership Fees': 'Direct Incomes',
+    'Output GST': 'Duties & Taxes',
+    ...Object.fromEntries(expenses.map((e) => [expenseLedger(e.category), 'Indirect Expenses'])),
+  };
+
+  await logAudit({
+    action: 'EXPORT_TALLY',
+    entity: 'Gym',
+    entityId: ctx.gymId,
+    details: `${vouchers.length} vouchers`,
+    userId: req.user?.userId ?? null,
+    ipAddress: req.ip ?? null,
+  });
+  res.set({
+    'Content-Type': 'application/xml; charset=utf-8',
+    'Content-Disposition': `attachment; filename="tally-${new Date().toISOString().slice(0, 10)}.xml"`,
+    'Cache-Control': 'no-store',
+  });
+  res.send(tallyXml(ledgers, vouchers));
 };
 
 export const exportAttendance = async (req: AuthRequest, res: Response) => {

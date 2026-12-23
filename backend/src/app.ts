@@ -8,6 +8,7 @@ import cookieParser from 'cookie-parser';
 import { Prisma } from '@prisma/client';
 import { prisma } from './utils/prisma';
 import { logger } from './utils/logger';
+import { botGuard } from './middlewares/botid.middleware';
 import { requestContextMiddleware } from './middlewares/requestContext.middleware';
 import { metricsMiddleware, metricsHandler } from './utils/metrics';
 import { requireValidSubscription, requireWriteAccess } from './middlewares/subscription.middleware';
@@ -60,6 +61,9 @@ import notificationRoutes from './routes/notification.routes';
 import saasRoutes from './routes/saas.routes';
 import reportsRoutes from './routes/reports.routes';
 import noticeRoutes from './routes/notice.routes';
+import reminderRoutes from './routes/reminder.routes';
+import reviewRoutes from './routes/review.routes';
+import savedGymRoutes from './routes/savedGym.routes';
 import paymentRoutes from './routes/payment.routes';
 import orderRoutes from './routes/order.routes';
 import expenseRoutes from './routes/expense.routes';
@@ -209,6 +213,18 @@ app.use('/api', isTest ? (_req, _res, next) => next() : limiter);
 
 // PUBLIC ROUTES (no subscription check)
 
+// Keep this list in step with `protect` in frontend/src/utils/botid.ts.
+app.post(
+  [
+    '/api/auth/login',
+    '/api/auth/register/vendor',
+    '/api/auth/register/member',
+    '/api/auth/register/trainer',
+    '/api/auth/forgot-password',
+    '/api/orders',
+  ],
+  botGuard,
+);
 app.use('/api/auth', authRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/payments', paymentRoutes);
@@ -316,8 +332,11 @@ app.use('/api/progress', ...tenant, progressRoutes);
 app.use('/api/nutrition', ...tenant, nutritionRoutes);
 app.use('/api/memberships', ...tenant, membershipRoutes);
 app.use('/api/notifications', ...tenantAlwaysWritable, notificationRoutes);
+app.use('/api/reviews', ...tenantAlwaysWritable, reviewRoutes);
+app.use('/api/saved-gyms', ...tenantAlwaysWritable, savedGymRoutes);
 app.use('/api/reports', ...tenant, reportsRoutes);
 app.use('/api/notices', ...tenant, noticeRoutes);
+app.use('/api/reminders', ...tenant, reminderRoutes);
 app.use('/api/expenses', ...tenant, expenseRoutes);
 app.use('/api/inventory', ...tenant, inventoryRoutes);
 app.use('/api/equipment', ...tenant, equipmentRoutes);

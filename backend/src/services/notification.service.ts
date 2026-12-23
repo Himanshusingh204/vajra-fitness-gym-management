@@ -1,4 +1,5 @@
 import { prisma } from '../utils/prisma';
+import { sendPush } from './push.service';
 
 export type NotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR';
 
@@ -10,7 +11,7 @@ export const createNotification = async (params: {
   link: string | null | undefined;
 }) => {
   try {
-    return await prisma.notification.create({
+    const notification = await prisma.notification.create({
       data: {
         userId: params.userId,
         type: params.type ?? 'INFO',
@@ -19,6 +20,8 @@ export const createNotification = async (params: {
         link: params.link ?? null,
       },
     });
+    await sendPush([params.userId], { title: params.title, body: params.message, link: params.link ?? null });
+    return notification;
   } catch {
     // Notifications must never break the main flow
     return null;

@@ -25,6 +25,7 @@
     "@types/pdfkit": "^0.17.6",
     "argon2": "^0.45.1",
     "bcrypt": "^6.0.0",
+    "botid": "^1.5.13",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

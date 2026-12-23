@@ -40,9 +40,8 @@ const TABLES = [
 ];
 
 beforeEach(async () => {
-  await prisma.$transaction([
-    ...TABLES.map((t) => prisma.$executeRawUnsafe(`TRUNCATE TABLE "${t}" CASCADE`)),
-  ]);
+  // One statement for all tables: a TRUNCATE per table took most of the suite's time.
+  await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${TABLES.map((t) => `"${t}"`).join(', ')} CASCADE`);
 });
 
 afterAll(async () => {

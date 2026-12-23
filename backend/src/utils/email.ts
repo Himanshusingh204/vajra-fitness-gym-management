@@ -145,3 +145,12 @@ export const sendActivationEmail = async (to: string, username: string, link: st
     ),
   );
 };
+
+export const gymReminderEmail = (gymName: string, title: string, message: string) => ({
+  subject: `${gymName}: ${title}`,
+  html: shell(
+    escapeHtml(title),
+    `<p>${escapeHtml(message).replace(/\n/g, '<br>')}</p>
+     <p style="color:#666;font-size:13px;">Sent by ${escapeHtml(gymName)} because you are a member there.</p>`,
+  ),
+});

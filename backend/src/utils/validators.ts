@@ -574,6 +574,43 @@ export const noticeSchema = z.object({
   content: sanitize(3000).pipe(z.string().min(2, 'Content must be at least 2 characters')),
 });
 
+const DAYS_90_MS = 90 * 24 * 60 * 60 * 1000;
+
+export const reviewSchema = z.object({
+  rating: z.number().int().min(1, 'Pick 1 to 5 stars').max(5, 'Pick 1 to 5 stars'),
+  comment: sanitize(1000).optional().nullable(),
+});
+// An empty reply removes it.
+export const reviewReplySchema = z.object({ reply: sanitize(1000) });
+export const reviewPageQuery = z.object({ page: z.coerce.number().int().min(1).max(10000).default(1) });
+
+export const reminderSchema = z
+  .object({
+    title: sanitize(100).pipe(z.string().min(2, 'Title must be at least 2 characters')),
+    message: sanitize(1000).pipe(z.string().min(2, 'Message must be at least 2 characters')),
+    audience: z.enum(['ALL', 'EXPIRING', 'FEES_DUE', 'SELECTED']),
+    memberIds: z.array(uuid).max(500, 'Pick up to 500 members').default([]),
+    sendEmail: z.boolean().default(false),
+    // Left out: send now.
+    sendAt: z
+      .string()
+      .datetime({ offset: true })
+      .refine((v) => Date.parse(v) > Date.now(), 'Pick a time in the future')
+      .refine((v) => Date.parse(v) < Date.now() + DAYS_90_MS, 'Pick a time within the next 90 days')
+      .optional()
+      .nullable(),
+  })
+  .refine((v) => v.audience !== 'SELECTED' || v.memberIds.length > 0, { message: 'Pick at least one member', path: ['memberIds'] });
+
+export const pushTokenSchema = z.object({
+  token: z.string().max(200).regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, 'Not an Expo push token'),
+  platform: z.enum(['ios', 'android']),
+});
+
+export const removePushTokenSchema = pushTokenSchema.pick({ token: true });
+
+export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Enter your password').max(128) });
+
 export const updateNoticeSchema = noticeSchema.partial();
 
 export const updateFaqSchema = faqSchema.partial();

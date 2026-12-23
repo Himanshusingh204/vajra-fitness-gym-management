@@ -3,6 +3,7 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
 import { getOrSetJSON } from '../utils/cache';
+import { notifyGymOwner } from '../services/notification.service';
 
 // Get enquiries for a gym
 export const getEnquiries = async (req: AuthRequest, res: Response) => {
@@ -51,6 +52,7 @@ export const createEnquiry = async (req: AuthRequest, res: Response) => {
         date: new Date()
       }
     });
+    await notifyGymOwner({ gymId, type: 'INFO', title: 'New enquiry', message: `${name} sent an enquiry from your gym page.`, link: '/owner/enquiries' });
     res.status(201).json(enquiry);
   } catch (error) {
     res.status(500).json({ error: 'Failed to create enquiry' });
