@@ -9,8 +9,8 @@ import { ROUTES } from '../utils/routes';
 const FACTS = [
   ['Same login', 'Sign in with the email and password you use on this website. There is no second account.'],
   ['Same plan', "Your gym's subscription decides what opens, exactly as it does here. Renew once and it works everywhere."],
-  ['Always current', 'The app shows live data and gets new features with the website. It needs an internet connection.'],
-  ['Prints properly', 'Receipts, payslips, invoices and reports go to your printer as A4 pages, or save as PDF and CSV.'],
+  ['Made for your day', 'The apps open on your own work: check-ins, members and fees for a gym, or your plan, classes and progress as a member.'],
+  ['Use the website for the rest', 'Buying a plan, setting up a gym and full management stay here. The apps need an internet connection.'],
 ];
 
 const Platform = ({ icon: Icon, name, children }: { icon: LucideIcon; name: string; children: ReactNode }) => (
@@ -61,8 +61,9 @@ export default function DownloadPage() {
         <Platform icon={Monitor} name="Computer">
           {DESKTOP_DOWNLOAD_URL ? (
             <>
-              <p>For Windows 10 and 11, 64-bit. If Windows shows a "protected your PC" notice, choose More info, then Run anyway.</p>
+              <p>Check people in with Ctrl+Shift+K, get Windows alerts, keep your own task list and save reports to your PC.</p>
               <a href={DESKTOP_DOWNLOAD_URL} className="btn-primary self-start"><Download className="h-4 w-4" aria-hidden="true" /> Download for Windows</a>
+              <p className="text-sm">For Windows 10 and 11, 64-bit. If Windows shows a "protected your PC" notice, choose More info, then Run anyway.</p>
               <p className="text-sm">On a Mac, open this site in Safari and choose File, then Add to Dock.</p>
             </>
           ) : (

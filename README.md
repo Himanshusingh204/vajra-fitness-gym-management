@@ -83,7 +83,7 @@ frontend/            React single page app, Dockerfile and nginx config for the 
 mobile/              Expo app (separate install, not an npm workspace)
 scripts/dev-db.mjs   Creates and seeds a local development database
 docs/                Main reference (DOCUMENTATION.md) and old notes in archive/
-desktop/             Windows app: a window on the live site (separate install)
+desktop/             Windows app: own screens built from mobile/, plus tray, alerts and shortcuts (separate install)
 .github/             CI workflows, Dependabot, CODEOWNERS, PR template
 docker-compose.yml   Full local stack (Postgres, Redis, Mailpit, API, web)
 vercel.json          Rewrites for the single Vercel project

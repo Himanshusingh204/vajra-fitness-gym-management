@@ -24,8 +24,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            desktop/package-lock.json
+            mobile/package-lock.json
       - run: npm ci
+      # The app's screens are built from the phone app.
+      - run: npm ci
+        working-directory: mobile
       - run: npm test
       - run: npm run dist
       - uses: actions/upload-artifact@v4

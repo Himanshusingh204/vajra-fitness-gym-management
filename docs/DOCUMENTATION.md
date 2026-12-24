@@ -95,7 +95,7 @@ flowchart LR
   subgraph Clients
     W["Web Application<br/>React 19 SPA (Vite)"]
     M["Mobile Application<br/>Expo / React Native"]
-    DK["Windows app<br/>Electron window on the live site"]
+    DK["Windows app<br/>Electron, own screens built from mobile/"]
   end
   subgraph Vercel
     EDGE["Edge network / load balancer<br/>(TLS, static CDN, rewrites)"]
@@ -109,7 +109,7 @@ flowchart LR
   CR["Scheduler Engine<br/>(/api/internal/cron)"]
 
   W --> EDGE
-  DK -->|same pages, same cookies| EDGE
+  DK -->|HTTPS /api/*, forwarded by the app| EDGE
   EDGE --> CDN
   EDGE -->|/api/*| API
   M -->|HTTPS /api/*| EDGE
@@ -133,7 +133,7 @@ flowchart LR
 | Job queue in Postgres, not a message broker | Jobs commit together with the data they belong to, and there is nothing extra to run | Jobs reach thousands a minute |
 | Redis is optional | A cache failure must not take the site down | Several API replicas need strict shared limits |
 | Exports are built on the server | CSV, PDF and print come from one query with one permission check | PDFs need more than 2,000 rows; build them in the job queue |
-| The Windows app loads the live site | One login, one subscription check, no second codebase | Gyms need to work offline |
+| The Windows app reuses the phone app's screens, with its own shell | People get a real app for daily work with one login and one subscription check, and no third set of screens | Gyms need to work offline |
 
 ### Network Path
 
