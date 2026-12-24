@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, CalendarClock, Mail, Send } from 'lucide-react';
 import { cancelReminder, createReminder, getReminders, type ReminderAudience } from '../../api/reminder.api';
@@ -28,7 +29,10 @@ type Member = { id: string; status: string; user: { username: string; email: str
 export default function RemindersTab({ gymId }: { gymId: string }) {
   const queryClient = useQueryClient();
   const addNotification = useNotificationStore((s) => s.addNotification);
-  const [form, setForm] = useState(EMPTY);
+  // "Message" on the members list opens this with that member picked.
+  const [params] = useSearchParams();
+  const to = params.get('to');
+  const [form, setForm] = useState(to ? { ...EMPTY, audience: 'SELECTED' as ReminderAudience, memberIds: [to] } : EMPTY);
   const [search, setSearch] = useState('');
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -64,7 +68,9 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
   const cancel = useMutation({ mutationFn: cancelReminder, onSettled: refresh });
 
   const term = search.trim().toLowerCase();
-  const matches = members.filter((m) => m.status === 'ACTIVE' && `${m.user.username} ${m.user.email}`.toLowerCase().includes(term));
+  const matches = members
+    .filter((m) => m.status === 'ACTIVE' && `${m.user.username} ${m.user.email}`.toLowerCase().includes(term))
+    .sort((a, b) => Number(b.id === to) - Number(a.id === to));
   const toggle = (id: string) =>
     setForm((f) => ({ ...f, memberIds: f.memberIds.includes(id) ? f.memberIds.filter((m) => m !== id) : [...f.memberIds, id] }));
 

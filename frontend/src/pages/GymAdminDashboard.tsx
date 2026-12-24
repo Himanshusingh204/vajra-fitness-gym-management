@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
+import { Link, Navigate, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Users, CreditCard, Dumbbell, ClipboardList, Diamond, Plus, Pencil, Trash2, CheckCircle, XCircle, ClipboardCheck, Download, Printer, Calendar, CalendarDays, Gift, TrendingUp, TrendingDown, Activity, ArrowUpRight, ArrowDownRight, PieChart, Award, RotateCcw, IndianRupee } from 'lucide-react';
 import api, { downloadFile, printFile } from '../services/api';
@@ -26,7 +26,6 @@ import ClassesTab from './gymadmin/ClassesTab';
 import PayrollTab from './gymadmin/PayrollTab';
 import EmptyState from '../components/ui/EmptyState';
 import { PageLoader } from '../components/PageLoader';
-import PageHeader from '../components/ui/PageHeader';
 import StatTile from '../components/ui/StatTile';
 import WebsiteRequestCard from './gymadmin/WebsiteRequestCard';
 import GymProfileEditor from '../components/gym-admin/GymProfileEditor';
@@ -38,6 +37,12 @@ import ImportMembers from './gymadmin/ImportMembers';
 import AccountingExport from './gymadmin/AccountingExport';
 import ReportDownloads from './gymadmin/ReportDownloads';
 import DietPlans from '../components/DietPlans';
+import { useListFilter } from '../components/ui/useListFilter';
+import Avatar from '../components/ui/Avatar';
+import ItemPhoto, { PhotoField } from '../components/ui/ItemPhoto';
+import MemberPanel from './gymadmin/MemberPanel';
+import PhotoBanner from '../components/ui/PhotoBanner';
+import BusinessTab from './gymadmin/BusinessTab';
 import WhatsAppLink from '../components/WhatsAppLink';
 import { checkOut } from '../api/staff.api';
 import { freezeMembership, unfreezeMembership } from '../api/booking.api';
@@ -58,7 +63,7 @@ type GymStats = { totalMembers: number; activeMembers: number; pendingMembers: n
 
 const EQUIPMENT_CONDITION: Record<string, string> = { OPERATIONAL: 'Working', MAINTENANCE: 'Being serviced', DAMAGED: 'Damaged', RETIRED: 'Retired' };
 
-const EMPTY_EQUIPMENT = { name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'OPERATIONAL', notes: '' };
+const EMPTY_EQUIPMENT = { name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'OPERATIONAL', notes: '', imageUrl: '' };
 
 const statusBadge = (status: string) => {
   const map: Record<string, string> = {
@@ -79,6 +84,10 @@ const GymAdminDashboard = () => {
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; confirmLabel?: string; onConfirm: () => void } | null>(null);
   const qc = useQueryClient();
   const today = localDateString();
+  const [attendanceDate, setAttendanceDate] = useState(today);
+  // The member whose panel is open; Ctrl+K links here too.
+  const [params, setParams] = useSearchParams();
+  const openMember = params.get('open');
 
   const { data: branch, isLoading: branchLoading } = useQuery({
     queryKey: ['my-branch'],
@@ -141,8 +150,8 @@ const GymAdminDashboard = () => {
   });
 
   const { data: attendance = [], isLoading: attendanceLoading } = useQuery<AttendanceRecord[]>({
-    queryKey: ['attendance', branch?.id, branchFilter],
-    queryFn: () => api.get(`/attendance/gym/${branch?.id}`, { params: { date: today, ...(branchFilter ? { branchId: branchFilter } : {}) } }).then((r) => r.data.records),
+    queryKey: ['attendance', branch?.id, branchFilter, attendanceDate],
+    queryFn: () => api.get(`/attendance/gym/${branch?.id}`, { params: { date: attendanceDate, limit: 100, ...(branchFilter ? { branchId: branchFilter } : {}) } }).then((r) => r.data.records),
     enabled: !!branch?.id && activeTab === 'attendance',
     refetchInterval: 30000,
   });
@@ -252,7 +261,6 @@ const GymAdminDashboard = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['adminNotifications'] }),
   });
 
-  const [memberSearch, setMemberSearch] = useState('');
 
   // ---------- Memberships ----------
   const [membershipForm, setMembershipForm] = useState({ memberId: '', planId: '', startDate: '', discount: 0, paymentStatus: 'PENDING', paymentMethod: '', transactionId: '', notes: '' });
@@ -368,14 +376,18 @@ const GymAdminDashboard = () => {
   });
 
   const pendingMembers = useMemo(() => members.filter((m) => m.status === 'PENDING').length, [members]);
-  const filteredMembers = useMemo(() => {
-    const q = memberSearch.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter((m) => (m.user?.username || '').toLowerCase().includes(q) || (m.user?.email || '').toLowerCase().includes(q));
-  }, [members, memberSearch]);
+  const memberList = useListFilter(members, { name: 'members', text: (m) => `${m.user?.username} ${m.user?.email} ${m.user?.phone ?? ''}`, group: (m) => m.status });
+  const membershipList = useListFilter<any>(memberships, { name: 'memberships', text: (m) => `${m.member?.user?.username} ${m.plan?.name ?? ''}`, group: (m) => m.lifecycleStatus });
+  const bookingList = useListFilter<any>(bookings, { name: 'bookings', text: (b) => `${b.user?.username} ${b.trainer?.username} ${b.date}`, group: (b) => b.status });
+  const enquiryList = useListFilter<any>(enquiries, { name: 'enquiries', text: (e) => `${e.name} ${e.phone} ${e.email ?? ''}`, group: (e) => e.status });
+  const attendanceList = useListFilter(attendance, { name: 'check-ins', text: (a) => a.member?.user?.username || a.staff?.user?.username || '', group: (a) => (a.checkOut ? 'Left' : 'Inside') });
+  const slipList = useListFilter(workouts, { name: 'workout slips', text: (w) => `${w.member?.user?.username} ${w.title ?? ''} ${w.trainer?.user?.username ?? ''}` });
+  const teamList = useListFilter<StaffEntry>(teamRole === 'TRAINER' ? staffData?.trainers : staffData?.staff, { name: teamRole === 'TRAINER' ? 'trainers' : 'staff', text: (s) => `${s.user.username} ${s.user.email}` });
+  const notifList = useListFilter<any>(notifs?.notifications, { name: 'notifications', text: (n) => `${n.title} ${n.message}`, group: (n) => (n.isRead ? 'Read' : 'Unread') });
 
   // ---------- Fees ----------
   const [feeForm, setFeeForm] = useState({ memberId: '', amount: 999, dueDate: '', status: 'PENDING', notes: '' });
+  const [feeSearch, setFeeSearch] = useState('');
   const [feeStatusFilter, setFeeStatusFilter] = useState('ALL');
   const [markPaidTarget, setMarkPaidTarget] = useState<any>(null);
   const [markPaidForm, setMarkPaidForm] = useState({ paymentMethod: 'CASH', transactionId: '', notes: '' });
@@ -510,7 +522,7 @@ const GymAdminDashboard = () => {
   const [editingEquipId, setEditingEquipId] = useState<string | null>(null);
   const saveEquipMut = useMutation({
     mutationFn: (data: typeof equipForm) => {
-      const body = { ...data, purchaseCost: Number(data.purchaseCost) || null };
+      const body = { ...data, purchaseCost: Number(data.purchaseCost) || null, imageUrl: data.imageUrl || null };
       return editingEquipId ? updateEquipment(editingEquipId, body) : addEquipment(branch?.id, body);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipment', branch?.id] }); setEquipForm(EMPTY_EQUIPMENT); setEditingEquipId(null); },
@@ -526,6 +538,8 @@ const GymAdminDashboard = () => {
     queryFn: () => getReferrals(branch?.id),
     enabled: !!branch?.id && activeTab === 'referrals',
   });
+  const equipmentList = useListFilter<any>(equipment, { name: 'equipment', text: (e) => `${e.name} ${e.serialNumber ?? ''} ${e.location ?? ''}`, group: (e) => e.condition, groupName: 'condition', label: (c) => EQUIPMENT_CONDITION[c] ?? c });
+  const referralList = useListFilter<any>(referrals, { name: 'referrals', text: (r) => r.referralCode, group: (r) => r.status });
   const { data: referralStats } = useQuery({
     queryKey: ['referralStats', branch?.id],
     queryFn: () => getReferralStats(branch?.id),
@@ -578,8 +592,8 @@ const GymAdminDashboard = () => {
     );
   }, [fees]);
   const filteredFees = useMemo(
-    () => (feeStatusFilter === 'ALL' ? fees : fees.filter((f: any) => f.status === feeStatusFilter)),
-    [fees, feeStatusFilter]
+    () => fees.filter((f: any) => (feeStatusFilter === 'ALL' || f.status === feeStatusFilter) && (f.member?.user?.username ?? '').toLowerCase().includes(feeSearch.trim().toLowerCase())),
+    [fees, feeStatusFilter, feeSearch]
   );
 
   const renderStaffTable = (list: StaffEntry[], type: 'trainers' | 'staff') => (
@@ -599,7 +613,8 @@ const GymAdminDashboard = () => {
             />
           ) : (
             <div key={s.id} className="py-3 flex items-center justify-between gap-3">
-              <div>
+              <Avatar name={s.user.username} />
+              <div className="min-w-0 flex-1">
                 <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">{s.user.username}</p>
                 <p className="text-xs text-gray-500">{s.user.email} · {type === 'trainers' ? (s.specialization || 'Trainer') : s.role}{s.branch?.name ? ` · ${s.branch.name}` : ''}</p>
               </div>
@@ -646,13 +661,14 @@ const GymAdminDashboard = () => {
         {/* Overview */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
-            <PageHeader
-              title={branch?.name ? `${branch.name} today` : 'Today'}
-              description={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            <PhotoBanner
+              photo={branch?.imageUrl || '/images/auth-owner.webp'}
+              text={stats?.attendanceToday ? `${stats.attendanceToday} ${stats.attendanceToday === 1 ? 'person has' : 'people have'} come to ${branch?.name} today.` : `Nobody has checked in at ${branch?.name ?? 'your gym'} yet today.`}
+              changeTo="/owner/profile"
               actions={
                 <>
-                  <Link to="/owner/attendance" className="btn-outline min-h-11"><ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Mark attendance</Link>
-                  <Link to="/owner/members" className="btn-primary min-h-11"><Plus className="h-4 w-4" aria-hidden="true" /> Add member</Link>
+                  <Link to="/owner/attendance" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-white/15 px-4 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/25"><ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Mark attendance</Link>
+                  <Link to="/owner/members" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[#5c0018] transition-transform hover:-translate-y-0.5"><Plus className="h-4 w-4" aria-hidden="true" /> Add member</Link>
                 </>
               }
             />
@@ -1065,19 +1081,15 @@ const GymAdminDashboard = () => {
           </div>
         )}
 
+        {activeTab === 'members' && openMember && branch?.id && <MemberPanel key={openMember} id={openMember} gymId={branch.id} onClose={() => setParams({}, { replace: true })} />}
         {/* Members */}
         {activeTab === 'members' && (
           <div className="space-y-6">
             <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
               <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                 <h2 className="font-bold text-lg dark:text-white">Members ({members.length})</h2>
-                <div className="flex items-center gap-3">
-                  <input
-                    className="input-field sm:w-64 py-2! text-sm"
-                    placeholder="Search by name or email…"
-                    value={memberSearch}
-                    onChange={(e) => setMemberSearch(e.target.value)}
-                  />
+                <div className="flex flex-wrap items-center gap-3">
+                  {memberList.controls}
                   {branches.length > 0 && branchFilterSelect}
                   <span className="text-xs font-semibold text-amber-500">{pendingMembers} pending approval</span>
                   <ExportButtons path={`/exports/gym/${branch?.id}/members`} name="members" />
@@ -1088,18 +1100,25 @@ const GymAdminDashboard = () => {
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
-                        {['Name', 'Email', 'Plan', 'Branch', 'Joined', 'Status', 'Action'].map((h) => (
+                        {['Member', 'Plan', 'Branch', 'Joined', 'Status', 'Action'].map((h) => (
                           <th scope="col" key={h} className="text-left px-6 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                      {filteredMembers.length === 0 ? (
-                        <tr><td colSpan={7}>{memberSearch ? <EmptyState title="No members match your search" hint="Check the spelling or clear the search box." actionLabel="Clear search" onAction={() => setMemberSearch('')} /> : <EmptyState icon={<Users className="h-8 w-8" />} title="No members yet" hint="Add your first member with the form below, or share your gym page so people can join." />}</td></tr>
-                      ) : filteredMembers.map((m) => (
+                      {memberList.rows.length === 0 ? (
+                        <tr><td colSpan={6}>{memberList.noMatch || <EmptyState icon={<Users className="h-8 w-8" />} title="No members yet" hint="Add your first member with the form below, or share your gym page so people can join." />}</td></tr>
+                      ) : memberList.rows.map((m) => (
                         <tr key={m.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td data-label="Name" className="px-6 py-4 font-semibold dark:text-white">{m.user?.username}</td>
-                          <td data-label="Email" className="px-6 py-4 text-gray-500">{m.user?.email}</td>
+                          <td data-label="Member" className="px-6 py-4">
+                            <button type="button" onClick={() => setParams({ open: m.id })} className="group/name flex min-w-0 items-center gap-3 text-left">
+                              <Avatar name={m.user?.username ?? '?'} />
+                              <span className="min-w-0">
+                                <span className="block font-semibold group-hover/name:text-[var(--color-primary)] dark:text-white">{m.user?.username}</span>
+                                <span className="block break-all text-xs text-[var(--color-muted)]">{m.user?.email}</span>
+                              </span>
+                            </button>
+                          </td>
                           <td data-label="Plan" className="px-6 py-4 text-gray-500">{m.membershipPlan?.name || '—'}</td>
                           <td data-label="Branch" className="px-6 py-4">
                             {approvedBranches.length > 0 ? (
@@ -1155,6 +1174,7 @@ const GymAdminDashboard = () => {
                               </div>
                             ) : (
                               <div className="flex flex-wrap items-center gap-3">
+                                {m.status === 'ACTIVE' && <Link to={`/owner/reminders?to=${m.id}`} aria-label={`Message ${m.user?.username}`} className="text-sm font-semibold text-[var(--color-primary)] hover:underline">Message</Link>}
                                 <button
                                   onClick={() => copyActivationLink.mutate(m.id)}
                                   disabled={copyActivationLink.isPending}
@@ -1413,12 +1433,14 @@ const GymAdminDashboard = () => {
                 <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-bold text-lg dark:text-white">Memberships ({memberships.length})</h2>
                   <ExportButtons path={`/exports/gym/${branch?.id}/memberships`} name="memberships" />
+                  <div className="w-full">{membershipList.controls}</div>
                 </div>
+                {membershipList.noMatch}
                 {membershipsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : memberships.length === 0 ? (
                   <EmptyState icon={<ClipboardList className="h-8 w-8" />} title="No memberships yet" hint="Memberships link a member to a plan. Add a member first, then start their membership here." actionLabel="Add a member" onAction={() => navigate('/owner/members')} />
                 ) : (
                   <div className="divide-y divide-gray-100 dark:divide-white/5 max-h-[600px] overflow-y-auto">
-                    {memberships.map((m: any) => (
+                    {membershipList.rows.map((m) => (
                       <div key={m.id} className="px-6 py-4">
                         <div className="flex items-center justify-between gap-3">
                           <div>
@@ -1522,15 +1544,17 @@ const GymAdminDashboard = () => {
         )}
         {activeTab === 'bookings' && (
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-bold text-lg dark:text-white">PT Bookings ({bookings.length})</h2>
               <ExportButtons path={`/exports/gym/${branch?.id}/bookings`} name="bookings" />
+              <div className="w-full">{bookingList.controls}</div>
             </div>
+            {bookingList.noMatch}
             {bookingsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : bookings.length === 0 ? (
               <EmptyState icon={<CalendarDays className="h-8 w-8" />} title="No PT bookings yet" hint="Sessions booked by members with your trainers will show up here." />
             ) : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {bookings.map((b: any) => (
+                {bookingList.rows.map((b) => (
                   <div key={b.id} className="px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div>
                       <p className="font-bold dark:text-white">{b.user?.username}</p>
@@ -1580,7 +1604,9 @@ const GymAdminDashboard = () => {
             </div>
             {notifsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {(notifs?.notifications || []).map((n: any) => (
+                {notifList.controls && <div className="px-6 py-3">{notifList.controls}</div>}
+                {notifList.noMatch}
+                {notifList.rows.map((n) => (
                   <button key={n.id} onClick={() => markRead.mutate(n.id)} className={`w-full text-left px-6 py-4 flex items-start justify-between gap-3 ${n.isRead ? '' : 'bg-[var(--color-primary)]/5'}`}>
                     <div>
                       <p className="font-bold dark:text-white flex items-center gap-2">
@@ -1662,6 +1688,7 @@ const GymAdminDashboard = () => {
                 <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap justify-between items-center gap-3">
                   <h2 className="font-bold text-lg dark:text-white">Fee Records ({filteredFees.length})</h2>
                   <div className="flex flex-wrap items-center gap-2">
+                    <input type="search" className="input-field w-full! py-2! text-sm sm:w-48!" placeholder="Search member" aria-label="Search fees by member" value={feeSearch} onChange={(e) => setFeeSearch(e.target.value)} />
                     <div className="flex rounded-lg border border-[var(--color-border)] overflow-hidden">
                       {['ALL', 'PENDING', 'PAID', 'OVERDUE'].map((s) => (
                         <button
@@ -2001,14 +2028,16 @@ const GymAdminDashboard = () => {
               </div>
 
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-                <div className="px-6 py-4 border-b border-[var(--color-border)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-6 py-4">
                   <h2 className="font-bold text-lg dark:text-white">Workout Slips ({workouts.length})</h2>
+                  {slipList.controls}
                 </div>
+                {slipList.noMatch}
                 {workoutsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : workouts.length === 0 ? (
                   <EmptyState icon={<Dumbbell className="h-8 w-8" />} title="No workout slips yet" hint="Use the form on this page to assign a workout plan to a member." />
                 ) : (
                   <div className="divide-y divide-gray-100 dark:divide-white/5 max-h-[560px] overflow-y-auto">
-                    {workouts.map((slip) => (
+                    {slipList.rows.map((slip) => (
                       <div key={slip.id} className="px-6 py-4">
                         <div className="flex items-center justify-between gap-3 mb-2">
                           <div>
@@ -2080,20 +2109,23 @@ const GymAdminDashboard = () => {
 
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
                 <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap justify-between items-center gap-3">
-                  <h2 className="font-bold text-lg dark:text-white">Today's Attendance ({attendance.length})</h2>
+                  <h2 className="font-bold text-lg dark:text-white">{attendanceDate === today ? "Today's Attendance" : 'Attendance'} ({attendance.length})</h2>
                   <div className="flex flex-wrap items-center gap-3">
                     {branches.length > 0 && branchFilterSelect}
-                    <span className="text-xs font-semibold text-blue-500">{stats?.attendanceToday ?? 0} check-ins</span>
+                    <input type="date" aria-label="Show attendance for" className="input-field w-auto! py-2! text-sm" max={today} value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value || today)} />
                     <ExportButtons path={`/exports/gym/${branch?.id}/attendance`} name="attendance" />
                   </div>
+                  <div className="w-full">{attendanceList.controls}</div>
                 </div>
+                {attendanceList.noMatch}
                 {attendanceLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : attendance.length === 0 ? (
-                  <div className="p-8 text-center text-gray-400">No check-ins yet today.</div>
+                  <div className="p-8 text-center text-gray-400">{attendanceDate === today ? 'No check-ins yet today.' : 'Nobody checked in that day.'}</div>
                 ) : (
                   <div className="divide-y divide-gray-100 dark:divide-white/5 max-h-[420px] overflow-y-auto">
-                    {attendance.map((a) => (
-                      <div key={a.id} className="px-6 py-3 flex items-center justify-between">
-                        <div>
+                    {attendanceList.rows.map((a) => (
+                      <div key={a.id} className="px-6 py-3 flex items-center justify-between gap-3">
+                        <Avatar name={a.member?.user?.username || a.staff?.user?.username || '?'} />
+                        <div className="min-w-0 flex-1">
                           <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">
                             {a.member?.user?.username || a.staff?.user?.username || 'Unknown'}
                           </p>
@@ -2173,10 +2205,10 @@ const GymAdminDashboard = () => {
                   </h2>
                   {branches.length > 0 && branchFilterSelect}
                 </div>
+                {teamList.controls}
+                {teamList.noMatch}
                 {staffLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
-                  teamRole === 'TRAINER'
-                    ? renderStaffTable(staffData?.trainers || [], 'trainers')
-                    : renderStaffTable(staffData?.staff || [], 'staff')
+                  !teamList.noMatch && renderStaffTable(teamList.rows, teamRole === 'TRAINER' ? 'trainers' : 'staff')
                 )}
               </div>
             </div>
@@ -2191,7 +2223,9 @@ const GymAdminDashboard = () => {
             <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-bold text-lg dark:text-white">Enquiries / Leads</h2>
               <ExportButtons path={`/exports/gym/${branch?.id}/enquiries`} name="enquiries" />
+              <div className="w-full">{enquiryList.controls}</div>
             </div>
+            {enquiryList.noMatch}
             {enquiriesLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
               <div className="overflow-x-auto">
                 <table className="table-stack w-full text-sm">
@@ -2205,7 +2239,7 @@ const GymAdminDashboard = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                     {enquiries.length === 0 ? (
                       <tr><td colSpan={6}><EmptyState icon={<Users className="h-8 w-8" />} title="No enquiries yet" hint="Leads from your public gym page and the contact form will land here." /></td></tr>
-                    ) : enquiries.map((e: any) => (
+                    ) : enquiryList.rows.map((e) => (
                       <tr key={e.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
                         <td data-label="Name" className="px-6 py-4 font-semibold dark:text-white">
                           {e.name}
@@ -2500,6 +2534,7 @@ const GymAdminDashboard = () => {
                 <select className="input-field" aria-label="Condition" value={equipForm.condition} onChange={(e) => setEquipForm((p) => ({ ...p, condition: e.target.value }))}>
                   {Object.entries(EQUIPMENT_CONDITION).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
+                <div className="sm:col-span-2 md:col-span-4">{branch?.id && <PhotoField value={equipForm.imageUrl} onChange={(imageUrl) => setEquipForm((p) => ({ ...p, imageUrl }))} name={equipForm.name} kind="equipment" gymId={branch.id} />}</div>
                 <button type="submit" disabled={saveEquipMut.isPending} className="btn-primary py-2">{saveEquipMut.isPending ? 'Saving…' : editingEquipId ? 'Save Changes' : 'Add Equipment'}</button>
                 {editingEquipId && <button type="button" onClick={() => { setEditingEquipId(null); setEquipForm(EMPTY_EQUIPMENT); }} className="btn-outline py-2">Cancel</button>}
               </form>
@@ -2508,7 +2543,9 @@ const GymAdminDashboard = () => {
               ) : equipment.length === 0 ? (
                 <EmptyState icon={<Dumbbell className="h-8 w-8" />} title="No equipment yet" hint="Add your machines and weights above to track their value, condition and servicing." />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="space-y-3 overflow-x-auto">
+                  {equipmentList.controls}
+                  {equipmentList.noMatch}
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
@@ -2518,9 +2555,9 @@ const GymAdminDashboard = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                      {equipment.map((eq: any) => (
+                      {equipmentList.rows.map((eq) => (
                         <tr key={eq.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td data-label="Name" className="px-6 py-3 font-semibold dark:text-white">{eq.name}</td>
+                          <td data-label="Name" className="px-6 py-3 font-semibold dark:text-white"><span className="flex items-center gap-3"><ItemPhoto src={eq.imageUrl} name={eq.name} kind="equipment" className="h-12 w-16" />{eq.name}</span></td>
                           <td data-label="Serial" className="px-6 py-3 text-gray-500">{eq.serialNumber || '—'}</td>
                           <td data-label="Condition" className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${eq.condition === 'OPERATIONAL' ? 'bg-green-100 text-green-700' : eq.condition === 'MAINTENANCE' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{EQUIPMENT_CONDITION[eq.condition] ?? eq.condition}</span></td>
                           <td data-label="Location" className="px-6 py-3 text-gray-500">{eq.location || '—'}</td>
@@ -2532,7 +2569,7 @@ const GymAdminDashboard = () => {
                                   setEditingEquipId(eq.id);
                                   setEquipForm({
                                     name: eq.name, serialNumber: eq.serialNumber ?? '', purchaseDate: eq.purchaseDate?.slice(0, 10) ?? '', purchaseCost: eq.purchaseCost ?? 0,
-                                    warrantyExpiry: eq.warrantyExpiry?.slice(0, 10) ?? '', location: eq.location ?? '', condition: eq.condition, notes: eq.notes ?? '',
+                                    warrantyExpiry: eq.warrantyExpiry?.slice(0, 10) ?? '', location: eq.location ?? '', condition: eq.condition, notes: eq.notes ?? '', imageUrl: eq.imageUrl ?? '',
                                   });
                                   document.getElementById('equipment-name')?.focus();
                                 }}
@@ -2616,7 +2653,9 @@ const GymAdminDashboard = () => {
               ) : referrals.length === 0 ? (
                 <EmptyState icon={<Gift className="h-8 w-8" />} title="No referrals yet" hint="Pick the member who brought a friend and the friend who joined above, set a reward, and create the first one." />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="space-y-3 overflow-x-auto">
+                  {referralList.controls}
+                  {referralList.noMatch}
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
@@ -2626,7 +2665,7 @@ const GymAdminDashboard = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                      {referrals.map((ref: any) => (
+                      {referralList.rows.map((ref) => (
                         <tr key={ref.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
                           <td data-label="Code" className="px-6 py-3 font-mono text-sm dark:text-white">{ref.referralCode}</td>
                           <td data-label="Reward Type" className="px-6 py-3 text-gray-500">{ref.rewardType}</td>
@@ -2711,6 +2750,7 @@ const GymAdminDashboard = () => {
         {/* Business Ops: ERP modules */}
         {activeTab === 'workouts' && branch?.id && hasFeature('workout-slips') && <div className="mt-6"><DietPlans gymId={branch.id} members={members} /></div>}
         {activeTab === 'inventory' && branch?.id && <InventoryTab gymId={branch.id} />}
+        {activeTab === 'business' && branch?.id && <BusinessTab gymId={branch.id} />}
         {activeTab === 'expenses' && branch?.id && <ExpensesTab gymId={branch.id} />}
         {activeTab === 'classes' && branch?.id && <ClassesTab gymId={branch.id} />}
         {activeTab === 'payroll' && branch?.id && <PayrollTab gymId={branch.id} />}

@@ -11,11 +11,16 @@ import {
   getSales,
   createSale,
   getSuppliers,
+  refundSale,
   type Product,
+  type Sale,
 } from '../../api/inventory.api';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import Purchases from './Purchases';
 import Suppliers from './Suppliers';
 import ExportButtons from '../../components/ExportButtons';
+import ItemPhoto, { PhotoField } from '../../components/ui/ItemPhoto';
+import { printFile } from '../../services/api';
 
 type ProductFormState = {
   name: string;
@@ -27,6 +32,7 @@ type ProductFormState = {
   minimumStock: number;
   categoryId: string;
   supplierId: string;
+  imageUrl: string;
 };
 
 const emptyProductForm: ProductFormState = {
@@ -39,6 +45,7 @@ const emptyProductForm: ProductFormState = {
   minimumStock: 5,
   categoryId: '',
   supplierId: '',
+  imageUrl: '',
 };
 
 type SaleLineItem = { productId: string; quantity: number };
@@ -80,7 +87,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
 
   // ---------- Stats ----------
   const lowStockProducts = useMemo(() => products.filter((p) => p.stock <= p.minimumStock), [products]);
-  const totalRevenue = useMemo(() => sales.reduce((sum, s) => sum + s.finalAmount, 0), [sales]);
+  const totalRevenue = useMemo(() => sales.reduce((sum, s) => sum + (s.status === 'REFUNDED' ? 0 : s.finalAmount), 0), [sales]);
 
   // ---------- Add / edit product ----------
   const [showAddProduct, setShowAddProduct] = useState(false);
@@ -143,8 +150,18 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
       minimumStock: p.minimumStock,
       categoryId: p.category?.id || '',
       supplierId: p.supplier?.id || '',
+      imageUrl: p.imageUrl || '',
     });
   };
+
+  const [refunding, setRefunding] = useState<Sale | null>(null);
+  const refundMut = useMutation({
+    mutationFn: refundSale,
+    onSettled: () => {
+      setRefunding(null);
+      for (const key of ['inventory-products', 'inventory-sales', 'business']) qc.invalidateQueries({ queryKey: [key, gymId] });
+    },
+  });
 
   // ---------- Record sale ----------
   const [showRecordSale, setShowRecordSale] = useState(false);
@@ -302,6 +319,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                 <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Minimum Stock</label>
                 <input className="input-field" type="number" min={0} value={productForm.minimumStock} onChange={(e) => setProductForm({ ...productForm, minimumStock: Number(e.target.value) })} required />
               </div>
+              <div className="sm:col-span-2 lg:col-span-4"><PhotoField value={productForm.imageUrl} onChange={(imageUrl) => setProductForm((f) => ({ ...f, imageUrl }))} name={productForm.name} kind="product" gymId={gymId} /></div>
               <button type="submit" className="btn-primary justify-center sm:col-span-2 lg:col-span-4" disabled={createProductMut.isPending}>
                 <Plus className="w-4 h-4" /> {createProductMut.isPending ? 'Saving…' : 'Save Product'}
               </button>
@@ -330,7 +348,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                   const isLow = p.stock <= p.minimumStock;
                   return (
                     <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                      <td data-label="Name" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{p.name}</td>
+                      <td data-label="Name" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white"><span className="flex items-center gap-3"><ItemPhoto src={p.imageUrl} name={p.name} kind="product" className="h-12 w-14" />{p.name}</span></td>
                       <td data-label="SKU" className="px-6 py-4 text-[var(--color-muted)]">{p.sku || '—'}</td>
                       <td data-label="Category" className="px-6 py-4 text-[var(--color-muted)]">{p.category?.name || '—'}</td>
                       <td data-label="Stock" className="px-6 py-4">
@@ -492,7 +510,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
             <table className="table-stack w-full text-sm">
               <thead className="bg-gray-50 dark:bg-white/5">
                 <tr>
-                  {['Date', 'Items', 'Final Amount', 'Payment Method'].map((h) => (
+                  {['Date', 'Items', 'Final Amount', 'Payment Method', 'Actions'].map((h) => (
                     <th scope="col" key={h} className="text-left px-6 py-3 text-xs font-bold text-[var(--color-muted)] uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -505,7 +523,13 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                       {s.items.map((i) => `${i.product.name} x${i.quantity}`).join(', ') || '—'}
                     </td>
                     <td data-label="Final Amount" className="px-6 py-4 font-semibold text-[var(--color-primary)] tabular-nums">₹{s.finalAmount.toLocaleString('en-IN')}</td>
-                    <td data-label="Payment Method" className="px-6 py-4 text-[var(--color-muted)]">{s.paymentMethod || '—'}</td>
+                    <td data-label="Payment Method" className="px-6 py-4 text-[var(--color-muted)]">{s.paymentMethod?.replace('_', ' ') || '—'}</td>
+                    <td data-label="Actions" className="px-6 py-4">
+                      <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+                        <button type="button" className="text-[var(--color-primary)] hover:underline" onClick={() => printFile(`/inventory/sales/${s.id}/receipt`, `sale-${s.id.slice(0, 8)}.pdf`)}>Receipt</button>
+                        {s.status === 'REFUNDED' ? <span className="text-[var(--color-muted)]">Refunded</span> : <button type="button" className="text-[var(--color-muted)] hover:text-red-600 hover:underline" onClick={() => setRefunding(s)}>Refund</button>}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -575,6 +599,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                 <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Minimum Stock</label>
                 <input className="input-field" type="number" min={0} value={editForm.minimumStock} onChange={(e) => setEditForm({ ...editForm, minimumStock: Number(e.target.value) })} required />
               </div>
+              <div className="sm:col-span-2"><PhotoField value={editForm.imageUrl} onChange={(imageUrl) => setEditForm((f) => ({ ...f, imageUrl }))} name={editForm.name} kind="product" gymId={gymId} /></div>
               <div className="sm:col-span-2 flex gap-2 pt-2">
                 <button type="submit" className="btn-primary flex-1 justify-center" disabled={updateProductMut.isPending}>
                   {updateProductMut.isPending ? 'Saving…' : 'Save Changes'}
@@ -586,7 +611,20 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
         </div>
       )}
 
-      <div className="mt-6"><Suppliers gymId={gymId} /></div>
+      <div className="mt-6 space-y-6">
+        <Purchases gymId={gymId} products={products} suppliers={suppliers} />
+        <Suppliers gymId={gymId} />
+      </div>
+
+      <ConfirmDialog
+        open={!!refunding}
+        title="Refund this sale?"
+        message={`Give back ₹${Number(refunding?.finalAmount ?? 0).toLocaleString('en-IN')}. The items go back into stock and the sale leaves your profit.`}
+        confirmLabel="Refund"
+        loading={refundMut.isPending}
+        onConfirm={() => refunding && refundMut.mutate(refunding.id)}
+        onCancel={() => setRefunding(null)}
+      />
 
       <ConfirmDialog
         open={!!deleteTarget}

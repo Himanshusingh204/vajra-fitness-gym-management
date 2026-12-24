@@ -4,6 +4,8 @@ import { ChevronDown, Menu, MonitorDown, Settings, X, type LucideIcon } from 'lu
 import DashboardSignOut from '../DashboardSignOut';
 import NotificationsBell from '../NotificationsBell';
 import { ThemeSelector } from '../ThemeSelector';
+import QuickSearch from './QuickSearch';
+import { useLiveUpdates } from '../../hooks/useLiveUpdates';
 import { useAuthStore } from '../../store/useAuthStore';
 
 // `id` is the section key the page body switches on; it reaches the page
@@ -22,6 +24,8 @@ type Props = {
   switcher?: ReactNode;
   /** One line above every page, e.g. what is left to finish. */
   banner?: ReactNode;
+  /** Lets the search find this gym's members. */
+  searchGymId?: string;
 };
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -116,7 +120,8 @@ const PageSkeleton = () => (
   </div>
 );
 
-export default function DashboardShell({ title, subtitle, groups, tabBar, switcher, banner }: Props) {
+export default function DashboardShell({ title, subtitle, groups, tabBar, switcher, banner, searchGymId }: Props) {
+  useLiveUpdates();
   const { pathname } = useLocation();
   const role = useAuthStore((s) => s.user?.role);
   // Remember which page opened the drawer, so any navigation (links, back button) closes it.
@@ -149,7 +154,7 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{label}</span>
           {!!badge && (
-            <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">{badge}</span>
+            <span key={badge} className="pop-in ml-auto shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">{badge}</span>
           )}
         </NavLink>
       ))}
@@ -249,6 +254,7 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
             </div>
           </div>
           {switcher && <div className="hidden w-56 shrink-0 sm:block">{switcher}</div>}
+          <QuickSearch links={links} gymId={searchGymId} />
           <NotificationsBell />
           <ThemeSelector />
           <AccountMenu />

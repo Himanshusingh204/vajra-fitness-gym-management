@@ -11,6 +11,7 @@ export interface Product {
   minimumStock: number;
   expiryDate?: string | null;
   batchNumber?: string | null;
+  imageUrl?: string | null;
   isActive: boolean;
   category?: { id: string; name: string } | null;
   supplier?: { id: string; name: string } | null;
@@ -87,6 +88,8 @@ export const createSale = async (gymId: string, data: {
   const response = await api.post<Sale>(`/inventory/gym/${gymId}/sales`, data);
   return response.data;
 };
+
+export const refundSale = async (id: string) => (await api.post(`/inventory/sales/${id}/refund`, {})).data;
 
 export type Supplier = { id: string; name: string; phone: string | null; email: string | null; address: string | null; _count: { products: number } };
 export type SupplierInput = { name: string; phone: string; email: string; address: string };

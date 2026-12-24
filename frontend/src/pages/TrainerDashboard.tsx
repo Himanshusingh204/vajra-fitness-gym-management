@@ -15,6 +15,9 @@ import { getClasses, type GymClass } from '../api/class.api';
 import DietPlans from '../components/DietPlans';
 import WorkingHours from './trainer/WorkingHours';
 import EmptyState from '../components/ui/EmptyState';
+import { useListFilter } from '../components/ui/useListFilter';
+import Avatar from '../components/ui/Avatar';
+import PhotoBanner from '../components/ui/PhotoBanner';
 import StatTile from '../components/ui/StatTile';
 import { Calendar, Users, Clock, CheckCircle, XCircle, Plus, Download, Wallet, CalendarDays } from 'lucide-react';
 import { downloadFile } from '../services/api';
@@ -90,6 +93,9 @@ const TrainerDashboard = () => {
   });
 
   const [clientFilter, setClientFilter] = useState<'ACTIVE' | 'PENDING'>('ACTIVE');
+  const clientList = useListFilter<any>(members?.filter((m: any) => m.status === clientFilter), { name: 'members', text: (m) => m.user?.username ?? '' });
+  const slipList = useListFilter<any>(slips, { name: 'slips', text: (s) => `${s.member?.user?.username} ${s.title ?? ''}` });
+  const bookingList = useListFilter<any>(bookings, { name: 'bookings', text: (b) => `${b.user?.username} ${b.date}`, group: (b) => b.status });
   const [progressMemberId, setProgressMemberId] = useState('');
   const { data: progress, isLoading: progressLoading } = useQuery({
     queryKey: ['memberProgress', progressMemberId],
@@ -136,14 +142,13 @@ const TrainerDashboard = () => {
     <>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
         {activeTab === 'overview' && (
-          <div className="mb-6">
-            <h2 className="text-2xl font-extrabold dark:text-white">Welcome back, {user?.username?.split(' ')[0]}</h2>
-            <p className="text-sm text-gray-500 mt-1">
-              {pendingRequests > 0
-                ? `${pendingRequests} session ${pendingRequests === 1 ? 'request is' : 'requests are'} waiting for you.`
-                : 'No session requests are waiting. Here is how things look today.'}
-            </p>
-          </div>
+          <PhotoBanner
+            photo="/images/auth-trainer.webp"
+            name={user?.username?.split(' ')[0]}
+            text={pendingRequests > 0
+              ? `${pendingRequests} session ${pendingRequests === 1 ? 'request is' : 'requests are'} waiting for you.`
+              : 'No session requests are waiting. Here is how things look today.'}
+          />
         )}
 
         {activeTab === 'overview' && (
@@ -200,12 +205,12 @@ const TrainerDashboard = () => {
               <div className="p-10 text-center text-gray-500">Loading members…</div>
             ) : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {members?.filter((m: any) => m.status === clientFilter).map((m: any) => (
+                <div className="px-6 py-3">{clientList.controls}</div>
+                {clientList.noMatch}
+                {clientList.rows.map((m) => (
                   <div key={m.id} className="px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center font-bold shrink-0">
-                        {m.user?.username?.charAt(0).toUpperCase()}
-                      </div>
+                      <Avatar name={m.user?.username ?? '?'} className="h-10 w-10 text-sm" />
                       <div className="min-w-0">
                         <p className="font-bold dark:text-white truncate">{m.user?.username}</p>
                         <p className="text-xs text-gray-500 truncate">{m.user?.email}</p>
@@ -248,14 +253,16 @@ const TrainerDashboard = () => {
             </div>
 
             <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-              <div className="px-6 py-4 border-b border-[var(--color-border)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-6 py-4">
                 <h2 className="font-bold text-lg dark:text-white">All Workout Slips</h2>
+                {slipList.controls}
               </div>
+              {slipList.noMatch}
               {slipsLoading ? (
                 <div className="p-10 text-center text-gray-500">Loading slips…</div>
               ) : (
                 <div className="divide-y divide-gray-100 dark:divide-white/5">
-                  {slips?.map((s: any) => (
+                  {slipList.rows.map((s) => (
                     <div key={s.id} className="px-6 py-4">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                         <div>
@@ -444,13 +451,15 @@ const TrainerDashboard = () => {
 
         {activeTab === 'bookings' && (
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--color-border)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-6 py-4">
               <h2 className="font-bold text-lg dark:text-white">Session Bookings</h2>
+              {bookingList.controls}
             </div>
+            {bookingList.noMatch}
             <div className="p-6">
               {bookingsLoading ? <div className="text-gray-400">Loading bookings…</div> : (
                 <div className="space-y-4">
-                  {bookings?.map((b: any) => (
+                  {bookingList.rows.map((b) => (
                     <div key={b.id} className="p-5 rounded-lg border border-[var(--color-border)] bg-gray-50 dark:bg-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                       <div className="min-w-0">
                         <h4 className="font-bold dark:text-white text-lg truncate">{b.user?.username}</h4>

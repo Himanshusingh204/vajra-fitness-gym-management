@@ -11,7 +11,7 @@ export const NotificationManager = () => {
           key={notif.id}
           role={notif.type === 'error' ? 'alert' : 'status'}
           aria-live="polite"
-          className={`pointer-events-auto flex items-center gap-3 pl-4 pr-2 py-3 rounded-xl shadow-2xl border backdrop-blur-xl text-white animate-[fade-in_0.3s_ease] ${
+          className={`pointer-events-auto flex items-center gap-3 pl-4 pr-2 py-3 rounded-xl shadow-2xl border backdrop-blur-xl text-white toast-in ${
             notif.type === 'success'
               ? 'bg-green-600/95 border-green-500'
               : notif.type === 'error'

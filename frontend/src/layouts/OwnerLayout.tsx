@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Banknote, BarChart3, Bell, BellRing, Building2, Calendar, CalendarDays, ClipboardCheck, ClipboardList,
-  CreditCard, Diamond, Dumbbell, Gift, HandCoins, LifeBuoy, Megaphone, Package, PieChart, Settings,
+  CreditCard, Diamond, Dumbbell, Gift, HandCoins, LifeBuoy, Megaphone, Package, PieChart, Scale, Settings,
   Shield, Sparkles, Star, Store, UserCircle, UserCog, Users, Wallet, Wrench,
 } from 'lucide-react';
 import DashboardShell from '../components/shell/DashboardShell';
@@ -42,6 +42,7 @@ export default function OwnerLayout() {
   return (
     <DashboardShell
       banner={banner}
+      searchGymId={branch?.id}
       title={isLoading ? 'Loading…' : branch?.name || 'Gym console'}
       subtitle={email}
       tabBar={['/owner', '/owner/members', '/owner/bookings', '/owner/attendance']}
@@ -66,6 +67,7 @@ export default function OwnerLayout() {
           { to: '/owner/staff', id: 'staff', label: 'Staff', icon: UserCog },
         ] },
         { label: 'Reports & money', folded: true, links: [
+          { to: '/owner/business', id: 'business', label: 'Profit & loss', icon: Scale },
           { to: '/owner/analytics', id: 'analytics', label: 'Analytics', icon: PieChart },
           { to: '/owner/reports', id: 'reports', label: 'Reports', icon: BarChart3 },
           { to: '/owner/memberships', id: 'memberships', label: 'Memberships', icon: ClipboardCheck },

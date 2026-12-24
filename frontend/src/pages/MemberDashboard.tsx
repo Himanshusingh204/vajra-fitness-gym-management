@@ -4,6 +4,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMyProfile, getMyWorkouts, getMyFees } from '../api/member.api';
 import { getMyMemberships, getMyAttendance } from '../api/membership.api';
 import EmptyState from '../components/ui/EmptyState';
+import { useListFilter } from '../components/ui/useListFilter';
+import ItemPhoto from '../components/ui/ItemPhoto';
+import PhotoBanner from '../components/ui/PhotoBanner';
 import SlotPicker from '../components/ui/SlotPicker';
 import { LineChart } from '../components/charts';
 import { CheckInButton, ReferralCard } from './member/SelfService';
@@ -132,6 +135,8 @@ const MemberDashboard = () => {
     enabled: activeTab === 'notifications',
     refetchInterval: 30000
   });
+  const feeList = useListFilter<any>(fees, { name: 'payments', group: (f) => f.status });
+  const noticeList = useListFilter<any>(notifications?.notifications, { name: 'notifications', text: (n) => `${n.title} ${n.message}`, group: (n) => (n.isRead ? 'Read' : 'Unread') });
 
   const { data: notices, isLoading: noticesLoading } = useQuery({
     queryKey: ['myGymNotices'],
@@ -385,19 +390,16 @@ const MemberDashboard = () => {
       <div className="p-4 md:p-10">
         {activeTab === 'overview' && (
           <div className="max-w-5xl">
-            <div className="flex flex-col md:flex-row justify-between md:items-end mb-8 border-b border-[var(--color-border)] pb-6 gap-4">
-              <div>
-                <h1 className="text-3xl md:text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-2">Hello, {user?.username?.split(' ')[0]}</h1>
-                <p className="text-gray-500 dark:text-gray-400">
-                  Home Gym: <span className="font-bold text-[var(--color-primary)]">{profile?.gym?.name}</span>
-                </p>
-              </div>
-              {currentMembership && (
-                <span className={`inline-flex self-start items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide ${statusStyles[currentMembership.lifecycleStatus]}`}>
-                  <span className="w-2 h-2 rounded-full bg-current" /> {currentMembership.lifecycleStatus}
+            <PhotoBanner
+              photo="/images/auth-member.webp"
+              name={user?.username?.split(' ')[0]}
+              text={<>Your gym is <b>{profile?.gym?.name}</b></>}
+              actions={currentMembership && (
+                <span className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${statusStyles[currentMembership.lifecycleStatus]}`}>
+                  <span className="h-2 w-2 rounded-full bg-current" /> {currentMembership.lifecycleStatus.replace('_', ' ')}
                 </span>
               )}
-            </div>
+            />
 
             {requestNotice}
 
@@ -617,7 +619,9 @@ const MemberDashboard = () => {
 
             {notificationsLoading ? <div className="p-8 text-center text-[var(--color-muted)]">Loading...</div> : (
               <div className="space-y-3">
-                {notifications?.notifications?.map((n: any) => (
+                {noticeList.controls}
+                {noticeList.noMatch}
+                {noticeList.rows.map((n) => (
                   <button
                     type="button"
                     key={n.id}
@@ -893,7 +897,9 @@ const MemberDashboard = () => {
 
             {feesLoading ? <div className="p-8 text-center text-[var(--color-muted)]">Loading history...</div> : (
               <div className="space-y-4">
-                {fees?.map((fee: any) => (
+                {feeList.controls}
+                {feeList.noMatch}
+                {feeList.rows.map((fee) => (
                   <div key={fee.id} className="bg-[var(--color-surface)] p-5 rounded-lg border border-[var(--color-border)] flex justify-between items-center hover:border-gray-300 dark:hover:border-white/20 transition-colors">
                     <div>
                       <h3 className="font-extrabold text-xl dark:text-white">₹{fee.amount.toLocaleString('en-IN')}</h3>
@@ -1012,7 +1018,8 @@ const MemberDashboard = () => {
                 {gymClasses.map((cls: any) => {
                   const booking = classBookings.find((b) => b.classId === cls.id);
                   return (
-                  <div key={cls.id} className="bg-[var(--color-surface)] p-5 rounded-lg border border-[var(--color-border)]">
+                  <div key={cls.id} className="group overflow-hidden bg-[var(--color-surface)] p-5 rounded-lg border border-[var(--color-border)]">
+                    <ItemPhoto src={cls.imageUrl} name={cls.name} kind="class" className="-mx-5 -mt-5 mb-4 h-36 w-auto rounded-none" />
                     <div className="flex justify-between items-start mb-3">
                       <h3 className="font-bold text-lg dark:text-white">{cls.name}</h3>
                       {booking && (

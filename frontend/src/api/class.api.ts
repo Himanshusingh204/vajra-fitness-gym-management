@@ -4,6 +4,7 @@ export interface GymClass {
   id: string;
   name: string;
   description?: string | null;
+  imageUrl?: string | null;
   capacity: number;
   duration: number;
   dayOfWeek?: string | null;

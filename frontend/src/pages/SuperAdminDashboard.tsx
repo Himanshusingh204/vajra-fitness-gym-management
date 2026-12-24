@@ -14,6 +14,7 @@ import FinancePanel from './superadmin/FinancePanel';
 import BookingsPanel from './superadmin/BookingsPanel';
 import TicketThread, { type TicketMessage } from '../components/TicketThread';
 import { SITE_CONTENT_KEYS, type SiteContentKey } from '../hooks/useSiteContent';
+import { useListFilter } from '../components/ui/useListFilter';
 import AccountSettings from './AccountSettings';
 import PanelEmpty from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
@@ -429,6 +430,12 @@ const SuperAdminDashboard = () => {
     queryFn: () => api.get('/saas/subscriptions').then((r) => r.data),
     refetchInterval: 30000,
   });
+  const gymList = useListFilter(gyms, { name: 'gyms', text: (g) => `${g.name} ${g.city} ${g.state} ${g.owner?.email ?? ''}`, group: (g) => (g.isApproved ? 'Active' : 'Pending') });
+  const feeList = useListFilter(platformFees, { name: 'payments', text: (f) => `${f.member?.user?.username ?? ''} ${f.gym?.name ?? ''}`, group: (f) => f.status });
+  const ticketList = useListFilter(tickets, { name: 'tickets', text: (t) => `${t.subject} ${t.user?.username ?? ''} ${t.user?.email ?? ''}`, group: (t) => t.status });
+  const messageList = useListFilter(platformMessages, { name: 'messages', text: (m) => `${m.name} ${m.email} ${m.subject ?? ''} ${m.message}`, group: (m) => m.status });
+  const subscriptionList = useListFilter(subscriptions, { name: 'subscriptions', text: (s) => `${s.gym.name} ${s.gym.city} ${s.plan.name}`, group: (s) => s.status });
+  const logList = useListFilter(logs, { name: 'activity', text: (l) => `${l.action} ${l.details ?? ''} ${l.user?.username ?? ''} ${l.user?.email ?? ''}`, group: (l) => l.entity, groupName: 'type' });
   const [planForm, setPlanForm] = useState(EMPTY_PLAN);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const savePlan = useMutation({
@@ -867,6 +874,8 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No gyms registered yet." />
             ) : (
               <div className="overflow-x-auto">
+                <div className="px-6 py-3">{gymList.controls}</div>
+                {gymList.noMatch}
                 <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
@@ -876,7 +885,7 @@ const SuperAdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {gyms.map((gym) => (
+                    {gymList.rows.map((gym) => (
                       <tr key={gym.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="Gym Name" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{gym.name}</td>
                         <td data-label="Location" className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.city}, {gym.state}</td>
@@ -1107,6 +1116,8 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No fee records yet." />
             ) : (
               <div className="overflow-x-auto">
+                <div className="px-6 py-3">{feeList.controls}</div>
+                {feeList.noMatch}
                 <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
@@ -1116,7 +1127,7 @@ const SuperAdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {platformFees.map((fee) => (
+                    {feeList.rows.map((fee) => (
                       <tr key={fee.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="Member" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{fee.member?.user?.username || '—'}</td>
                         <td data-label="Gym" className="px-6 py-4 text-gray-500 dark:text-gray-400">{fee.gym?.name || '—'}</td>
@@ -1410,6 +1421,8 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No support tickets yet." />
             ) : (
               <div className="overflow-x-auto">
+                <div className="px-6 py-3">{ticketList.controls}</div>
+                {ticketList.noMatch}
                 <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
@@ -1419,7 +1432,7 @@ const SuperAdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {tickets.map((t) => (
+                    {ticketList.rows.map((t) => (
                       <Fragment key={t.id}>
                       <tr className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="From" className="px-6 py-4">
@@ -1473,7 +1486,9 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No messages submitted through the contact form yet." />
             ) : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {platformMessages.map((m) => (
+                <div className="px-6 py-3">{messageList.controls}</div>
+                {messageList.noMatch}
+                {messageList.rows.map((m) => (
                   <div key={m.id} className="px-6 py-4 flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1623,6 +1638,8 @@ const SuperAdminDashboard = () => {
                 <EmptyState text="No subscriptions yet. Assign a plan to a gym below." />
               ) : (
                 <div className="overflow-x-auto">
+                  <div className="px-6 py-3">{subscriptionList.controls}</div>
+                  {subscriptionList.noMatch}
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
@@ -1632,7 +1649,7 @@ const SuperAdminDashboard = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                      {subscriptions.map((s) => (
+                      {subscriptionList.rows.map((s) => (
                         <tr key={s.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                           <td data-label="Gym" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{s.gym.name}<div className="text-xs text-gray-400 font-normal">{s.gym.city}</div></td>
                           <td data-label="Plan" className="px-6 py-4 text-gray-500 dark:text-gray-400">{s.plan.name} <span className="text-xs text-gray-400">(₹{s.plan.monthlyPrice.toLocaleString('en-IN')}/mo)</span></td>
@@ -1723,6 +1740,8 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No audit events recorded yet." />
             ) : (
               <div className="overflow-x-auto">
+                <div className="px-6 py-3">{logList.controls}</div>
+                {logList.noMatch}
                 <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
@@ -1732,7 +1751,7 @@ const SuperAdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {logs.map((log) => (
+                    {logList.rows.map((log) => (
                       <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="Action" className="px-6 py-4">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)]">

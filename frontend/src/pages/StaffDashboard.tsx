@@ -6,6 +6,8 @@ import { getMe } from '../api/auth.api';
 import { getGymMembers } from '../api/member.api';
 import { checkOut, getGymAttendance, markAttendance } from '../api/staff.api';
 import { UserPlus, Search, CheckCircle2, Loader2 } from 'lucide-react';
+import Avatar from '../components/ui/Avatar';
+import { useListFilter } from '../components/ui/useListFilter';
 import { localDateString } from '../utils/format';
 
 const StaffDashboard = () => {
@@ -58,6 +60,8 @@ const StaffDashboard = () => {
 
   const checkedInMemberIds = new Set((attendance?.records || []).map((r: any) => r.memberId));
 
+  const memberList = useListFilter<any>(members, { name: 'members', text: (m) => m.user?.username ?? '', group: (m) => m.status });
+  const visitList = useListFilter<any>(attendance?.records, { name: 'check-ins', text: (r) => r.member?.user?.username || r.staff?.user?.username || '', group: (r) => (r.checkOut ? 'Left' : 'Inside') });
   const filteredMembers = (members || []).filter((m: any) => m.user?.username?.toLowerCase().includes(search.trim().toLowerCase()));
 
   if (!activeTab) return <Navigate to="/staff" replace />;
@@ -133,20 +137,20 @@ const StaffDashboard = () => {
 
         {activeTab === 'attendance' && (
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--color-border)] flex justify-between items-center">
+            <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap justify-between items-center gap-3">
               <h2 className="font-bold text-lg dark:text-white">Today's Attendance</h2>
               <span className="text-sm font-semibold text-gray-500">{attendance?.total ?? 0} check-ins</span>
+              <div className="w-full">{visitList.controls}</div>
             </div>
+            {visitList.noMatch}
             {attendanceLoading ? (
               <div className="p-10 text-center text-gray-500">Loading attendance…</div>
             ) : attendanceError ? null : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {(attendance?.records || []).map((r: any) => (
+                {visitList.rows.map((r) => (
                   <div key={r.id} className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold">
-                        {(r.member?.user?.username || r.staff?.user?.username || '?').charAt(0).toUpperCase()}
-                      </div>
+                      <Avatar name={r.member?.user?.username || r.staff?.user?.username || '?'} className="h-10 w-10 text-sm" />
                       <div>
                         <p className="font-bold dark:text-white">{r.member?.user?.username || r.staff?.user?.username}</p>
                         <p className="text-xs text-gray-500">
@@ -173,12 +177,10 @@ const StaffDashboard = () => {
               <h2 className="font-bold text-lg dark:text-white">Member Lookup</h2>
             </div>
             <div className="p-6">
-              <div className="relative mb-4">
-                <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input className="input-field pl-10" placeholder="Search by name…" aria-label="Search members by name" value={search} onChange={(e) => setSearch(e.target.value)} />
-              </div>
+              <div className="mb-4">{memberList.controls}</div>
+              {memberList.noMatch}
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {filteredMembers.map((m: any) => (
+                {memberList.rows.map((m: any) => (
                   <div key={m.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center font-bold">

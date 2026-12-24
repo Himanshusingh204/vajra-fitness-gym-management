@@ -10,6 +10,7 @@ const STATUS_TONES: Record<string, Tone> = {
   SETTLED: 'success',
   CONFIRMED: 'success',
   PRESENT: 'success',
+  RECEIVED: 'success',
 
   PENDING: 'warn',
   PENDING_REVIEW: 'warn',
@@ -20,11 +21,13 @@ const STATUS_TONES: Record<string, Tone> = {
   PAST_DUE: 'warn',
   ON_HOLD: 'warn',
   FROZEN: 'warn',
+  ORDERED: 'warn',
 
   REJECTED: 'danger',
   SUSPENDED: 'danger',
   FAILED: 'danger',
   OVERDUE: 'danger',
+  UNPAID: 'danger',
   BLOCKED: 'danger',
   BANNED: 'danger',
   URGENT: 'danger',

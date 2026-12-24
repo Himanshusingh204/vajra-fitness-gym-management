@@ -6,6 +6,7 @@ export interface Equipment {
   serialNumber?: string | null;
   purchaseDate?: string | null;
   purchaseCost?: number | null;
+  imageUrl?: string | null;
   warrantyExpiry?: string | null;
   location?: string | null;
   condition: string;
