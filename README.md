@@ -49,7 +49,9 @@ The product is called Kavach Fitness. The domain kavachfitness.in is not registe
 - Account deletion from every profile page, with public instructions at `/delete-account`.
 - Enquiry (lead) tracking, notices, in-app notifications, support tickets.
 - Inventory, equipment, expenses, payslips and referrals.
-- Revenue, churn, retention and trainer performance reports, with CSV export for revenue.
+- Revenue, churn, retention and trainer performance reports.
+- CSV, PDF and print for eleven gym reports, plus receipts, payslips, workout slips and invoices.
+- A Windows app and browser install (`/download`) that use the same login and subscription as the website.
 - Public pages: gym directory and gym detail pages, pricing, FAQ, legal pages, and calculators (BMI, calorie, one rep max, protein).
 - Light and dark themes (no system option).
 - Member self check-in (`POST /api/attendance/my/check-in`) and member referrals.
@@ -81,7 +83,7 @@ frontend/            React single page app, Dockerfile and nginx config for the 
 mobile/              Expo app (separate install, not an npm workspace)
 scripts/dev-db.mjs   Creates and seeds a local development database
 docs/                Main reference (DOCUMENTATION.md) and old notes in archive/
-branding/            Brand concept files; Kavach Fitness was chosen
+desktop/             Windows app: a window on the live site (separate install)
 .github/             CI workflows, Dependabot, CODEOWNERS, PR template
 docker-compose.yml   Full local stack (Postgres, Redis, Mailpit, API, web)
 vercel.json          Rewrites for the single Vercel project
@@ -178,7 +180,7 @@ cd backend && npm test
 cd frontend && npx tsc -b && npm run lint
 ```
 
-The backend suite has 133 tests and takes about 12 minutes. Backend tests need a running PostgreSQL. They create and use `vajra_fitness_test` (override with `TEST_DATABASE_URL`) and never touch the development database. The suites cover authentication and token rotation, authorization and tenant isolation, memberships, subscription lifecycle and plan limits, notices, payments, trainer signup, the public gym page, and the mobile token flow.
+The backend suite takes about 10 minutes. Backend tests need a running PostgreSQL. They create and use `vajra_fitness_test` (override with `TEST_DATABASE_URL`) and never touch the development database. The suites cover authentication and token rotation, authorization and tenant isolation, memberships, subscription lifecycle and plan limits, notices, payments, trainer signup, the public gym page, and the mobile token flow.
 
 ## End-to-end tests
 
@@ -197,7 +199,7 @@ The specs expect the site at `http://localhost:4173` (`BASE_URL` overrides it). 
 - CI (`deploy.yml`, job `quality`) runs on pushes to `main`, `staging` and `develop` and on pull requests to `main` and `staging`: `prisma validate`, `prisma generate`, `tsc --noEmit`, backend build, backend tests against a Postgres 16 service, frontend lint and frontend build.
 - `security.yml` runs CodeQL, dependency review (pull requests), `npm audit` (report only) and a gitleaks secret scan. CodeQL also runs weekly.
 - `backup.yml` takes a daily database dump when backups are enabled (see [docs/DOCUMENTATION.md#automated-backups--disaster-recovery](docs/DOCUMENTATION.md#automated-backups--disaster-recovery)).
-- Seven migrations are not on the production database yet: `trainer_signup`, `fee_expense_date_indexes`, `gym_website_request`, `gym_public_profile`, `foundations_multi_gym`, `approvals_onboarding` and `marketplace_orders`. See [HANDOFF.md](HANDOFF.md).
+- Seven migrations are not on the production database yet: `trainer_signup`, `fee_expense_date_indexes`, `gym_website_request`, `gym_public_profile`, `foundations_multi_gym`, `approvals_onboarding` and `marketplace_orders`.
 - Schema changes must be applied to the production database with `prisma migrate deploy` before the change is merged to `main`. See [docs/DOCUMENTATION.md#database-migrations-workflow](docs/DOCUMENTATION.md#database-migrations-workflow).
 
 Full deployment steps for Vercel and Neon are in [docs/DOCUMENTATION.md#7-deployment-infrastructure--devops](docs/DOCUMENTATION.md#7-deployment-infrastructure--devops).

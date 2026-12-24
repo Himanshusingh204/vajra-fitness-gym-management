@@ -50,7 +50,7 @@ Borders (`--color-border`, `--color-border-strong`) and the focus ring (`--color
 
 ## Brand assets
 
-In `frontend/public/`: `logo.svg`, `logo-horizontal.svg`, `favicon.svg`, `branding-badge.svg`, `branding-emblem.jpg`, `og-image.png`. Concept files for the other name ideas are in `branding/` and are archived.
+In `frontend/public/`: `logo.svg`, `logo-horizontal.svg`, `favicon.svg`, `icon-*.png`, `apple-touch-icon.png`, `og-image.jpg`.
 
 ## Mobile
 

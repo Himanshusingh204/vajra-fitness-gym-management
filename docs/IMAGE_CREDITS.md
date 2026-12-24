@@ -1,14 +1,14 @@
-# Image credits and license notes
+# Image credits
 
-Auth artwork is served locally from `frontend/public/images` so login and registration do not depend on third-party image availability at runtime. The photos are provided by Pexels contributors and are used under the [Pexels License](https://www.pexels.com/license/), which permits free commercial use and modification. Attribution is not required; source links are retained here for provenance. Do not imply that pictured people endorse Vajra Fitness.
+Photos are served from `frontend/public`. The Pexels photos are used under the [Pexels License](https://www.pexels.com/license/): free commercial use and modification, no attribution required. Do not suggest that anyone pictured endorses Kavach Fitness.
 
-| Local asset | Use | Photographer | Original photo |
+| File | Used on | Photographer | Original |
 |---|---|---|---|
-| `auth-member-pexels.jpg` | Member sign in | Ali Alcántara | [Woman lifting weights at gym](https://www.pexels.com/photo/woman-lifting-weights-at-gym-14591532/) |
-| `auth-trainer-pexels.jpg` | Trainer sign in | Vitaly Gariev | [Personal trainer consulting with client at gym](https://www.pexels.com/photo/personal-trainer-consulting-with-client-at-gym-39219660/) |
-| `auth-owner-pexels.jpg` | Gym owner sign in | Max Vakhtbovych | [Interior of modern fitness club](https://www.pexels.com/photo/interior-of-modern-fitness-club-with-various-machines-and-equipment-7031705/) |
-| `auth-admin-pexels.jpg` | Platform admin sign in | Cristian Camilo Estrada | [Dynamic workout session at indoor gym](https://www.pexels.com/photo/dynamic-workout-session-at-indoor-gym-36451464/) |
+| `images/auth-member.webp` | Member sign in | Ali Alcántara | [14591532](https://www.pexels.com/photo/woman-lifting-weights-at-gym-14591532/) |
+| `images/auth-trainer.webp` | Trainer sign in | Vitaly Gariev | [39219660](https://www.pexels.com/photo/personal-trainer-consulting-with-client-at-gym-39219660/) |
+| `images/auth-owner.webp` | Gym owner sign in, List your gym | Max Vakhtbovych | [7031705](https://www.pexels.com/photo/interior-of-modern-fitness-club-with-various-machines-and-equipment-7031705/) |
+| `images/auth-admin.webp` | Platform admin sign in | Cristian Camilo Estrada | [36451464](https://www.pexels.com/photo/dynamic-workout-session-at-indoor-gym-36451464/) |
+| `gym/1.webp` | Trainer sign up, gyms without a photo | Sharath G. | [32543165](https://www.pexels.com/photo/close-up-of-dumbbells-in-a-modern-gym-32543165/) |
+| `gym/2.webp` | Member sign up, membership plans | Victor Freitas | [841130](https://www.pexels.com/photo/person-holding-barbell-841130/) |
 
-Source photo descriptions and license status were checked on the source pages on 2026-10-26. Keep this record in sync if an asset is replaced. Pexels content may depict people, brands, or other material with additional rights; review any such content before using it in an endorsement-like or trademark context.
-
-Registration and account-choice panels also reuse existing repository assets `gym/1.webp`, `gym/2.webp`, `gym/4.webp`, and `gym/5.webp`; their original source and license are not recorded here and should be verified before publication.
+`gym/hero.webp`, `images/about-team.webp` and `images/auth-atmosphere.webp` were added with the site design and have no recorded source. Confirm where they came from before using them in advertising.
