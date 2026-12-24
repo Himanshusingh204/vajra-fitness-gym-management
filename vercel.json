@@ -2,6 +2,7 @@
   "version": 2,
   "outputDirectory": "frontend/dist",
   "regions": ["sin1"],
+  "git": { "deploymentEnabled": { "main": false } },
   "crons": [
     {
       "path": "/api/internal/cron",
