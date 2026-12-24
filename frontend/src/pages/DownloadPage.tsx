@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Download, Monitor, Smartphone } from 'lucide-react';
+import { Apple, Download, Monitor, Smartphone, type LucideIcon } from 'lucide-react';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
-import { DESKTOP_DOWNLOAD_URL } from '../utils/constants';
+import { ANDROID_DOWNLOAD_URL, DESKTOP_DOWNLOAD_URL } from '../utils/constants';
 import { ROUTES } from '../utils/routes';
 
 const FACTS = [
@@ -12,52 +13,62 @@ const FACTS = [
   ['Prints properly', 'Receipts, payslips, invoices and reports go to your printer as A4 pages, or save as PDF and CSV.'],
 ];
 
+const Platform = ({ icon: Icon, name, children }: { icon: LucideIcon; name: string; children: ReactNode }) => (
+  <section className="card flex flex-col p-6">
+    <Icon className="h-7 w-7 text-[var(--color-primary)]" aria-hidden="true" />
+    <h2 className="mt-4 text-xl font-bold dark:text-white">{name}</h2>
+    <div className="mt-2 flex flex-col gap-4 text-[var(--color-muted)]">{children}</div>
+  </section>
+);
+
+const Steps = ({ items }: { items: string[] }) => (
+  <ol className="list-decimal space-y-2 pl-5">{items.map((item) => <li key={item}>{item}</li>)}</ol>
+);
+
 export default function DownloadPage() {
   usePageMeta(
     'Download the app',
-    'Get Kavach Fitness for Windows, or install it from your browser on a Mac, Android phone or iPhone. Same login and plan as the website.',
+    'Get Kavach Fitness on Android, iPhone, Windows or Mac. Same login and plan as the website.',
     '/download',
   );
   const install = useInstallPrompt();
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8">
-      <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl dark:text-white">Kavach Fitness on your computer</h1>
+      <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl dark:text-white">Get the Kavach Fitness app</h1>
       <p className="mt-4 max-w-2xl text-lg text-[var(--color-muted)]">
-        Run the front desk from its own window, without browser tabs in the way.
+        For members, trainers, staff and gym owners. Use it on your phone or at the front desk.
       </p>
 
-      <div className="mt-10 grid gap-6 md:grid-cols-2">
-        <section className="card flex flex-col p-6">
-          <Monitor className="h-7 w-7 text-[var(--color-primary)]" aria-hidden="true" />
-          <h2 className="mt-4 text-xl font-bold dark:text-white">Windows</h2>
+      {install && (
+        <button type="button" onClick={install} className="btn-primary mt-8"><Download className="h-4 w-4" aria-hidden="true" /> Install on this device now</button>
+      )}
+
+      <div className="mt-10 grid gap-6 md:grid-cols-3">
+        <Platform icon={Smartphone} name="Android phone">
+          {ANDROID_DOWNLOAD_URL ? (
+            <>
+              <p>For Android 7 and later. Open the file when it finishes downloading. If your phone asks, allow your browser to install apps.</p>
+              <a href={ANDROID_DOWNLOAD_URL} className="btn-primary self-start"><Download className="h-4 w-4" aria-hidden="true" /> Download for Android</a>
+            </>
+          ) : (
+            <Steps items={['Open this website in Chrome.', 'Tap the menu with three dots.', 'Tap Add to Home screen, then Install.']} />
+          )}
+        </Platform>
+        <Platform icon={Apple} name="iPhone and iPad">
+          <Steps items={['Open this website in Safari.', 'Tap the Share button.', 'Tap Add to Home Screen, then Add.']} />
+        </Platform>
+        <Platform icon={Monitor} name="Computer">
           {DESKTOP_DOWNLOAD_URL ? (
             <>
-              <p className="mt-2 text-[var(--color-muted)]">For Windows 10 and 11, 64-bit. If Windows shows a "protected your PC" notice, choose More info, then Run anyway.</p>
-              <a href={DESKTOP_DOWNLOAD_URL} className="btn-primary mt-6 self-start"><Download className="h-4 w-4" aria-hidden="true" /> Download for Windows</a>
+              <p>For Windows 10 and 11, 64-bit. If Windows shows a "protected your PC" notice, choose More info, then Run anyway.</p>
+              <a href={DESKTOP_DOWNLOAD_URL} className="btn-primary self-start"><Download className="h-4 w-4" aria-hidden="true" /> Download for Windows</a>
+              <p className="text-sm">On a Mac, open this site in Safari and choose File, then Add to Dock.</p>
             </>
           ) : (
-            <p className="mt-2 text-[var(--color-muted)]">Install it from Chrome or Edge using the steps on this page. It opens in its own window, with an icon on your desktop and taskbar.</p>
+            <Steps items={['Open this website in Chrome or Edge.', 'Open the browser menu.', 'Choose Install. On a Mac with Safari, choose File, then Add to Dock.']} />
           )}
-        </section>
-
-        <section className="card flex flex-col p-6">
-          <Smartphone className="h-7 w-7 text-[var(--color-primary)]" aria-hidden="true" />
-          <h2 className="mt-4 text-xl font-bold dark:text-white">Any computer or phone</h2>
-          {install ? (
-            <>
-              <p className="mt-2 text-[var(--color-muted)]">Your browser can install Kavach Fitness now. It takes a few seconds and almost no space.</p>
-              <button type="button" onClick={install} className="btn-primary mt-6 self-start"><Download className="h-4 w-4" aria-hidden="true" /> Install from this browser</button>
-            </>
-          ) : (
-            <ul className="mt-3 space-y-2 text-[var(--color-muted)]">
-              <li><strong className="text-[var(--color-deepgray)] dark:text-white">Chrome or Edge:</strong> open the menu and choose Install.</li>
-              <li><strong className="text-[var(--color-deepgray)] dark:text-white">Mac, Safari:</strong> File, then Add to Dock.</li>
-              <li><strong className="text-[var(--color-deepgray)] dark:text-white">Android:</strong> open the menu and choose Add to Home screen.</li>
-              <li><strong className="text-[var(--color-deepgray)] dark:text-white">iPhone or iPad:</strong> tap Share, then Add to Home Screen.</li>
-            </ul>
-          )}
-        </section>
+        </Platform>
       </div>
 
       <dl className="mt-12 grid gap-x-10 gap-y-6 sm:grid-cols-2">

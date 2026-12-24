@@ -38,6 +38,17 @@ npx eas-cli@latest build --profile development --platform android
 
 Install the build on the phone, then run `npm start` and open the project from the dev client.
 
+## Android app without the Play Store
+
+People can install the APK from `/download` on the website. GitHub builds it:
+
+1. Once only, add two repository secrets on GitHub (Settings, Secrets and variables, Actions): `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. The key alias is `kavach`.
+2. Push a tag such as `mobile-v1.0.0`. The Android workflow builds and signs the app and replaces the file in the `apps` release.
+
+Keep the keystore and its password backed up. Android refuses an update signed with a different key, so people would have to uninstall first. Installed copies don't update themselves; people download the new file.
+
+There is no equivalent for iPhone. iPhone users add the website to their home screen until the app is on the App Store.
+
 ## Building for the stores
 
 `eas.json` has three profiles:

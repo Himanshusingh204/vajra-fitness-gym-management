@@ -476,7 +476,8 @@ Automated platform operations are consolidated in `backend/src/jobs/scheduler.ts
 The repository maintains automated GitHub Actions workflows:
 - **`deploy.yml` (`quality`)**: Runs on pushes/PRs. Executes Prisma validation, TypeScript compiler (`tsc --noEmit`), backend test suite against PostgreSQL 16 container, frontend linter (`oxlint`), and Vite production build.
 - **`security.yml`**: Runs GitHub CodeQL analysis, dependency vulnerability scans, and gitleaks secret detection.
-- **`desktop.yml`**: Builds the Windows installer when a `desktop-v*` tag is pushed and attaches it to a GitHub release. See [desktop/README.md](../desktop/README.md).
+- **`desktop.yml`**: Builds the Windows installer when a `desktop-v*` tag is pushed and puts it in the `apps` release. See [desktop/README.md](../desktop/README.md).
+- **`android.yml`**: Test-builds the Android app on `staging`, and builds the signed APK when a `mobile-v*` tag is pushed. See [mobile/README.md](../mobile/README.md).
 - **`e2e-audit.yml`**: Runs the Playwright smoke tests in `frontend/e2e/`.
 
 ---

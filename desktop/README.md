@@ -16,7 +16,6 @@ The site address is `siteUrl` in `package.json`. Change it and publish a new rel
 ## Publishing
 
 1. Raise `version` in `package.json`.
-2. Push a tag such as `desktop-v1.0.0`. The Desktop workflow builds the installer and attaches it to a GitHub release.
-3. The first time only, set `VITE_DESKTOP_DOWNLOAD_URL` in Vercel to `https://github.com/Himanshusingh204/vajra-fitness-gym-management/releases/latest/download/Kavach-Fitness-Setup.exe` and redeploy. The button on `/download` then appears.
+2. Push a tag such as `desktop-v1.0.0`. The Desktop workflow builds the installer and replaces the file in the `apps` release on GitHub. `/download` always links to that file.
 
 The installer is not code-signed, so Windows SmartScreen warns on first run. A code-signing certificate removes that.

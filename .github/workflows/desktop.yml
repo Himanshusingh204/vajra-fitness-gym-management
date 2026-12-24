@@ -33,9 +33,12 @@ jobs:
           name: Kavach-Fitness-Setup
           path: desktop/dist/Kavach-Fitness-Setup.exe
           if-no-files-found: error
-      - name: Attach to the release
+      # One release holds the newest file of each app, so the links on /download never change.
+      - name: Publish
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/Kavach-Fitness-Setup.exe --title "Kavach Fitness for Windows ${GITHUB_REF_NAME#desktop-v}" --generate-notes --latest
+        run: |
+          gh release view apps > /dev/null 2>&1 || gh release create apps --title "Kavach Fitness apps" --notes "The latest Windows and Android apps."
+          gh release upload apps dist/Kavach-Fitness-Setup.exe --clobber
