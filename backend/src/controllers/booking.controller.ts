@@ -50,8 +50,41 @@ export const listTrainers = async (req: AuthRequest, res: Response) => {
 };
 
 // Sessions run on the hour, 6am to 8pm.
-// shortcut: no per-trainer availability model yet, upgrade when trainers set their own hours.
 const SLOT_TIMES = Array.from({ length: 15 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`);
+
+// The slots a trainer works on a date. A trainer who never set hours is open for all of them.
+const workingTimes = async (trainerUserId: string, date: string) => {
+  const hours = await prisma.trainerAvailability.findMany({ where: { trainer: { userId: trainerUserId } } });
+  if (!hours.length) return SLOT_TIMES;
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const today = hours.filter((h) => h.weekday === weekday);
+  return SLOT_TIMES.filter((time) => {
+    const minute = Number(time.slice(0, 2)) * 60;
+    return today.some((h) => h.startMinute <= minute && minute < h.endMinute);
+  });
+};
+
+export const getMyAvailability = async (req: AuthRequest, res: Response) => {
+  res.json({
+    hours: await prisma.trainerAvailability.findMany({
+      where: { trainer: { userId: req.user!.userId } },
+      select: { weekday: true, startMinute: true, endMinute: true },
+      orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
+    }),
+  });
+};
+
+// Replaces the whole week. Sessions already booked stay as they are.
+export const setMyAvailability = async (req: AuthRequest, res: Response) => {
+  const trainer = await prisma.trainerDetails.findUnique({ where: { userId: req.user!.userId }, select: { id: true } });
+  if (!trainer) return res.status(404).json({ error: 'Trainer profile not found' });
+  const hours = (req.body.hours as { weekday: number; startMinute: number; endMinute: number }[]).map((h) => ({ ...h, trainerId: trainer.id }));
+  await prisma.$transaction([
+    prisma.trainerAvailability.deleteMany({ where: { trainerId: trainer.id } }),
+    prisma.trainerAvailability.createMany({ data: hours }),
+  ]);
+  return getMyAvailability(req, res);
+};
 
 // Start of a gym-local date + HH:mm as a real instant.
 const slotInstant = (date: string, time: string) => {
@@ -80,7 +113,7 @@ export const getAvailableSlots = async (req: AuthRequest, res: Response) => {
     });
     const busy = new Set(taken.map((b) => b.time));
     const now = new Date();
-    res.json(SLOT_TIMES.map((time) => ({ time, available: !busy.has(time) && slotInstant(date, time) > now })));
+    res.json((await workingTimes(trainerId, date)).map((time) => ({ time, available: !busy.has(time) && slotInstant(date, time) > now })));
   } catch {
     res.status(500).json({ error: 'Failed to load slots' });
   }
@@ -102,6 +135,8 @@ export const rescheduleBooking = async (req: AuthRequest, res: Response) => {
     if (Number.isNaN(slotInstant(date, time).getTime()) || slotInstant(date, time) < new Date()) {
       return res.status(400).json({ error: 'Booking must be in the future' });
     }
+
+    if (!(await workingTimes(booking.trainerId, date)).includes(time)) return res.status(400).json({ error: 'The trainer does not work at that time' });
 
     const updated = await prisma.$transaction(async (tx) => {
       await lockParticipants(tx, userId, booking.trainerId);
@@ -162,6 +197,8 @@ export const createBooking = async (req: AuthRequest, res: Response) => {
     if (Number.isNaN(bookingDateTime.getTime()) || bookingDateTime < new Date()) {
       return res.status(400).json({ error: 'Booking must be in the future' });
     }
+
+    if (!(await workingTimes(trainerId, date)).includes(time)) return res.status(400).json({ error: 'The trainer does not work at that time' });
 
     // Prevent duplicates: same slot for the trainer, or same slot for the member
     const booking = await prisma.$transaction(async (tx) => {

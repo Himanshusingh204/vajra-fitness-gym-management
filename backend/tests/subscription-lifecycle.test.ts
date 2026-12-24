@@ -207,7 +207,7 @@ describe('Live expiry without the scheduler', () => {
     expect(blocked.body.error.code).toBe('SUBSCRIPTION_READONLY');
   });
 
-  it('blocks member writes too once the gym is read-only', async () => {
+  it('blocks gym actions by members once the gym is read-only, but not their own logs', async () => {
     await seedProfessionalPlan();
     const { gym } = await seedAdmin({ subscription: false });
     await startAutomaticTrial(gym.id);
@@ -216,9 +216,10 @@ describe('Live expiry without the scheduler', () => {
     const { user: member } = await seedMember(gym.id);
     const token = await tokenFor(member.email);
 
-    const write = await authPost(token, '/api/progress', { weight: 70 });
+    const write = await authPost(token, '/api/bookings', {});
     expect(write.status).toBe(403);
     expect(write.body.error.code).toBe('SUBSCRIPTION_READONLY');
+    expect((await authPost(token, '/api/progress', { weight: 70 })).status).toBe(201);
     expect((await authGet(token, '/api/progress/my')).status).toBe(200);
   });
 });

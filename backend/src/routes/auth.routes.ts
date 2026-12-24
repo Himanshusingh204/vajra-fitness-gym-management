@@ -15,8 +15,10 @@ import {
   resetPassword,
   getProfile,
   updateProfile,
+  requestEmailChange,
 } from '../controllers/auth.controller';
-import { authenticateAccount } from '../middlewares/auth.middleware';
+import { verifyEmail, resendVerification, twoFactorStatus, setupTwoFactor, enableTwoFactor, disableTwoFactor } from '../controllers/security.controller';
+import { authenticateAccount, authorize } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { authLimiter, loginLimiter, logoutLimiter } from '../middlewares/rateLimit.middleware';
 import {
@@ -31,6 +33,11 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   updateProfileSchema,
+  emailChangeSchema,
+  verifyEmailSchema,
+  twoFactorSetupSchema,
+  twoFactorCodeSchema,
+  twoFactorDisableSchema,
 } from '../utils/validators';
 
 const router = Router();
@@ -54,8 +61,18 @@ router.post('/delete-account', loginLimiter, authenticateAccount, validate(delet
 router.get('/me', authenticateAccount, asyncHandler(me));
 router.get('/profile', authenticateAccount, asyncHandler(getProfile));
 router.put('/profile', authenticateAccount, validate(updateProfileSchema), asyncHandler(updateProfile));
+router.post('/email-change', loginLimiter, authenticateAccount, validate(emailChangeSchema), asyncHandler(requestEmailChange));
 router.post('/activate', authLimiter, validate(activateAccountSchema), asyncHandler(activateAccount));
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), asyncHandler(forgotPassword));
 router.post('/reset-password', authLimiter, validate(resetPasswordSchema), asyncHandler(resetPassword));
+router.post('/verify-email', authLimiter, validate(verifyEmailSchema), asyncHandler(verifyEmail));
+router.post('/verify-email/send', authLimiter, authenticateAccount, asyncHandler(resendVerification));
+
+// Two-step sign in is for the platform admin, whose account reaches every gym.
+const admin = [loginLimiter, authenticateAccount, authorize(['SUPER_ADMIN'])];
+router.get('/2fa', authenticateAccount, authorize(['SUPER_ADMIN']), asyncHandler(twoFactorStatus));
+router.post('/2fa/setup', ...admin, validate(twoFactorSetupSchema), asyncHandler(setupTwoFactor));
+router.post('/2fa/enable', ...admin, validate(twoFactorCodeSchema), asyncHandler(enableTwoFactor));
+router.post('/2fa/disable', ...admin, validate(twoFactorDisableSchema), asyncHandler(disableTwoFactor));
 
 export default router;

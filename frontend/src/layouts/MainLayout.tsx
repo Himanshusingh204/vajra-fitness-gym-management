@@ -1,6 +1,6 @@
 import { Outlet, Link } from 'react-router';
 import { ROUTES } from '../utils/routes';
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../utils/constants';
+import { useSiteContent, useSupport } from '../hooks/useSiteContent';
 import Navbar from '../components/Navbar';
 import CookieConsent from '../components/CookieConsent';
 import PageTransition from '../components/PageTransition';
@@ -13,6 +13,7 @@ const FOOTER_LINKS = {
     ['Membership', '/membership'],
     ['Help Center', '/help'],
     ['Contact', '/contact'],
+    ['Download the App', '/download'],
     ['List Your Gym', ROUTES.listYourGym],
   ],
   Legal: [
@@ -26,12 +27,15 @@ const FOOTER_LINKS = {
 
 const MainLayout = () => {
   const year = new Date().getFullYear();
+  const support = useSupport();
+  const announcement = useSiteContent()('announcement');
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--color-base)] dark:bg-[var(--color-base)]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[var(--color-primary)] focus:text-white">Skip to content</a>
       <Navbar />
       <main id="main" className="flex-grow pt-[var(--nav-height)]">
+        {announcement && <p role="status" className="site-notice bg-[var(--color-section-dark)] px-4 py-2.5 text-center text-sm font-semibold text-white">{announcement}</p>}
         <PageTransition>
           <Outlet />
         </PageTransition>
@@ -78,13 +82,13 @@ const MainLayout = () => {
                 <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-[var(--color-primary)]" />
                 India
               </li>
-              <li className="flex items-center gap-2.5">
+              {support.phone && <li className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 shrink-0 text-[var(--color-primary)]" />
-                <a href={`tel:${SUPPORT_PHONE}`} className="hover:text-white transition-colors">{SUPPORT_PHONE_DISPLAY}</a>
-              </li>
+                <a href={support.phoneHref} className="hover:text-white transition-colors">{support.phone}</a>
+              </li>}
               <li className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 shrink-0 text-[var(--color-primary)]" />
-                <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-white transition-colors">{SUPPORT_EMAIL}</a>
+                {support.email ? <a href={`mailto:${support.email}`} className="hover:text-white transition-colors break-all">{support.email}</a> : <Link to="/contact" className="hover:text-white transition-colors">Send us a message</Link>}
               </li>
             </ul>
 

@@ -165,6 +165,27 @@ describe('Gym discovery filters', () => {
     expect((await agent.get('/api/gym/cities')).body).toEqual(['Mumbai', 'Pune']);
   });
 
+  it('combines several cities and facilities, and filters by rating', async () => {
+    const den = await seedGym({ name: 'Iron Den', city: 'Pune', facilities: ['Sauna', 'Cardio'] });
+    await seedGym({ name: 'Zen Studio', city: 'Mumbai', facilities: ['Sauna'] });
+    await seedGym({ name: 'Hill Gym', city: 'Shimla', facilities: ['Cardio'] });
+    const { user } = await seedAdmin();
+    await prisma.gym.updateMany({ where: { ownerId: user.id }, data: { status: 'PENDING', city: 'Secret' } });
+    await prisma.gymReview.create({ data: { gymId: den.id, userId: user.id, rating: 4 } });
+    const get = (qs: string) => agent.get(`/api/gym?paged=1&${qs}`);
+
+    expect(names(await get('city=Pune,mumbai')).sort()).toEqual(['Iron Den', 'Zen Studio']);
+    expect(names(await get('facility=Sauna,Cardio'))).toEqual(['Iron Den']);
+    expect(names(await get('minRating=4'))).toEqual(['Iron Den']);
+    expect(names(await get('minRating=5'))).toEqual([]);
+    expect(names(await get('sort=rating'))[0]).toBe('Iron Den');
+    expect((await get('minRating=9')).status).toBe(400);
+    expect((await agent.get('/api/gym/filters')).body).toEqual({
+      cities: [{ name: 'Mumbai', total: 1 }, { name: 'Pune', total: 1 }, { name: 'Shimla', total: 1 }],
+      facilities: [{ name: 'Cardio', total: 2 }, { name: 'Sauna', total: 2 }],
+    });
+  });
+
   it('paginates and returns a plain array without paged', async () => {
     for (const n of ['A', 'B', 'C']) await seedGym({ name: `Gym ${n}` });
     const res = await agent.get('/api/gym?paged=1&limit=2&page=2');

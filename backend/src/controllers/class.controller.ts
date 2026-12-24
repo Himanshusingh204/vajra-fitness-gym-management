@@ -4,6 +4,7 @@ import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
 import { logAudit } from '../utils/audit';
 import { assertGymCapacity } from '../services/entitlements.service';
+import { createNotification } from '../services/notification.service';
 
 // =====================================================================
 // CLASS / GROUP FITNESS CONTROLLER
@@ -51,7 +52,7 @@ export const getClasses = async (req: AuthRequest, res: Response) => {
 export const createClass = async (req: AuthRequest, res: Response) => {
   try {
     const gymId = req.params.gymId as string;
-    const { name, description, capacity, duration, dayOfWeek, startTime, endTime, location, trainerId, branchId } = req.body;
+    const { name, description, capacity, duration, dayOfWeek, startTime, endTime, location, trainerId, branchId, imageUrl } = req.body;
 
     const gym = await prisma.gym.findUnique({ where: { id: gymId } });
     if (!gym) return res.status(404).json({ error: 'Gym not found' });
@@ -92,6 +93,7 @@ export const createClass = async (req: AuthRequest, res: Response) => {
         location: location ?? null,
         trainerId: trainerId ?? null,
         branchId: branchId ?? null,
+        imageUrl: imageUrl ?? null,
       },
       include: {
         trainer: { select: { id: true, user: { select: { id: true, username: true } } } },
@@ -140,7 +142,8 @@ export const bookClass = async (req: AuthRequest, res: Response) => {
       const status = currentBookings >= gymClass.capacity ? 'WAITLISTED' : 'BOOKED';
       const booking = await tx.classBooking.upsert({
         where: { memberId_classId: { memberId: member.id, classId } },
-        update: { status },
+        // Booking again joins the back of the waitlist.
+        update: { status, createdAt: new Date() },
         create: { memberId: member.id, classId, status },
       });
       return { booking, position: currentBookings - gymClass.capacity + 1 };
@@ -164,6 +167,15 @@ export const bookClass = async (req: AuthRequest, res: Response) => {
 
 // Cancel a class booking (self / gym owner / super admin).
 // When a confirmed slot frees, the earliest waitlisted member is promoted.
+// GET /api/classes/my-bookings: the member's open class bookings, across their gyms.
+export const getMyClassBookings = async (req: AuthRequest, res: Response) => {
+  const bookings = await prisma.classBooking.findMany({
+    where: { member: { userId: req.user!.userId }, status: { in: ['BOOKED', 'WAITLISTED'] }, gymClass: { isActive: true } },
+    select: { id: true, classId: true, status: true },
+  });
+  res.json(bookings);
+};
+
 export const cancelClassBooking = async (req: AuthRequest, res: Response) => {
   try {
     const bookingId = req.params.id as string;
@@ -172,7 +184,7 @@ export const cancelClassBooking = async (req: AuthRequest, res: Response) => {
 
     const booking = await prisma.classBooking.findUnique({
       where: { id: bookingId },
-      include: { member: { select: { userId: true } }, gymClass: { select: { gymId: true } } },
+      include: { member: { select: { userId: true } }, gymClass: { select: { gymId: true, name: true } } },
     });
     if (!booking) return res.status(404).json({ error: 'Booking not found' });
 
@@ -184,7 +196,7 @@ export const cancelClassBooking = async (req: AuthRequest, res: Response) => {
     }
 
     // Cancel the booking; if it was a confirmed slot, promote the next waitlisted member.
-    const updated = await prisma.$transaction(async (tx) => {
+    const { cancelled, promoted } = await prisma.$transaction(async (tx) => {
       // Same lock as bookClass, so a new booking can't take the seat being handed to the waitlist.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`class:${booking.classId}`}))`;
       const current = await tx.classBooking.findUniqueOrThrow({ where: { id: bookingId } });
@@ -197,13 +209,28 @@ export const cancelClassBooking = async (req: AuthRequest, res: Response) => {
           orderBy: { createdAt: 'asc' },
         });
         if (nextWaitlisted) {
-          await tx.classBooking.update({ where: { id: nextWaitlisted.id }, data: { status: 'BOOKED' } });
+          const promoted = await tx.classBooking.update({
+            where: { id: nextWaitlisted.id },
+            data: { status: 'BOOKED' },
+            select: { member: { select: { userId: true } } },
+          });
+          return { cancelled, promoted };
         }
       }
-      return cancelled;
+      return { cancelled, promoted: null };
     });
 
-    res.json(updated);
+    if (promoted) {
+      await createNotification({
+        userId: promoted.member.userId,
+        type: 'SUCCESS',
+        title: 'You have a spot',
+        message: `A place opened up in ${booking.gymClass.name}. You are off the waitlist and booked in.`,
+        link: '/dashboard/classes',
+      });
+    }
+
+    res.json(cancelled);
   } catch (error) {
     res.status(500).json({ error: 'Failed to cancel booking' });
   }
@@ -222,7 +249,7 @@ export const updateClass = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    const { name, description, capacity, duration, dayOfWeek, startTime, endTime, location, trainerId, branchId, isActive } = req.body;
+    const { name, description, capacity, duration, dayOfWeek, startTime, endTime, location, trainerId, branchId, isActive, imageUrl } = req.body;
 
     if (trainerId && trainerId !== gymClass.trainerId) {
       const trainer = await prisma.trainerDetails.findFirst({ where: { id: trainerId, gymId: gymClass.gymId, status: 'ACTIVE' } });
@@ -247,6 +274,7 @@ export const updateClass = async (req: AuthRequest, res: Response) => {
         ...(trainerId !== undefined ? { trainerId } : {}),
         ...(branchId !== undefined ? { branchId } : {}),
         ...(isActive !== undefined ? { isActive } : {}),
+        ...(imageUrl !== undefined ? { imageUrl } : {}),
       },
     });
 

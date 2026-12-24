@@ -6,6 +6,7 @@ export interface Equipment {
   serialNumber?: string | null;
   purchaseDate?: string | null;
   purchaseCost?: number | null;
+  imageUrl?: string | null;
   warrantyExpiry?: string | null;
   location?: string | null;
   condition: string;
@@ -29,6 +30,16 @@ export const getEquipment = async (gymId: string, params?: { condition?: string 
 
 export const addEquipment = async (gymId: string, data: Partial<Equipment>) => {
   const response = await api.post<Equipment>(`/equipment/gym/${gymId}`, data);
+  return response.data;
+};
+
+export const updateEquipment = async (id: string, data: Partial<Equipment>) => {
+  const response = await api.put<Equipment>(`/equipment/${id}`, data);
+  return response.data;
+};
+
+export const recordMaintenance = async (id: string, data: { type: string; description: string; cost: number; nextDue: string | null }) => {
+  const response = await api.post<MaintenanceLog>(`/equipment/${id}/maintenance`, data);
   return response.data;
 };
 

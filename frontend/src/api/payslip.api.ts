@@ -11,7 +11,7 @@ export interface Payslip {
   status: string;
   paymentMethod?: string | null;
   transactionId?: string | null;
-  paidDate?: string | null;
+  paidAt?: string | null;
   notes?: string | null;
   createdAt: string;
   user: { id: string; username: string; email: string };

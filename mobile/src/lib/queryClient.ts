@@ -19,7 +19,10 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: checkAccountState }),
   mutationCache: new MutationCache({ onError: checkAccountState }),
   defaultOptions: {
+    // Offline requests must run: they are answered from saved copies or kept for later.
+    mutations: { networkMode: 'always' },
     queries: {
+      networkMode: 'always',
       staleTime: 30_000,
       retry: (count, error) => {
         if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;

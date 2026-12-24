@@ -3,45 +3,33 @@
 // vitest.config.ts (test.env) before this file runs.
 import { prisma } from '../src/utils/prisma';
 
-const TABLES = [
-  'PaymentEvent',
-  'ReconciliationIssue',
-  'Job',
-  'Document',
-  'NutritionPlan',
-  'ProgressLog',
-  'Booking',
-  'AuditLog',
-  'SupportTicket',
-  'Testimonial',
-  'FAQ',
-  'SiteContent',
-  'Notice',
-  'Enquiry',
-  'Attendance',
-  'WorkoutSlip',
-  'GymSubscription',
-  'SaaSPlan',
-  'RefreshToken',
-  'PasswordResetToken',
-  'ActivationToken',
-  'Notification',
-  'Membership',
-  'Fee',
-  'StaffDetails',
-  'TrainerDetails',
-  'MemberDetails',
-  'MembershipPlan',
-  'Facility',
-  'ApprovalEvent',
-  'ApprovalRequest',
-  'Gym',
-  'User',
-];
+// Deletes rows instead of truncating: TRUNCATE recreates every table file, which
+// takes about 10 seconds per test on Windows. A table that others still point at
+// is retried on the next pass; anything left at the end fails the test.
+const RESET = `
+DO $$
+DECLARE
+  t text;
+  blocked text[];
+BEGIN
+  FOR pass IN 1..10 LOOP
+    blocked := '{}';
+    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> '_prisma_migrations' LOOP
+      BEGIN
+        EXECUTE format('DELETE FROM %I', t);
+      EXCEPTION WHEN foreign_key_violation OR restrict_violation THEN
+        blocked := blocked || t;
+      END;
+    END LOOP;
+    EXIT WHEN blocked = '{}';
+  END LOOP;
+  IF blocked <> '{}' THEN
+    RAISE EXCEPTION 'could not empty: %', blocked;
+  END IF;
+END $$`;
 
 beforeEach(async () => {
-  // One statement for all tables: a TRUNCATE per table took most of the suite's time.
-  await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${TABLES.map((t) => `"${t}"`).join(', ')} CASCADE`);
+  await prisma.$executeRawUnsafe(RESET);
 });
 
 afterAll(async () => {

@@ -15,4 +15,4 @@ Disallow: /forgot-password
 Disallow: /reset-password
 Disallow: /activate
 
-Sitemap: https://kavachfitness.in/sitemap.xml
+Sitemap: https://vajra-fitness-gym-management.vercel.app/sitemap.xml

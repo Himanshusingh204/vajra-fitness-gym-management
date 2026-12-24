@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { SITE_URL } from '@/api/session';
+import { Button } from '@/components/Button';
 import { Card, ListRow, StatusPill } from '@/components/Card';
 import { FormError } from '@/components/States';
 import { QueryList } from '@/components/QueryList';
 import { Text } from '@/components/Text';
 import { useMemberProfile, useMyFees } from '@/hooks/useMemberData';
 import { formatDate, formatMoney, isOverdue, isOutstandingFee } from '@/lib/format';
-import { openReceipt } from '@/lib/receipt';
+import { saveFile } from '@/lib/saveFile';
 import { space } from '@/theme';
 
 export default function MemberPayments() {
@@ -33,12 +35,14 @@ export default function MemberPayments() {
               <Text variant="small" muted>
                 Pay at the front desk or online from the website.
               </Text>
+              {outstanding > 0 && <Button label="Pay on the website" icon="open-outline" onPress={() => Linking.openURL(`${SITE_URL}/dashboard/payments`)} />}
             </Card>
           </>
         ) : null
       }
       renderItem={(f) => (
         <ListRow
+          icon="receipt-outline"
           title={formatMoney(f.amount)}
           subtitle={
             f.status === 'PAID'
@@ -50,8 +54,8 @@ export default function MemberPayments() {
             f.status === 'PAID'
               ? () => {
                   setReceiptError(null);
-                  openReceipt(f.id)
-                    .then((opened) => !opened && setReceiptError('Receipts open from the Kavach Fitness website on the web version.'))
+                  saveFile(`/fees/${f.id}/receipt`, `receipt-${f.id.slice(0, 8)}`, 'pdf')
+                    .then((opened) => !opened && setReceiptError('Receipts open in the phone or Windows app, and on the website.'))
                     .catch(setReceiptError);
                 }
               : undefined

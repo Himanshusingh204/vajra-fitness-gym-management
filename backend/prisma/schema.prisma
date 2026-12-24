@@ -35,7 +35,8 @@ model User {
   bookingsAsMember  Booking[]       @relation("MemberBookings")
   bookingsAsTrainer Booking[]       @relation("TrainerBookings")
   progressLogs      ProgressLog[]
-  nutritionPlans    NutritionPlan[]
+  nutritionPlans    NutritionPlan[] @relation("NutritionOwner")
+  dietsAssigned     NutritionPlan[] @relation("NutritionAuthor")
 
   notifications       Notification[]
   pushTokens          PushToken[]
@@ -52,8 +53,23 @@ model User {
   approvalEvents    ApprovalEvent[]
   trainerInvites    TrainerInvite[]
   orders            Order[]
+  profile           UserProfile?
+  security          UserSecurity?
+  ticketMessages    TicketMessage[]
 
   @@index([email])
+}
+
+// Personal details a user fills in about themselves. Only they can read or change them.
+model UserProfile {
+  // Public username, lower case. Set once; User.username is the person's display name.
+  handle      String?   @unique
+  gender      String? // MALE, FEMALE, OTHER
+  dateOfBirth DateTime? @db.Date
+  updatedAt   DateTime  @updatedAt
+
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 // =====================================================================
@@ -113,6 +129,7 @@ model Gym {
   attendances     Attendance[]
   notices         Notice[]
   reminders       GymReminder[]
+  nutritionPlans  NutritionPlan[]
   reviews         GymReview[]
   savedBy         SavedGym[]
   Enquiry         Enquiry[]
@@ -125,6 +142,7 @@ model Gym {
   equipment       Equipment[]
   products        Product[]
   sales           Sale[]
+  purchaseOrders  PurchaseOrder[]
   invoices        SubscriptionInvoice[]
   payrollRecords  Payslip[]
   documents       Document[]
@@ -135,9 +153,30 @@ model Gym {
   commissionRule  CommissionRule?
   payoutAccount   GymPayoutAccount?
   payouts         Payout[]
+  details         GymDetails?
 
   @@index([status, city])
   @@index([lat, lng])
+}
+
+// Extra answers from the gym application. For the owner and the review team, never on public pages.
+model GymDetails {
+  ownerName    String?
+  ownerRole    String?
+  ownerPhone   String?
+  businessName String?
+  businessType String?
+  website      String?
+  instagram    String?
+  audience     String? // EVERYONE, WOMEN_ONLY, MEN_ONLY, SEPARATE_HOURS
+  areaSqft     Int?
+  capacity     Int?
+  trainerCount Int?
+  safety       String[] @default([])
+  updatedAt    DateTime @updatedAt
+
+  gymId String @id
+  gym   Gym    @relation(fields: [gymId], references: [id], onDelete: Cascade)
 }
 
 model Branch {
@@ -627,6 +666,7 @@ model GymReminder {
   audience       String // ALL, EXPIRING, FEES_DUE, SELECTED
   memberIds      String[]  @default([])
   sendEmail      Boolean   @default(false)
+  sendWhatsApp   Boolean   @default(false)
   status         String    @default("SCHEDULED") // SCHEDULED, SENT, CANCELLED
   sendAt         DateTime
   sentAt         DateTime?
@@ -768,6 +808,8 @@ model GymSubscription {
   trialEndsAt        DateTime?
   gracePeriodEnd     DateTime?
   autoRenew          Boolean   @default(false)
+  // The owner asked to stop: the plan runs to endDate and nobody chases them to renew.
+  cancelAtPeriodEnd  Boolean   @default(false)
   cancelledAt        DateTime?
   cancellationReason String?
   createdAt          DateTime  @default(now())
@@ -981,6 +1023,8 @@ model SupportTicket {
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  messages TicketMessage[]
 }
 
 // =====================================================================
@@ -1069,9 +1113,16 @@ model NutritionPlan {
   updatedAt DateTime @updatedAt
 
   userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation("NutritionOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  // Set when a trainer or the gym wrote the plan for the member.
+  assignedById String?
+  assignedBy   User?   @relation("NutritionAuthor", fields: [assignedById], references: [id], onDelete: SetNull)
+  gymId        String?
+  gym          Gym?    @relation(fields: [gymId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([gymId])
 }
 
 // =====================================================================
@@ -1089,6 +1140,7 @@ model GymClass {
   endTime     String? // HH:mm
   location    String?
   isActive    Boolean  @default(true)
+  imageUrl    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -1144,7 +1196,8 @@ model Supplier {
   gymId     String
   createdAt DateTime @default(now())
 
-  products Product[]
+  products  Product[]
+  purchases PurchaseOrder[]
 
   @@index([gymId])
 }
@@ -1161,16 +1214,18 @@ model Product {
   expiryDate    DateTime?
   batchNumber   String?
   isActive      Boolean   @default(true)
+  imageUrl      String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  gymId      String
-  gym        Gym              @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  categoryId String?
-  category   ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  supplierId String?
-  supplier   Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  saleItems  SaleItem[]
+  gymId         String
+  gym           Gym              @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  categoryId    String?
+  category      ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  supplierId    String?
+  supplier      Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  saleItems     SaleItem[]
+  purchaseItems PurchaseItem[]
 
   @@index([gymId])
   @@index([categoryId])
@@ -1249,6 +1304,7 @@ model Equipment {
   location       String?
   condition      String    @default("OPERATIONAL") // OPERATIONAL, MAINTENANCE, DAMAGED, RETIRED
   notes          String?
+  imageUrl       String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -1433,7 +1489,7 @@ model ApprovalRequest {
   id            String    @id @default(uuid())
   seq           Int       @unique @default(autoincrement())
   ref           String    @unique // APR-2026-000123
-  type          String // GYM_REGISTRATION, GYM_PROFILE_CHANGE, PAYOUT_ACCOUNT, PLAN_PRICE_CHANGE, TRAINER_VERIFICATION, ACCOUNT_REACTIVATION, BRANCH, WEBSITE_SLUG
+  type          String // GYM_REGISTRATION, GYM_PROFILE_CHANGE, PAYOUT_ACCOUNT, PLAN_PRICE_CHANGE, ACCOUNT_EMAIL_CHANGE, TRAINER_VERIFICATION, ACCOUNT_REACTIVATION, BRANCH, WEBSITE_SLUG
   resourceType  String // Gym, MembershipPlan, TrainerDetails, User
   resourceId    String
   status        String    @default("DRAFT") // DRAFT, PENDING_REVIEW, CHANGES_REQUESTED, APPROVED, REJECTED, CANCELLED
@@ -1496,4 +1552,70 @@ model Facility {
   name      String   @unique
   icon      String?
   createdAt DateTime @default(now())
+}
+
+model TicketMessage {
+  id        String   @id @default(uuid())
+  body      String
+  fromTeam  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  ticketId String
+  ticket   SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  userId   String?
+  user     User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+}
+
+// Kept apart from User so these fields never travel with a user row by accident.
+model UserSecurity {
+  emailVerifiedAt     DateTime?
+  emailTokenHash      String?   @unique
+  emailTokenExpiresAt DateTime?
+  totpSecret          String? // encrypted
+  totpEnabledAt       DateTime?
+  totpLastStep        Int       @default(0)
+  recoveryCodes       String[]  @default([]) // hashed
+  updatedAt           DateTime  @updatedAt
+
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Stock ordered from a supplier. Receiving it adds the stock; paying it is money out.
+model PurchaseOrder {
+  id            String    @id @default(uuid())
+  supplierName  String
+  total         Decimal   @db.Decimal(12, 2)
+  status        String    @default("ORDERED") // ORDERED, RECEIVED, CANCELLED
+  receivedAt    DateTime?
+  paidAt        DateTime?
+  paymentMethod String?
+  notes         String?
+  createdAt     DateTime  @default(now())
+
+  gymId      String
+  gym        Gym            @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  supplierId String?
+  supplier   Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  items      PurchaseItem[]
+
+  @@index([gymId, createdAt])
+  @@index([supplierId])
+}
+
+model PurchaseItem {
+  id       String  @id @default(uuid())
+  name     String
+  quantity Int
+  unitCost Decimal @db.Decimal(10, 2)
+
+  orderId   String
+  order     PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
 }

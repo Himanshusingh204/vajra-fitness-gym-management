@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import argon2 from 'argon2';
+import { Prisma } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../utils/prisma';
@@ -11,20 +12,16 @@ import { findDuplicateGym } from '../utils/duplicateGym';
 import { isLocked, registerFailure, clearFailures } from '../utils/bruteForce';
 import { createNotification } from '../services/notification.service';
 import { generateRefreshToken, rotateRefreshToken, revokeRefreshToken, revokeAllUserTokens } from '../services/refreshToken.service';
+import { findOpenEmailChange, submitEmailChange } from '../services/approval.service';
 import { startAutomaticTrial } from '../services/subscription.service';
 import { deleteFile } from '../services/storage.service';
-import { sendPasswordResetEmail } from '../utils/email';
+import { emailEnabled, sendPasswordResetEmail } from '../utils/email';
+import { verifyPassword } from '../utils/password';
+import { checkSecondStep, markEmailVerified, sendEmailVerification } from '../services/security.service';
 import { logger } from '../utils/logger';
 
 // Brute-force lockout (Redis-backed when available, in-memory fallback).
 // see utils/bruteForce.ts for the shared cross-instance implementation.
-async function verifyPassword(password: string, hash: string): Promise<boolean> {
-  if (hash.startsWith('$2')) {
-    return bcrypt.compare(password, hash);
-  }
-  return argon2.verify(hash, password);
-}
-
 const issueAccessToken = (user: { id: string; role: string; tokenVersion: number }) =>
   jwt.sign({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion }, JWT_SECRET, {
     algorithm: 'HS256',
@@ -98,12 +95,17 @@ const hasAllowedOrigin = (req: Request): boolean => {
   }
 };
 
+const HANDLE_TAKEN = { error: 'This username is taken', issues: [{ path: 'handle', message: 'This username is taken. Try another.' }] };
+const handleTaken = async (handle?: string) =>
+  !!handle && !!(await prisma.userProfile.findUnique({ where: { handle }, select: { userId: true } }));
+
 export const registerVendor = async (req: Request, res: Response) => {
   try {
-    const { username, email, password, gymName, address, city, state, location, gstNumber, phone } = req.body;
+    const { username, handle, email, password, gymName, address, city, state, location, gstNumber, phone } = req.body;
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) return res.status(409).json({ error: 'An account with this email already exists' });
+    if (await handleTaken(handle)) return res.status(409).json(HANDLE_TAKEN);
 
     const duplicate = await findDuplicateGym({ name: gymName, city, phone, gstNumber });
     if (duplicate) return res.status(409).json({ error: duplicate.message });
@@ -117,6 +119,7 @@ export const registerVendor = async (req: Request, res: Response) => {
         password: hashedPassword,
         role: 'GYM_ADMIN',
         phone,
+        ...(handle ? { profile: { create: { handle } } } : {}),
         ownedGyms: {
           create: {
             name: gymName,
@@ -136,6 +139,7 @@ export const registerVendor = async (req: Request, res: Response) => {
 
     const gym = vendor.ownedGyms[0];
     if (gym) await startAutomaticTrial(gym.id);
+    await sendEmailVerification(vendor);
 
     const refreshRaw = await generateRefreshToken(vendor.id);
 
@@ -155,10 +159,11 @@ export const registerVendor = async (req: Request, res: Response) => {
 
 export const registerMember = async (req: Request, res: Response) => {
   try {
-    const { username, email, password, phone, gymId, planId, preferredPaymentMethod, referralCode } = req.body;
+    const { username, handle, email, password, phone, gymId, planId, preferredPaymentMethod, referralCode } = req.body;
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) return res.status(409).json({ error: 'An account with this email already exists' });
+    if (await handleTaken(handle)) return res.status(409).json(HANDLE_TAKEN);
 
     // Gym selection is optional at signup — a member can create an account
     // and pick a gym later from their dashboard (see enrollMember).
@@ -184,6 +189,7 @@ export const registerMember = async (req: Request, res: Response) => {
         password: hashedPassword,
         role: 'MEMBER',
         phone,
+        ...(handle ? { profile: { create: { handle } } } : {}),
         ...(gym
           ? {
               memberProfiles: {
@@ -200,6 +206,7 @@ export const registerMember = async (req: Request, res: Response) => {
     });
 
     const refreshRaw = await generateRefreshToken(member.id);
+    await sendEmailVerification(member);
 
     if (gym && referralCode) {
       // The account already exists, so a failed referral credit must not turn into a failed signup.
@@ -246,10 +253,11 @@ export const registerMember = async (req: Request, res: Response) => {
 // access to gym data) until the gym admin approves it from staff management.
 export const registerTrainer = async (req: Request, res: Response) => {
   try {
-    const { username, email, password, phone, gymId, specialization, experienceYears, city, bio } = req.body;
+    const { username, handle, email, password, phone, gymId, specialization, experienceYears, city, bio } = req.body;
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) return res.status(409).json({ error: 'An account with this email already exists' });
+    if (await handleTaken(handle)) return res.status(409).json(HANDLE_TAKEN);
 
     const gym = await prisma.gym.findUnique({ where: { id: gymId }, select: { id: true, name: true, ownerId: true, status: true } });
     if (!gym) return res.status(404).json({ error: 'Gym not found' });
@@ -264,6 +272,7 @@ export const registerTrainer = async (req: Request, res: Response) => {
         password: hashedPassword,
         role: 'TRAINER',
         phone,
+        ...(handle ? { profile: { create: { handle } } } : {}),
         trainerDetails: {
           create: {
             gymId: gym.id,
@@ -278,6 +287,7 @@ export const registerTrainer = async (req: Request, res: Response) => {
     });
 
     const refreshRaw = await generateRefreshToken(trainer.id);
+    await sendEmailVerification(trainer);
 
     await createNotification({
       userId: gym.ownerId,
@@ -326,6 +336,8 @@ export const acceptInvite = async (req: Request, res: Response) => {
     });
 
     const refreshRaw = await generateRefreshToken(trainer.id);
+    // The invite link was emailed, so opening it proves the address.
+    await markEmailVerified(trainer.id);
     res.status(201).json({
       message: 'Welcome to the team.',
       token: issueAccessToken(trainer),
@@ -340,15 +352,18 @@ export const acceptInvite = async (req: Request, res: Response) => {
 
 export const login = async (req: Request, res: Response) => {
   try {
-    const { email, password, rememberMe } = req.body as { email: string; password: string; rememberMe?: boolean };
-    const lockKey = email.toLowerCase();
+    const { email, password, rememberMe, code } = req.body as { email: string; password: string; rememberMe?: boolean; code?: string };
+    const user = email.includes('@')
+      ? await prisma.user.findUnique({ where: { email } })
+      : await prisma.user.findFirst({ where: { profile: { handle: email } } });
+    // One lock per account, whichever way it is named.
+    const lockKey = user?.email ?? email;
 
     const remainingLock = await isLocked(lockKey);
     if (remainingLock > 0) {
       return res.status(429).json({ error: 'Too many failed attempts. Try again in a few minutes.' });
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
     const isMatch = user ? await verifyPassword(password, user.password).catch(() => false) : false;
 
     if (!user || !isMatch) {
@@ -356,11 +371,19 @@ export const login = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid credentials' });
     }
 
-    await clearFailures(lockKey);
-
     if (user.isActive === false) {
       return res.status(403).json({ error: 'Account suspended. Contact support.' });
     }
+
+    const security = await prisma.userSecurity.findUnique({ where: { userId: user.id }, select: { totpEnabledAt: true } });
+    if (security?.totpEnabledAt) {
+      if (!code) return res.status(403).json({ error: 'Enter the code from your authenticator app', code: 'TWO_FACTOR_REQUIRED' });
+      if (!(await checkSecondStep(user.id, code))) {
+        await registerFailure(lockKey);
+        return res.status(403).json({ error: 'That code is not right. Try the newest one.', code: 'TWO_FACTOR_INVALID' });
+      }
+    }
+    await clearFailures(lockKey);
 
     // Migrate legacy bcrypt hashes to argon2 on successful login
     if (user.password.startsWith('$2')) {
@@ -499,6 +522,10 @@ export const deleteAccount = async (req: AuthRequest, res: Response) => {
     prisma.pushToken.deleteMany({ where: { userId } }),
     prisma.gymReview.deleteMany({ where: { userId } }),
     prisma.savedGym.deleteMany({ where: { userId } }),
+    prisma.userProfile.deleteMany({ where: { userId } }),
+    prisma.userSecurity.deleteMany({ where: { userId } }),
+    prisma.ticketMessage.updateMany({ where: { userId }, data: { userId: null } }),
+    prisma.approvalRequest.deleteMany({ where: { requesterId: userId, type: 'ACCOUNT_EMAIL_CHANGE' } }),
     prisma.progressLog.deleteMany({ where: { userId } }),
     prisma.nutritionPlan.deleteMany({ where: { userId } }),
     prisma.refreshToken.deleteMany({ where: { userId } }),
@@ -572,9 +599,13 @@ const profileSelect = {
   role: true,
   isActive: true,
   createdAt: true,
-  trainerDetails: { select: { status: true, gym: { select: { id: true, name: true } } } },
+  trainerDetails: { select: { status: true, specialization: true, bio: true, city: true, experienceYears: true, gym: { select: { id: true, name: true } } } },
+  profile: {
+    select: { handle: true, gender: true, dateOfBirth: true },
+  },
   staffDetails: { select: { gym: { select: { id: true, name: true } } } },
   ownedGyms: { select: { id: true, name: true }, take: 1 },
+  security: { select: { emailVerifiedAt: true } },
 } as const;
 
 const findProfile = async (userId: string, gymId?: string) => {
@@ -588,12 +619,26 @@ const findProfile = async (userId: string, gymId?: string) => {
 type ProfileRow = NonNullable<Awaited<ReturnType<typeof findProfile>>>;
 
 const toProfile = (user: ProfileRow) => {
-  const { memberProfiles, trainerDetails, staffDetails, ownedGyms, ...base } = user;
+  const { memberProfiles, trainerDetails, staffDetails, ownedGyms, profile, security, ...base } = user;
   const gym = ownedGyms[0] ?? memberProfiles[0]?.gym ?? trainerDetails?.gym ?? staffDetails?.gym ?? null;
   return {
     ...base,
     gym,
-    ...(user.role === 'TRAINER' ? { trainerStatus: trainerDetails?.status ?? 'ACTIVE' } : {}),
+    emailVerified: !!security?.emailVerifiedAt,
+    canVerifyEmail: emailEnabled(),
+    handle: profile?.handle ?? null,
+    personal: profile && { gender: profile.gender, dateOfBirth: profile.dateOfBirth?.toISOString().slice(0, 10) ?? null },
+    ...(user.role === 'TRAINER'
+      ? {
+          trainerStatus: trainerDetails?.status ?? 'ACTIVE',
+          trainer: trainerDetails && {
+            specialization: trainerDetails.specialization,
+            bio: trainerDetails.bio,
+            city: trainerDetails.city,
+            experienceYears: trainerDetails.experienceYears,
+          },
+        }
+      : {}),
   };
 };
 
@@ -602,9 +647,9 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
   try {
-    const user = await findProfile(userId, requestedGymId(req));
+    const [user, emailChange] = await Promise.all([findProfile(userId, requestedGymId(req)), findOpenEmailChange(userId)]);
     if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json(toProfile(user));
+    res.json({ ...toProfile(user), pendingEmail: (emailChange?.proposedValue as { email: string } | undefined)?.email ?? null });
   } catch {
     res.status(500).json({ error: 'Failed to fetch profile' });
   }
@@ -615,20 +660,60 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
   try {
-    const { username, phone } = req.body as { username?: string; phone?: string | null };
+    const { username, handle, phone, personal, trainer } = req.body as {
+      username?: string;
+      handle?: string;
+      phone?: string | null;
+      personal?: Omit<Prisma.UserProfileUncheckedCreateInput, 'userId'>;
+      trainer?: Prisma.TrainerDetailsUpdateManyMutationInput;
+    };
+    if (handle) {
+      if (await prisma.userProfile.findFirst({ where: { handle, NOT: { userId } }, select: { userId: true } })) return res.status(409).json(HANDLE_TAKEN);
+      await prisma.userProfile.upsert({ where: { userId }, create: { userId }, update: {} });
+      // The null check sits in the write itself, so two saves at once cannot change a username.
+      const { count } = await prisma.userProfile.updateMany({ where: { userId, OR: [{ handle: null }, { handle }] }, data: { handle } });
+      if (!count) return res.status(409).json({ error: 'Your username cannot be changed' });
+    }
     await prisma.user.update({
       where: { id: userId },
       data: {
         ...(username !== undefined ? { username } : {}),
         ...(phone !== undefined ? { phone } : {}),
+        ...(personal ? { profile: { upsert: { create: personal, update: personal } } } : {}),
       },
     });
+    // updateMany: a member sending trainer fields changes nothing.
+    if (trainer) await prisma.trainerDetails.updateMany({ where: { userId }, data: trainer });
     const user = await findProfile(userId, requestedGymId(req));
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(toProfile(user));
-  } catch {
+  } catch (error: any) {
+    if (error?.code === 'P2002') return res.status(409).json(HANDLE_TAKEN);
     res.status(500).json({ error: 'Failed to update profile' });
   }
+};
+
+// POST /api/auth/email-change: asks the platform admin to change the login email.
+export const requestEmailChange = async (req: AuthRequest, res: Response) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  const { email, password } = req.body as { email: string; password: string };
+  if (!(await verifyPassword(password, user.password).catch(() => false))) {
+    return res.status(400).json({ error: 'Password is incorrect' });
+  }
+  if (email === user.email) return res.status(400).json({ error: 'That is already your email' });
+  if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) {
+    return res.status(409).json({ error: 'An account with this email already exists' });
+  }
+
+  const request = await submitEmailChange(user, email);
+  const admins = await prisma.user.findMany({ where: { role: 'SUPER_ADMIN', isActive: true }, select: { id: true } });
+  await Promise.all(
+    admins.map((a) =>
+      createNotification({ userId: a.id, type: 'INFO', title: 'Email change request', message: `${user.username} asked to change their login email (${request.ref}).`, link: '/admin/approvals' }),
+    ),
+  );
+  res.status(202).json({ pendingEmail: email, message: 'Request sent. Your current email works until our team approves the new one.' });
 };
 
 // Activates an admin-created account using a one-time secure token.
@@ -752,6 +837,8 @@ export const resetPassword = async (req: Request, res: Response) => {
       return true;
     });
     if (!changed) return res.status(400).json({ error: 'Invalid or already used reset token' });
+    // The link was emailed, so using it also proves the address.
+    await markEmailVerified(record.userId);
 
     res.json({ message: 'Password reset successfully. Please log in.' });
   } catch (error) {

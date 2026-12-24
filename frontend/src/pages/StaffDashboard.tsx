@@ -4,8 +4,10 @@ import AccountSettings from './AccountSettings';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMe } from '../api/auth.api';
 import { getGymMembers } from '../api/member.api';
-import { getGymAttendance, markAttendance } from '../api/staff.api';
+import { checkOut, getGymAttendance, markAttendance } from '../api/staff.api';
 import { UserPlus, Search, CheckCircle2, Loader2 } from 'lucide-react';
+import Avatar from '../components/ui/Avatar';
+import { useListFilter } from '../components/ui/useListFilter';
 import { localDateString } from '../utils/format';
 
 const StaffDashboard = () => {
@@ -42,6 +44,10 @@ const StaffDashboard = () => {
 
   const [checkinAnnouncement, setCheckinAnnouncement] = useState('');
 
+  const leave = useMutation({
+    mutationFn: checkOut,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['todayAttendance', gymId, today] }),
+  });
   const checkinMutation = useMutation({
     mutationFn: (memberId: string) => markAttendance(gymId, { memberId }),
     onSuccess: (_data, memberId) => {
@@ -54,10 +60,9 @@ const StaffDashboard = () => {
 
   const checkedInMemberIds = new Set((attendance?.records || []).map((r: any) => r.memberId));
 
-  const filteredMembers = (members || []).filter((m: any) =>
-    m.user?.username?.toLowerCase().includes(search.toLowerCase()) ||
-    m.user?.email?.toLowerCase().includes(search.toLowerCase())
-  );
+  const memberList = useListFilter<any>(members, { name: 'members', text: (m) => m.user?.username ?? '', group: (m) => m.status });
+  const visitList = useListFilter<any>(attendance?.records, { name: 'check-ins', text: (r) => r.member?.user?.username || r.staff?.user?.username || '', group: (r) => (r.checkOut ? 'Left' : 'Inside') });
+  const filteredMembers = (members || []).filter((m: any) => m.user?.username?.toLowerCase().includes(search.trim().toLowerCase()));
 
   if (!activeTab) return <Navigate to="/staff" replace />;
   if (activeTab === 'account') return <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10"><AccountSettings /></div>;
@@ -82,8 +87,8 @@ const StaffDashboard = () => {
                 <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   className="input-field pl-10"
-                  placeholder="Search member by name or email…"
-                  aria-label="Search members by name or email"
+                  placeholder="Search member by name…"
+                  aria-label="Search members by name"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -99,7 +104,7 @@ const StaffDashboard = () => {
                         </div>
                         <div className="min-w-0">
                           <p className="font-bold dark:text-white truncate">{m.user?.username}</p>
-                          <p className="text-xs text-gray-500 truncate">{m.user?.email}</p>
+                          <p className="text-xs text-gray-500 truncate">{m.membershipPlan?.name || 'No plan'}</p>
                         </div>
                       </div>
                       {alreadyChecked ? (
@@ -132,20 +137,20 @@ const StaffDashboard = () => {
 
         {activeTab === 'attendance' && (
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--color-border)] flex justify-between items-center">
+            <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap justify-between items-center gap-3">
               <h2 className="font-bold text-lg dark:text-white">Today's Attendance</h2>
               <span className="text-sm font-semibold text-gray-500">{attendance?.total ?? 0} check-ins</span>
+              <div className="w-full">{visitList.controls}</div>
             </div>
+            {visitList.noMatch}
             {attendanceLoading ? (
               <div className="p-10 text-center text-gray-500">Loading attendance…</div>
             ) : attendanceError ? null : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {(attendance?.records || []).map((r: any) => (
+                {visitList.rows.map((r) => (
                   <div key={r.id} className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold">
-                        {(r.member?.user?.username || r.staff?.user?.username || '?').charAt(0).toUpperCase()}
-                      </div>
+                      <Avatar name={r.member?.user?.username || r.staff?.user?.username || '?'} className="h-10 w-10 text-sm" />
                       <div>
                         <p className="font-bold dark:text-white">{r.member?.user?.username || r.staff?.user?.username}</p>
                         <p className="text-xs text-gray-500">
@@ -153,9 +158,9 @@ const StaffDashboard = () => {
                         </p>
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
-                      {r.status}
-                    </span>
+                    {r.checkOut
+                      ? <span className="text-sm text-[var(--color-muted)]">Left at {new Date(r.checkOut).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                      : <button type="button" onClick={() => leave.mutate(r.id)} disabled={leave.isPending} aria-label={`Check out ${r.member?.user?.username || r.staff?.user?.username || 'this person'}`} className="btn-outline px-3 py-1.5 text-sm">Check out</button>}
                   </div>
                 ))}
                 {(!attendance?.records || attendance.records.length === 0) && (
@@ -172,12 +177,10 @@ const StaffDashboard = () => {
               <h2 className="font-bold text-lg dark:text-white">Member Lookup</h2>
             </div>
             <div className="p-6">
-              <div className="relative mb-4">
-                <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input className="input-field pl-10" placeholder="Search by name or email…" aria-label="Search members by name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
-              </div>
+              <div className="mb-4">{memberList.controls}</div>
+              {memberList.noMatch}
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {filteredMembers.map((m: any) => (
+                {memberList.rows.map((m: any) => (
                   <div key={m.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center font-bold">
@@ -185,7 +188,7 @@ const StaffDashboard = () => {
                       </div>
                       <div>
                         <p className="font-bold dark:text-white">{m.user?.username}</p>
-                        <p className="text-xs text-gray-500">{m.user?.email} · {m.user?.phone || 'No phone'}</p>
+                        <p className="text-xs text-gray-500">{m.membershipPlan?.name || 'No plan'}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -194,7 +197,6 @@ const StaffDashboard = () => {
                         m.status === 'PENDING' ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' :
                         'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
                       }`}>{m.status}</span>
-                      <span className="text-xs font-semibold text-gray-500">{m.membershipPlan?.name || 'No plan'}</span>
                     </div>
                   </div>
                 ))}

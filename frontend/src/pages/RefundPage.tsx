@@ -1,3 +1,4 @@
+import SupportLink from '../components/SupportLink';
 import React from 'react';
 import { Link } from 'react-router';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -17,7 +18,7 @@ const RefundPage = () => {
   );
   return (
   <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">
       <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-3">Refund & Cancellation Policy</h1>
       <p className="text-gray-500 dark:text-gray-400 mb-12 text-sm">
         Last updated: 1 August 2026 · Governs all Kavach Fitness subscription and membership transactions
@@ -33,7 +34,7 @@ const RefundPage = () => {
       </Section>
 
       <Section title="3. Duplicate or Failed Payments">
-        <p>In the event of a duplicate charge or a payment deducted where the service was not activated, raise a request at <a href="mailto:billing@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">billing@kavachfitness.in</a> within 7 days. We will verify and process the refund within 5 business days.</p>
+        <p>In the event of a duplicate charge or a payment deducted where the service was not activated, raise a request at <SupportLink /> within 7 days. We will verify and process the refund within 5 business days.</p>
       </Section>
 
       <Section title="4. Refund Process">
@@ -41,7 +42,7 @@ const RefundPage = () => {
       </Section>
 
       <Section title="5. Contact for Disputes">
-        <p>Raise a ticket at <Link to="/contact" className="text-[var(--color-primary)] underline underline-offset-2">Contact Us</Link> or email <a href="mailto:billing@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">billing@kavachfitness.in</a>. All disputes are subject to applicable legal jurisdiction in India.</p>
+        <p>Raise a ticket at <Link to="/contact" className="text-[var(--color-primary)] underline underline-offset-2">Contact Us</Link> or email <SupportLink />. All disputes are subject to applicable legal jurisdiction in India.</p>
       </Section>
     </div>
   </div>

@@ -1,4 +1,5 @@
 import { prisma } from '../utils/prisma';
+import { formatDay } from '../utils/time';
 import { createNotification, notifyGymOwner } from './notification.service';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -151,7 +152,7 @@ export const createMembership = async (input: CreateMembershipInput) => {
     userId: member.userId,
     type: 'SUCCESS',
     title: 'Membership activated',
-    message: `Your ${plan?.name ?? 'membership'} is now active until ${endDate.toLocaleDateString('en-IN')}.`,
+    message: `Your ${plan?.name ?? 'membership'} is now active until ${formatDay(endDate)}.`,
     link: '/dashboard',
   });
 
@@ -176,6 +177,7 @@ export const renewMembership = async (input: RenewMembershipInput) => {
     include: { member: { select: { userId: true } }, plan: true },
   });
   if (!prev || prev.gymId !== gymId) throw new Error('MEMBERSHIP_NOT_FOUND');
+  if (prev.status === 'FROZEN') throw new Error('MEMBERSHIP_FROZEN');
 
   const planId = input.planId ?? prev.planId;
   const plan = await resolvePlan(planId, gymId);
@@ -234,9 +236,45 @@ export const renewMembership = async (input: RenewMembershipInput) => {
     userId: prev.member.userId,
     type: 'SUCCESS',
     title: 'Membership renewed',
-    message: `Your ${plan?.name ?? 'membership'} has been renewed until ${endDate.toLocaleDateString('en-IN')}.`,
+    message: `Your ${plan?.name ?? 'membership'} has been renewed until ${formatDay(endDate)}.`,
     link: '/dashboard',
   });
 
   return withDerivedStatus(renewal);
 };
+
+// Pauses a running membership. The days left are given back when it is resumed.
+export const freezeMembership = async (membershipId: string, reason: string | null) =>
+  prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const { count } = await tx.membership.updateMany({
+      where: { id: membershipId, status: 'ACTIVE', startDate: { lte: now }, endDate: { gt: now } },
+      data: { status: 'FROZEN', frozenAt: now, unfrozenAt: null, freezeReason: reason },
+    });
+    if (!count) throw new Error('MEMBERSHIP_NOT_RUNNING');
+    const membership = await tx.membership.findUniqueOrThrow({ where: { id: membershipId }, include: { member: { select: { userId: true } } } });
+    await tx.memberDetails.update({ where: { id: membership.memberId }, data: { status: 'FROZEN' } });
+    return membership;
+  });
+
+export const unfreezeMembership = async (membershipId: string) =>
+  prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const frozen = await tx.membership.findUnique({ where: { id: membershipId }, include: { member: { select: { userId: true } } } });
+    if (!frozen || frozen.status !== 'FROZEN' || !frozen.frozenAt) throw new Error('MEMBERSHIP_NOT_FROZEN');
+    const pausedMs = now.getTime() - frozen.frozenAt.getTime();
+    const later = (d: Date) => new Date(d.getTime() + pausedMs);
+    const { count } = await tx.membership.updateMany({
+      where: { id: membershipId, status: 'FROZEN' },
+      data: { status: 'ACTIVE', unfrozenAt: now, endDate: later(frozen.endDate), expiryReminderSentAt: null },
+    });
+    if (!count) throw new Error('MEMBERSHIP_NOT_FROZEN');
+    // A renewal already queued behind this one moves back by the same time.
+    const queued = await tx.membership.findMany({
+      where: { memberId: frozen.memberId, id: { not: membershipId }, status: 'ACTIVE', startDate: { gte: frozen.endDate } },
+      select: { id: true, startDate: true, endDate: true },
+    });
+    for (const m of queued) await tx.membership.update({ where: { id: m.id }, data: { startDate: later(m.startDate), endDate: later(m.endDate) } });
+    await tx.memberDetails.update({ where: { id: frozen.memberId }, data: { status: 'ACTIVE' } });
+    return { ...frozen, status: 'ACTIVE', endDate: later(frozen.endDate) };
+  });

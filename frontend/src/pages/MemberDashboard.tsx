@@ -4,6 +4,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMyProfile, getMyWorkouts, getMyFees } from '../api/member.api';
 import { getMyMemberships, getMyAttendance } from '../api/membership.api';
 import EmptyState from '../components/ui/EmptyState';
+import { useListFilter } from '../components/ui/useListFilter';
+import ItemPhoto from '../components/ui/ItemPhoto';
+import PhotoBanner from '../components/ui/PhotoBanner';
 import SlotPicker from '../components/ui/SlotPicker';
 import { LineChart } from '../components/charts';
 import { CheckInButton, ReferralCard } from './member/SelfService';
@@ -15,12 +18,16 @@ import { getMyGymNotices } from '../api/notice.api';
 import { getPaymentConfig, createCheckout, verifyPayment, loadRazorpayScript } from '../api/payment.api';
 import { getMyProgress, createProgressLog } from '../api/progress.api';
 import { getMyNutritionPlans, createNutritionPlan, deleteNutritionPlan, parseNutritionMeals } from '../api/nutrition.api';
-import { getClasses, bookClass } from '../api/class.api';
+import { getClasses, bookClass, cancelClassBooking, getMyClassBookings } from '../api/class.api';
 import { ExercisePlanView } from '../components/ExercisePlan';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { CreditCard, Dumbbell, Calendar, Activity, ChevronRight, MapPin, Building2, BadgeCheck, Download, Users, XCircle, Clock, Bell, CalendarDays, Megaphone, ExternalLink, Loader2, TrendingUp, Salad, Trash2, Dumbbell as DumbbellIcon } from 'lucide-react';
+import { CreditCard, Dumbbell, Calendar, ChevronRight, MapPin, Building2, BadgeCheck, Download, Users, XCircle, Clock, Bell, CalendarDays, Megaphone, ExternalLink, Loader2, TrendingUp, Salad, Trash2, Dumbbell as DumbbellIcon } from 'lucide-react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
 import SavedGyms from './member/SavedGyms';
+import { NeedsGym, NoGymHome } from './member/NoGym';
+import GymLogo from '../components/GymLogo';
+import StatTile from '../components/ui/StatTile';
+import { MembershipPlans } from '../components/MembershipPlans';
 import { GymDirectory } from '../components/GymDirectory';
 import { formatPrice, localDateString } from '../utils/format';
 import { downloadFile } from '../services/api';
@@ -67,6 +74,8 @@ const ActivityChart = ({ data, color }: { data: { label: string; value: number }
   );
 };
 
+const daysUntil = (date: string) => Math.max(0, Math.ceil((new Date(date).getTime() - Date.now()) / 86_400_000));
+
 const MemberDashboard = () => {
   const user = useAuthStore(state => state.user);
   const queryClient = useQueryClient();
@@ -87,14 +96,15 @@ const MemberDashboard = () => {
         throw error;
       }
     },
-    refetchInterval: 30000,
+    // A member without a gym gets a 404 here; joining one refetches it.
+    refetchInterval: profileMissing ? false : 30000,
     retry: false,
   });
 
   const { data: memberships } = useQuery({
     queryKey: ['myMemberships'],
     queryFn: getMyMemberships,
-    enabled: activeTab === 'overview' || activeTab === 'membership',
+    enabled: !!profile && (activeTab === 'overview' || activeTab === 'membership'),
     refetchInterval: 30000
   });
 
@@ -115,7 +125,7 @@ const MemberDashboard = () => {
   const { data: attendance, isLoading: attendanceLoading } = useQuery({
     queryKey: ['myAttendance'],
     queryFn: getMyAttendance,
-    enabled: activeTab === 'overview' || activeTab === 'attendance' || activeTab === 'progress',
+    enabled: !!profile && ['overview', 'attendance', 'progress'].includes(activeTab ?? ''),
     refetchInterval: 30000
   });
 
@@ -125,18 +135,20 @@ const MemberDashboard = () => {
     enabled: activeTab === 'notifications',
     refetchInterval: 30000
   });
+  const feeList = useListFilter<any>(fees, { name: 'payments', group: (f) => f.status });
+  const noticeList = useListFilter<any>(notifications?.notifications, { name: 'notifications', text: (n) => `${n.title} ${n.message}`, group: (n) => (n.isRead ? 'Read' : 'Unread') });
 
   const { data: notices, isLoading: noticesLoading } = useQuery({
     queryKey: ['myGymNotices'],
     queryFn: getMyGymNotices,
-    enabled: activeTab === 'overview',
+    enabled: !!profile && activeTab === 'overview',
     refetchInterval: 60000
   });
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['myBookings'],
     queryFn: getMyBookings,
-    enabled: activeTab === 'pt',
+    enabled: !!profile && activeTab === 'pt',
     refetchInterval: 30000
   });
 
@@ -206,6 +218,23 @@ const MemberDashboard = () => {
     onSuccess: (booking) => {
       addNotification('success', booking.waitlist ? 'You joined the class waitlist.' : 'Your class booking is confirmed.');
       queryClient.invalidateQueries({ queryKey: ['memberClasses'] });
+      queryClient.invalidateQueries({ queryKey: ['myClassBookings'] });
+    }
+  });
+
+  const { data: classBookings = [] } = useQuery({
+    queryKey: ['myClassBookings'],
+    queryFn: getMyClassBookings,
+    enabled: !!profile?.gymId && activeTab === 'classes',
+    refetchInterval: 60000
+  });
+
+  const cancelClassMutation = useMutation({
+    mutationFn: cancelClassBooking,
+    onSuccess: () => {
+      addNotification('success', 'Your place in the class is cancelled.');
+      queryClient.invalidateQueries({ queryKey: ['memberClasses'] });
+      queryClient.invalidateQueries({ queryKey: ['myClassBookings'] });
     }
   });
 
@@ -329,21 +358,12 @@ const MemberDashboard = () => {
     return months;
   };
 
-  if (!profileLoading && profileError && profileMissing) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center px-4">
-        <div className="card max-w-md w-full p-10 text-center">
-          <div className="w-16 h-16 mx-auto rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center">
-            <Building2 className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-extrabold text-[var(--color-deepgray)] dark:text-white mt-6">Your gym membership is not set up yet</h1>
-          <p className="text-[var(--color-muted)] mt-2">Welcome, {user?.username}! Browse gyms and request a membership whenever you're ready.</p>
-          <Link to="/gyms" className="btn-primary w-full mt-8 py-3! justify-center"><Dumbbell className="w-5 h-5" /> Browse Gyms</Link>
-        </div>
-      </div>
-    );
+  // Tabs that work without a gym fall through to the normal page below.
+  const worksWithoutGym = ['progress', 'nutrition', 'settings', 'notifications', 'gyms'].includes(activeTab);
+  if (profileMissing && !worksWithoutGym) {
+    return <div className="p-4 md:p-10">{activeTab === 'overview' ? <NoGymHome name={user?.username} /> : <NeedsGym tab={activeTab} />}</div>;
   }
-  if (!profileLoading && profileError) return (
+  if (profileError && !worksWithoutGym) return (
     <div className="min-h-[60vh] flex items-center justify-center px-4">
       <div className="card max-w-md w-full p-8 text-center">
         <h1 className="text-xl font-bold text-[var(--color-deepgray)] dark:text-white">We couldn’t load your dashboard</h1>
@@ -353,31 +373,40 @@ const MemberDashboard = () => {
     </div>
   );
 
+  const daysLeft = currentMembership ? daysUntil(currentMembership.endDate) : null;
+
+  const requestNotice = profile?.status === 'PENDING' && (
+    <div role="status" className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-5">
+      <p className="font-bold text-[var(--color-deepgray)]">Your request to join {profile.gym?.name} is with the gym</p>
+      <p className="mt-1 text-sm text-[var(--color-charcoal)]">
+        {profile.membershipPlan ? `You asked for ${profile.membershipPlan.name} at ${formatPrice(profile.membershipPlan.price)}. ` : 'You have not picked a plan yet. '}
+        Check-ins, classes and personal training open once they approve it. Progress and nutrition work now.
+      </p>
+    </div>
+  );
+
   return (
     <>
       <div className="p-4 md:p-10">
         {activeTab === 'overview' && (
           <div className="max-w-5xl">
-            <div className="flex flex-col md:flex-row justify-between md:items-end mb-8 border-b border-[var(--color-border)] pb-6 gap-4">
-              <div>
-                <h1 className="text-3xl md:text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-2">Dashboard</h1>
-                <p className="text-gray-500 dark:text-gray-400">
-                  Home Gym: <span className="font-bold text-[var(--color-primary)]">{profile?.gym?.name}</span>
-                </p>
-              </div>
-              {currentMembership && (
-                <span className={`inline-flex self-start items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide ${statusStyles[currentMembership.lifecycleStatus]}`}>
-                  <span className="w-2 h-2 rounded-full bg-current" /> {currentMembership.lifecycleStatus}
+            <PhotoBanner
+              photo="/images/auth-member.webp"
+              name={user?.username?.split(' ')[0]}
+              text={<>Your gym is <b>{profile?.gym?.name}</b></>}
+              actions={currentMembership && (
+                <span className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${statusStyles[currentMembership.lifecycleStatus]}`}>
+                  <span className="h-2 w-2 rounded-full bg-current" /> {currentMembership.lifecycleStatus.replace('_', ' ')}
                 </span>
               )}
-            </div>
+            />
+
+            {requestNotice}
 
             {/* Membership summary */}
-            <div className="card-hover p-8 mb-10 relative overflow-hidden">
+            <div className="card p-5 sm:p-7 mb-6 relative overflow-hidden rounded-xl">
               <div className="flex flex-col md:flex-row md:items-center gap-6 relative">
-                <div className="w-16 h-16 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center shrink-0">
-                  <Building2 className="w-8 h-8" />
-                </div>
+                {profile?.gym && <GymLogo gym={profile.gym} className="h-16 w-16" />}
                 <div className="flex-1">
                   <p className="text-xs font-bold uppercase tracking-widest text-[var(--color-muted)] mb-1">My Gym Membership</p>
                   <h2 className="text-2xl font-extrabold text-[var(--color-deepgray)] dark:text-white">{profile?.gym?.name}</h2>
@@ -418,42 +447,11 @@ const MemberDashboard = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 stagger">
-              <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)] shadow-sm relative overflow-hidden group">
-                <Activity className="w-8 h-8 text-[var(--color-primary)] mb-4" />
-                <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Current Plan</h3>
-                <p className="text-2xl font-extrabold dark:text-white truncate">
-                  {currentMembership?.plan?.name || 'No Active Plan'}
-                </p>
-              </div>
-
-              <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)] shadow-sm relative overflow-hidden group">
-                <CreditCard className="w-8 h-8 text-amber-500 mb-4" />
-                <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Next Payment</h3>
-                <p className="text-2xl font-extrabold dark:text-white">
-                  {nextFee ? new Date(nextFee.dueDate).toLocaleDateString('en-IN') : 'N/A'}
-                </p>
-              </div>
-
-              <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)] shadow-sm relative overflow-hidden group">
-                <CalendarDays className="w-8 h-8 text-emerald-500 mb-4" />
-                <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">This Month</h3>
-                <p className="text-2xl font-extrabold dark:text-white">
-                  {attendance ? `${thisMonthAttendance} visits` : '—'}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => navigate('/bookings')}
-                className="bg-[var(--color-primary)] p-6 rounded-lg border border-[var(--color-primary)] shadow-sm relative overflow-hidden group text-white dark:text-[#0d0d0d] flex flex-col justify-center text-left w-full hover:bg-[var(--color-accent)] transition-colors"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xl font-bold">Book a PT</span>
-                  <ChevronRight className="w-6 h-6 opacity-70 group-hover:translate-x-1 transition-transform" />
-                </div>
-                <p className="opacity-80 text-sm mt-2">Get personalized training sessions</p>
-              </button>
+            <div className="grid grid-cols-2 gap-3 stagger sm:gap-4 lg:grid-cols-4">
+              <StatTile label="Visits this month" value={attendance ? thisMonthAttendance : '—'} hint="Check-ins at your gym" icon={CalendarDays} tone="good" to="/dashboard/attendance" />
+              <StatTile label="Days left" value={daysLeft ?? '—'} hint={currentMembership?.plan?.name ?? 'No active plan'} icon={Clock} tone="primary" to="/dashboard/membership" />
+              <StatTile label="Next payment" value={nextFee ? new Date(nextFee.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'None'} hint={nextFee ? 'Due date' : 'Nothing due'} icon={CreditCard} tone="warn" to="/dashboard/payments" />
+              <StatTile label="Personal training" value="Book" hint="Pick a trainer and time" icon={Dumbbell} to="/bookings" />
             </div>
 
             {/* Activity chart */}
@@ -524,6 +522,7 @@ const MemberDashboard = () => {
               <h2 className="text-2xl font-bold dark:text-white">My Memberships</h2>
             </div>
 
+            {requestNotice}
             <div className="space-y-4">
               {memberships?.map((m: any) => (
                 <div key={m.id} className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
@@ -554,10 +553,16 @@ const MemberDashboard = () => {
                   )}
                 </div>
               ))}
-              {(!memberships || memberships.length === 0) && (
+              {(!memberships || memberships.length === 0) && profile?.status !== 'PENDING' && (
                 <div className="bg-[var(--color-surface)] rounded-lg border border-dashed border-[var(--color-border)]"><EmptyState icon={<BadgeCheck className="h-8 w-8" />} title="No membership records yet" hint="Once your gym starts a membership for you, it shows up here." /></div>
               )}
             </div>
+            {profile && !['PENDING', 'ACTIVE', 'FROZEN', 'SUSPENDED'].includes(profile.status) && (
+              <section className="mt-8">
+                <h3 className="mb-4 text-xl font-bold text-[var(--color-deepgray)]">Join again</h3>
+                <MembershipPlans gymId={profile.gymId} />
+              </section>
+            )}
             <ReferralCard />
           </div>
         )}
@@ -573,14 +578,14 @@ const MemberDashboard = () => {
               <span className="ml-auto text-sm font-semibold text-gray-500">Total visits: {attendance?.total ?? 0}</span>
             </div>
 
-            <CheckInButton />
+            <CheckInButton inside={!!attendance?.records?.[0] && !attendance.records[0].checkOut && new Date(attendance.records[0].checkIn).toDateString() === new Date().toDateString()} />
             {attendanceLoading ? <div className="p-8 text-center text-[var(--color-muted)]">Loading attendance...</div> : (
               <div className="space-y-3">
                 {attendance?.records?.map((r: any) => (
                   <div key={r.id} className="bg-[var(--color-surface)] p-5 rounded-lg border border-[var(--color-border)] flex justify-between items-center">
                     <div>
                       <p className="font-bold dark:text-white">{new Date(r.checkIn).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</p>
-                      <p className="text-xs text-gray-500">Checked in at {new Date(r.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
+                      <p className="text-xs text-gray-500">Checked in at {new Date(r.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}{r.checkOut ? `, left at ${new Date(r.checkOut).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
                     </div>
                     <span className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
                       {r.status}
@@ -614,7 +619,9 @@ const MemberDashboard = () => {
 
             {notificationsLoading ? <div className="p-8 text-center text-[var(--color-muted)]">Loading...</div> : (
               <div className="space-y-3">
-                {notifications?.notifications?.map((n: any) => (
+                {noticeList.controls}
+                {noticeList.noMatch}
+                {noticeList.rows.map((n) => (
                   <button
                     type="button"
                     key={n.id}
@@ -753,6 +760,7 @@ const MemberDashboard = () => {
                           <div className="flex justify-between items-start gap-3">
                             <div>
                               <h4 className="font-bold dark:text-white">{plan.title}</h4>
+                              {plan.assignedBy && <p className="text-sm font-semibold text-[var(--color-primary)]">From {plan.assignedBy.username}</p>}
                               {plan.calories && <p className="text-sm text-gray-500 mt-0.5">{plan.calories} kcal / day</p>}
                             </div>
                             <button
@@ -889,7 +897,9 @@ const MemberDashboard = () => {
 
             {feesLoading ? <div className="p-8 text-center text-[var(--color-muted)]">Loading history...</div> : (
               <div className="space-y-4">
-                {fees?.map((fee: any) => (
+                {feeList.controls}
+                {feeList.noMatch}
+                {feeList.rows.map((fee) => (
                   <div key={fee.id} className="bg-[var(--color-surface)] p-5 rounded-lg border border-[var(--color-border)] flex justify-between items-center hover:border-gray-300 dark:hover:border-white/20 transition-colors">
                     <div>
                       <h3 className="font-extrabold text-xl dark:text-white">₹{fee.amount.toLocaleString('en-IN')}</h3>
@@ -982,7 +992,7 @@ const MemberDashboard = () => {
               </div>
               <h2 className="text-2xl font-bold dark:text-white">Find Gyms</h2>
             </div>
-            <p className="-mt-3 mb-6 text-sm text-[var(--color-muted)]">Join another gym and keep your current membership. Each gym approves its own members.</p>
+            <p className="-mt-3 mb-6 text-sm text-[var(--color-muted)]">{profileMissing ? 'Compare gyms and send a join request. The gym approves its own members.' : 'Join another gym and keep your current membership. Each gym approves its own members.'}</p>
             <SavedGyms />
             <GymDirectory />
           </div>
@@ -1005,13 +1015,18 @@ const MemberDashboard = () => {
               <div className="bg-[var(--color-surface)] rounded-lg border border-dashed border-[var(--color-border)]"><EmptyState icon={<CalendarDays className="h-8 w-8" />} title="No group classes yet" hint="Classes your gym schedules will appear here so you can book a spot." /></div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {gymClasses.map((cls: any) => (
-                  <div key={cls.id} className="bg-[var(--color-surface)] p-5 rounded-lg border border-[var(--color-border)]">
+                {gymClasses.map((cls: any) => {
+                  const booking = classBookings.find((b) => b.classId === cls.id);
+                  return (
+                  <div key={cls.id} className="group overflow-hidden bg-[var(--color-surface)] p-5 rounded-lg border border-[var(--color-border)]">
+                    <ItemPhoto src={cls.imageUrl} name={cls.name} kind="class" className="-mx-5 -mt-5 mb-4 h-36 w-auto rounded-none" />
                     <div className="flex justify-between items-start mb-3">
                       <h3 className="font-bold text-lg dark:text-white">{cls.name}</h3>
-                      <span className={`px-2 py-1 rounded text-xs font-bold ${cls.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                        {cls.isActive ? 'Active' : 'Inactive'}
-                      </span>
+                      {booking && (
+                        <span className={`px-2 py-1 rounded text-xs font-bold ${booking.status === 'BOOKED' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                          {booking.status === 'BOOKED' ? 'You are booked' : 'On the waitlist'}
+                        </span>
+                      )}
                     </div>
                     {cls.description && <p className="text-sm text-gray-500 mb-3">{cls.description}</p>}
                     <div className="space-y-2 text-sm mb-4">
@@ -1021,7 +1036,15 @@ const MemberDashboard = () => {
                       {cls.trainer && <p className="flex items-center gap-2 text-gray-600 dark:text-gray-400"><Users className="w-4 h-4" /> Trainer: {cls.trainer.user.username}</p>}
                       <p className="text-xs font-bold text-[var(--color-primary)]">{cls._count?.bookings || 0} / {cls.capacity} booked</p>
                     </div>
-                    {cls.isActive && (
+                    {booking ? (
+                      <button
+                        onClick={() => cancelClassMutation.mutate(booking.id)}
+                        disabled={cancelClassMutation.isPending}
+                        className="btn-outline w-full py-2 text-sm"
+                      >
+                        {cancelClassMutation.isPending && cancelClassMutation.variables === booking.id ? 'Cancelling…' : booking.status === 'BOOKED' ? 'Cancel booking' : 'Leave waitlist'}
+                      </button>
+                    ) : (
                       <button
                         onClick={() => bookClassMutation.mutate(cls.id)}
                         disabled={bookClassMutation.isPending}
@@ -1031,7 +1054,8 @@ const MemberDashboard = () => {
                       </button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

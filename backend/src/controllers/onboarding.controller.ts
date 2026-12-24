@@ -22,10 +22,15 @@ const GYM_FIELDS = {
   accessibility: true, rules: true, imageUrl: true, galleryUrls: true,
 } satisfies Prisma.GymSelect;
 
+const DETAIL_FIELDS = {
+  ownerName: true, ownerRole: true, ownerPhone: true, businessName: true, businessType: true, website: true, instagram: true,
+  audience: true, areaSqft: true, capacity: true, trainerCount: true, safety: true,
+} satisfies Prisma.GymDetailsSelect;
+
 const ownGym = (userId: string) => prisma.gym.findFirst({ where: { ownerId: userId }, select: GYM_FIELDS });
 
 const loadApplication = async (gymId: string) => {
-  const [plans, docs, request] = await Promise.all([
+  const [plans, docs, request, details] = await Promise.all([
     prisma.membershipPlan.findMany({
       where: { gymId, isActive: true },
       orderBy: { createdAt: 'asc' },
@@ -41,10 +46,11 @@ const loadApplication = async (gymId: string) => {
       orderBy: { createdAt: 'desc' },
       select: { id: true, ref: true, status: true, reviewNote: true, submittedAt: true, decidedAt: true },
     }),
+    prisma.gymDetails.findUnique({ where: { gymId }, select: DETAIL_FIELDS }),
   ]);
   // A replaced file stays on record; only the newest of each kind counts.
   const documents = DOCUMENT_KINDS.map((kind) => docs.find((d) => d.kind === kind)).filter((d) => !!d);
-  return { plans: plans.map((p) => ({ ...p, price: Number(p.price) })), documents, request };
+  return { plans: plans.map((p) => ({ ...p, price: Number(p.price) })), documents, request, details };
 };
 
 // GET /api/onboarding/gym
@@ -62,7 +68,10 @@ export const saveApplication = async (req: AuthRequest, res: Response) => {
     return res.status(409).json({ error: 'Your application is with our team and cannot be edited right now', code: 'NOT_EDITABLE' });
   }
 
-  const { plans, ...fields } = req.body as { plans?: Array<{ id?: string; name: string; duration: number; price: number; description?: string | null }> };
+  const { plans, details, ...fields } = req.body as {
+    plans?: Array<{ id?: string; name: string; duration: number; price: number; description?: string | null }>;
+    details?: Prisma.GymDetailsUncheckedUpdateInput;
+  };
   let updated;
   try {
     updated = await prisma.$transaction(async (tx) => {
@@ -71,6 +80,10 @@ export const saveApplication = async (req: AuthRequest, res: Response) => {
     const claimed = await tx.gym.updateMany({ where: { id: gym.id, status: { in: EDITABLE } }, data: fields });
     if (!claimed.count) throw new ApprovalError(409, 'NOT_EDITABLE', 'Your application cannot be edited right now');
     const saved = await tx.gym.findUniqueOrThrow({ where: { id: gym.id }, select: GYM_FIELDS });
+    if (details) {
+      const data = details as Omit<Prisma.GymDetailsUncheckedCreateInput, 'gymId'>;
+      await tx.gymDetails.upsert({ where: { gymId: gym.id }, update: data, create: { ...data, gymId: gym.id } });
+    }
     if (plans) {
       // Plans left out are switched off, not deleted, in case a member already holds one.
       const kept = plans.flatMap((p) => (p.id ? [p.id] : []));
@@ -124,8 +137,8 @@ export const submitApplication = async (req: AuthRequest, res: Response) => {
     return res.status(409).json({ error: 'This application has already been submitted', code: 'NOT_EDITABLE' });
   }
 
-  const { plans, documents } = await loadApplication(gym.id);
-  const checked = onboardingSubmitSchema.safeParse({ ...gym, plans });
+  const { plans, documents, details } = await loadApplication(gym.id);
+  const checked = onboardingSubmitSchema.safeParse({ ...gym, plans, details: details ?? {} });
   const issues = checked.success ? [] : checked.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
   for (const [kind, label] of Object.entries(REQUIRED_DOCUMENTS)) {
     if (!documents.some((d) => d.kind === kind)) issues.push({ path: 'documents', message: `Upload your ${label}` });
@@ -135,10 +148,10 @@ export const submitApplication = async (req: AuthRequest, res: Response) => {
   const duplicate = await findDuplicateGym(gym, gym.id);
   if (duplicate) return res.status(409).json({ error: duplicate.message, code: 'DUPLICATE_GYM' });
 
-  const { id: _id, status: _status, ...details } = gym;
+  const { id: _id, status: _status, ...profile } = gym;
   let request;
   try {
-    request = await submitGymRegistration(gym.id, { ...details, plans }, documents.map((d) => d.id), userId);
+    request = await submitGymRegistration(gym.id, { ...profile, ...details, plans }, documents.map((d) => d.id), userId);
   } catch (err) {
     if (err instanceof ApprovalError) return res.status(err.status).json({ error: err.message, code: err.code });
     throw err;

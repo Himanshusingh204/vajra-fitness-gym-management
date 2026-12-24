@@ -59,6 +59,10 @@ export type PublicGym = {
   facilities?: string[];
   tagline?: string | null;
   imageUrl?: string | null;
+  brandColor?: string | null;
+  openingHours?: string | null;
+  ratingAvg?: number;
+  ratingCount?: number;
   distanceKm?: number | null;
 };
 

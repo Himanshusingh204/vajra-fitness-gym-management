@@ -29,11 +29,19 @@ export type GymClass = {
   dayOfWeek?: string | null;
   startTime?: string | null;
   location?: string | null;
+  imageUrl?: string | null;
   isActive: boolean;
   trainer?: { user: { username: string } } | null;
 };
 export const getClasses = (gymId: string) => api.get<GymClass[]>(`/classes/gym/${gymId}`);
 export const bookClass = (id: string) => api.post(`/classes/${id}/book`);
+
+export type ClassBooking = { id: string; classId: string; status: 'BOOKED' | 'WAITLISTED' };
+export const getMyClassBookings = () => api.get<ClassBooking[]>('/classes/my-bookings');
+export const cancelClassBooking = (id: string) => api.del(`/classes/bookings/${id}`);
+
+export const getSavedGyms = () => api.get<{ id: string }[]>('/saved-gyms');
+export const setGymSaved = (id: string, saved: boolean) => (saved ? api.put(`/saved-gyms/${id}`) : api.del(`/saved-gyms/${id}`));
 
 export type Trainer = { id: string; specialization: string | null; user: { id: string; username: string } };
 export type MyBooking = Omit<Booking, 'user'> & { trainer: { username: string } };
@@ -48,7 +56,7 @@ export type ProgressSummary = { logs: ProgressLog[]; latest: ProgressLog | null;
 export const getMyProgress = () => api.get<ProgressSummary>('/progress/my');
 export const addProgress = (body: { weight: number; height?: number; bodyFat?: number }) => api.post('/progress', body);
 
-export type NutritionPlan = { id: string; title: string; calories?: number | null; meals: string };
+export type NutritionPlan = { id: string; title: string; calories?: number | null; meals: string; assignedBy?: { username: string } | null };
 export const getNutrition = () => api.get<NutritionPlan[]>('/nutrition');
 
 // Gym owner
@@ -66,7 +74,7 @@ export const getReminders = (gymId: string) =>
   api.get<{ reminders: Reminder[]; audiences: Record<ReminderAudience, number> }>(`/reminders/gym/${gymId}`);
 export const createReminder = (
   gymId: string,
-  body: { title: string; message: string; audience: ReminderAudience; sendEmail: boolean },
+  body: { title: string; message: string; audience: ReminderAudience; sendEmail: boolean; sendAt?: string },
 ) => api.post<Reminder>(`/reminders/gym/${gymId}`, body);
 
 export const getPlans = (gymId: string) => api.get<(MembershipPlan & { isActive: boolean })[]>(`/plans/admin/gym/${gymId}`);
@@ -76,8 +84,6 @@ export const getTeam = (gymId: string) => api.get<{ trainers: TeamMember[]; staf
 
 export type Expense = { id: string; category: string; description: string; amount: Money; date: string };
 export const getExpenses = (gymId: string) => api.get<{ expenses: Expense[]; total: number }>(`/expenses/gym/${gymId}`);
-export const addExpense = (gymId: string, body: { category: string; description: string; amount: number }) =>
-  api.post(`/expenses/gym/${gymId}`, body);
 
 export type GymBooking = Booking & { trainer: { username: string } };
 export const getGymBookings = (gymId: string) => api.get<GymBooking[]>(`/bookings/gym/${gymId}`);

@@ -6,6 +6,8 @@ import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
 import { Prisma } from '@prisma/client';
+import { CDN_CACHE } from './utils/cache';
+import { announceChanges } from './utils/live';
 import { prisma } from './utils/prisma';
 import { logger } from './utils/logger';
 import { botGuard } from './middlewares/botid.middleware';
@@ -40,7 +42,7 @@ const allowedOrigins = Array.from(
 
 import authRoutes from './routes/auth.routes';
 import membershipPlanRoutes from './routes/membershipPlan.routes';
-import memberRoutes from './routes/member.routes';
+import memberRoutes, { memberSelfRoutes } from './routes/member.routes';
 import staffRoutes from './routes/staff.routes';
 import trainerRoutes from './routes/trainer.routes';
 import feeRoutes from './routes/fee.routes';
@@ -49,7 +51,7 @@ import workoutRoutes from './routes/workout.routes';
 import enquiryRoutes from './routes/enquiry.routes';
 import adminRoutes from './routes/admin.routes';
 import gymRoutes from './routes/gym.routes';
-import { listPublicGyms, listGymCities } from './controllers/gym.controller';
+import { listPublicGyms, listGymCities, listGymFilters } from './controllers/gym.controller';
 import websiteRequestRoutes from './routes/websiteRequest.routes';
 import publicRoutes from './routes/public.routes';
 import supportRoutes from './routes/support.routes';
@@ -162,6 +164,8 @@ app.use((_req, res, next) => {
   };
   next();
 });
+
+app.use(announceChanges);
 
 // Prometheus request metrics (route + status labels).
 app.use(metricsMiddleware);
@@ -312,6 +316,7 @@ const tenant = [requireValidSubscription, tenantWriteLimiter, requireWriteAccess
 // A read-only gym can still dismiss notifications and contact support.
 const tenantAlwaysWritable = [requireValidSubscription, tenantWriteLimiter];
 
+app.use('/api/members', memberSelfRoutes);
 app.use('/api/members', ...tenant, memberRoutes);
 app.use('/api/plans', ...tenant, membershipPlanRoutes);
 app.use('/api/staff', ...tenant, staffRoutes);
@@ -322,18 +327,26 @@ app.use('/api/workouts', ...tenant, workoutRoutes);
 app.use('/api/enquiries', ...tenant, enquiryRoutes);
 // Public discovery must stay available to every visitor, including a signed-in
 // owner whose own subscription is suspended. Private gym routes remain gated.
+app.get(['/api/gym', '/api/gym/cities', '/api/gym/filters'], (_req, res, next) => {
+  res.set('Cache-Control', CDN_CACHE);
+  next();
+});
 app.get('/api/gym', listPublicGyms);
 app.get('/api/gym/cities', listGymCities);
+app.get('/api/gym/filters', listGymFilters);
+// Where to open the live-updates WebSocket (utils/live.ts). Not set: screens only refresh on their timer.
+app.get('/api/live', (_req, res) => res.json({ url: process.env.LIVE_URL || null }));
 app.use('/api/gym', ...tenant, gymRoutes);
 app.use('/api/website-requests', ...tenant, websiteRequestRoutes);
 app.use('/api/support', ...tenantAlwaysWritable, supportRoutes);
 app.use('/api/bookings', ...tenant, bookingRoutes);
-app.use('/api/progress', ...tenant, progressRoutes);
-app.use('/api/nutrition', ...tenant, nutritionRoutes);
+// A member's own logs, diet plans and saved gyms are theirs, whatever happens to the gym's plan.
+app.use('/api/progress', tenantWriteLimiter, progressRoutes);
+app.use('/api/nutrition', tenantWriteLimiter, nutritionRoutes);
 app.use('/api/memberships', ...tenant, membershipRoutes);
 app.use('/api/notifications', ...tenantAlwaysWritable, notificationRoutes);
 app.use('/api/reviews', ...tenantAlwaysWritable, reviewRoutes);
-app.use('/api/saved-gyms', ...tenantAlwaysWritable, savedGymRoutes);
+app.use('/api/saved-gyms', tenantWriteLimiter, savedGymRoutes);
 app.use('/api/reports', ...tenant, reportsRoutes);
 app.use('/api/notices', ...tenant, noticeRoutes);
 app.use('/api/reminders', ...tenant, reminderRoutes);

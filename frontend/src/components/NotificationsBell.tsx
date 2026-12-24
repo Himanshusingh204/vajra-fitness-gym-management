@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Bell, CheckCheck, Trash2, Info, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
+import { LIVE_EVENT } from '../hooks/useLiveUpdates';
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead, deleteNotification } from '../api/notification.api';
 import type { AppNotification } from '../api/notification.api';
 
@@ -52,9 +53,11 @@ const NotificationsBell = () => {
   useEffect(() => {
     const first = setTimeout(load, 0);
     const interval = setInterval(load, 60000);
+    window.addEventListener(LIVE_EVENT, load);
     return () => {
       clearTimeout(first);
       clearInterval(interval);
+      window.removeEventListener(LIVE_EVENT, load);
     };
   }, []);
 

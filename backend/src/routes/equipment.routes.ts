@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { getEquipment, addEquipment, updateEquipment, recordMaintenance, deleteEquipment } from '../controllers/equipment.controller';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { gymIdParams, idParams } from '../utils/validators';
+import { gymIdParams, idParams, imageRef } from '../utils/validators';
 import { z } from 'zod';
 
 const router = Router();
@@ -20,6 +20,7 @@ const equipmentSchema = z.object({
   location: z.string().trim().max(200).optional().nullable(),
   condition: z.enum(['OPERATIONAL', 'MAINTENANCE', 'DAMAGED', 'RETIRED']).optional(),
   notes: z.string().trim().max(1000).optional().nullable(),
+  imageUrl: imageRef.optional().nullable(),
 });
 
 const maintenanceSchema = z.object({

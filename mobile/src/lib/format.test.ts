@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  initials,
   daysLeftLabel,
   daysUntil,
   formatMoney,
@@ -94,5 +95,13 @@ describe('parseExercises', () => {
       { exercise: 'Rows' },
       { exercise: 'Plank' },
     ]);
+  });
+});
+
+describe('initials', () => {
+  it('uses the first and last name', () => {
+    expect(initials('Asha Rao')).toBe('AR');
+    expect(initials(' Asha Kumari Rao ')).toBe('AR');
+    expect(initials('asha')).toBe('A');
   });
 });

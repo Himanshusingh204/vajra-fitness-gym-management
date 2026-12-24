@@ -8,6 +8,8 @@ import {
   createSubscription,
   updateSubscriptionStatus,
   getMyGymSubscription,
+  cancelMyPlan,
+  resumeMyPlan,
   purchaseSubscription,
   checkoutSubscription,
   verifySaaS,
@@ -16,11 +18,12 @@ import {
   upgradeSubscriptionHandler,
   downgradeSubscriptionHandler,
   getInvoices,
+  getInvoicePDF,
   generateInvoiceHandler,
 } from '../controllers/saas.controller';
 import { authenticate, authorize, AuthRequest } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { saasPlanSchema, saasPlanUpdateSchema, subscriptionSchema, subscriptionStatusSchema, subscriptionPurchaseSchema, verifyPaymentSchema, idParams, extendSubscriptionSchema, cancelSubscriptionSchema, subscriptionChangePlanSchema, generateInvoiceSchema } from '../utils/validators';
+import { saasPlanSchema, saasPlanUpdateSchema, subscriptionSchema, subscriptionStatusSchema, subscriptionPurchaseSchema, verifyPaymentSchema, idParams, extendSubscriptionSchema, cancelSubscriptionSchema, cancelPlanSchema, subscriptionChangePlanSchema, generateInvoiceSchema } from '../utils/validators';
 
 const router = Router();
 
@@ -43,6 +46,8 @@ router.get('/plans', plansAuth, asyncHandler(getSaaSPlans));
 
 // Gym Admin: own gym subscription summary
 router.get('/my-subscription', authenticate, authorize(['GYM_ADMIN']), asyncHandler(getMyGymSubscription));
+router.post('/my-subscription/cancel', authenticate, authorize(['GYM_ADMIN']), validate(cancelPlanSchema), asyncHandler(cancelMyPlan));
+router.post('/my-subscription/resume', authenticate, authorize(['GYM_ADMIN']), asyncHandler(resumeMyPlan));
 
 // Gym Admin: purchase a SaaS plan
 router.post('/purchase', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(subscriptionPurchaseSchema), asyncHandler(purchaseSubscription));
@@ -60,6 +65,7 @@ router.post('/downgrade', authenticate, authorize(['SUPER_ADMIN']), validate(sub
 
 // Gym Admin: view invoices
 router.get('/invoices', authenticate, authorize(['GYM_ADMIN']), asyncHandler(getInvoices));
+router.get('/invoices/:id/pdf', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(idParams, ['params']), asyncHandler(getInvoicePDF));
 
 // Super Admin: plan management
 router.post('/plans', authenticate, authorize(['SUPER_ADMIN']), validate(saasPlanSchema), asyncHandler(createSaaSPlan));

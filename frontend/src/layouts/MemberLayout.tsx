@@ -46,33 +46,35 @@ function GymSwitcher() {
 
 export default function MemberLayout() {
   const user = useAuthStore((s) => s.user);
+  const { data: gyms } = useQuery({ queryKey: ['myGyms'], queryFn: getMyGyms, staleTime: 60_000 });
+  // Gym pages are empty until the member has joined one, so they stay out of the menu.
+  const hidden = gyms?.length === 0;
 
   return (
     <DashboardShell
       title={user?.username ?? 'Member'}
       subtitle={user?.email}
       switcher={<GymSwitcher />}
-      tabBar={['/dashboard', '/bookings', '/notifications', '/profile']}
+      tabBar={hidden ? ['/dashboard', '/dashboard/gyms', '/dashboard/progress', '/profile'] : ['/dashboard', '/dashboard/membership', '/bookings', '/profile']}
       groups={[
         { label: 'You', links: [
           { to: '/dashboard', id: 'overview', label: 'Home', icon: Activity },
-          { to: '/bookings', id: 'pt', label: 'Bookings', icon: Users },
-          { to: '/notifications', id: 'notifications', label: 'Alerts', icon: Bell },
+          { to: '/dashboard/gyms', id: 'gyms', label: 'Find gyms', icon: MapPin },
+          // Opened from the bell in the top bar.
+          { to: '/notifications', id: 'notifications', label: 'Alerts', icon: Bell, hidden: true },
           { to: '/profile', id: 'settings', label: 'Profile', icon: UserCircle },
         ] },
-        { label: 'Membership', links: [
-          { to: '/dashboard/membership', id: 'membership', label: 'My membership', icon: Building2 },
-          { to: '/dashboard/payments', id: 'fees', label: 'Payments', icon: CreditCard },
-          { to: '/dashboard/attendance', id: 'attendance', label: 'Attendance', icon: CalendarDays },
+        { label: 'My gym', links: [
+          { to: '/dashboard/membership', id: 'membership', label: 'Membership', icon: Building2, hidden },
+          { to: '/dashboard/payments', id: 'fees', label: 'Payments', icon: CreditCard, hidden },
+          { to: '/dashboard/attendance', id: 'attendance', label: 'Attendance', icon: CalendarDays, hidden },
+          { to: '/dashboard/classes', id: 'classes', label: 'Classes', icon: CalendarDays, hidden },
+          { to: '/bookings', id: 'pt', label: 'Personal training', icon: Users, hidden },
         ] },
         { label: 'Training', links: [
-          { to: '/dashboard/workouts', id: 'workouts', label: 'My workouts', icon: Dumbbell },
-          { to: '/dashboard/classes', id: 'classes', label: 'Group classes', icon: CalendarDays },
-          { to: '/dashboard/progress', id: 'progress', label: 'My progress', icon: TrendingUp },
+          { to: '/dashboard/workouts', id: 'workouts', label: 'Workouts', icon: Dumbbell, hidden },
+          { to: '/dashboard/progress', id: 'progress', label: 'Progress', icon: TrendingUp },
           { to: '/dashboard/nutrition', id: 'nutrition', label: 'Nutrition', icon: Salad },
-        ] },
-        { label: 'Explore', links: [
-          { to: '/dashboard/gyms', id: 'gyms', label: 'Find gyms', icon: MapPin },
         ] },
       ]}
     />

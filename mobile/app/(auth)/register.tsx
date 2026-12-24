@@ -1,40 +1,43 @@
-import { useRouter } from 'expo-router';
+import type { ImageSourcePropType } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { Button } from '@/components/Button';
-import { Card, ListRow } from '@/components/Card';
+import { PressScale } from '@/components/Motion';
+import { PhotoHero, photos } from '@/components/PhotoHero';
 import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { SITE_URL } from '@/api/session';
+import { onPhoto } from '@/theme';
 
 // The partner flow (gym details, GST, plan) stays on the website.
-const partnerSignupUrl = `${SITE_URL}/register/partner`;
+const partnerSignupUrl = `${SITE_URL}/partner/register`;
+
+type RoleCardProps = { photo: ImageSourcePropType; title: string; copy: string; hint?: string; onPress: () => void };
+
+function RoleCard({ photo, title, copy, hint, onPress }: RoleCardProps) {
+  return (
+    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${copy}`} accessibilityHint={hint}>
+      <PhotoHero photo={photo} headline={title} style={{ minHeight: 158 }}>
+        <Text color={onPhoto.soft}>{copy}</Text>
+      </PhotoHero>
+    </PressScale>
+  );
+}
 
 export default function RegisterChooser() {
   const router = useRouter();
+  const go = (href: Href) => () => router.push(href);
 
   return (
     <Screen title="Create an account" subtitle="Who are you joining as?" edges={['bottom']}>
-      <ListRow
-        title="Member"
-        subtitle="Join a gym, see your plan, workouts, attendance and fees."
-        onPress={() => router.push('/register-member')}
+      <RoleCard photo={photos.member} title="Member" copy="Join a gym, see your plan, workouts, attendance and fees." onPress={go('/register-member')} />
+      <RoleCard photo={photos.trainer} title="Trainer" copy="Apply to train at a gym. The gym approves your account." onPress={go('/register-trainer')} />
+      <RoleCard
+        photo={photos.gym}
+        title="Gym owner"
+        copy="Add your gym details and start the free trial on the website."
+        hint="Opens the website in your browser"
+        onPress={() => Linking.openURL(partnerSignupUrl)}
       />
-      <ListRow
-        title="Trainer"
-        subtitle="Apply to train at a gym. The gym approves your account."
-        onPress={() => router.push('/register-trainer')}
-      />
-      <Card>
-        <Text variant="label">Own a gym?</Text>
-        <Text muted>Partner accounts are set up on the website, where you add your gym details and start the free trial.</Text>
-        <Button
-          label="Register your gym on the website"
-          variant="secondary"
-          icon="open-outline"
-          accessibilityHint="Opens the website in your browser"
-          onPress={() => Linking.openURL(partnerSignupUrl)}
-        />
-      </Card>
     </Screen>
   );
 }

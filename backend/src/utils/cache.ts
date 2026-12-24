@@ -36,6 +36,10 @@ export async function getOrSetJSON<T>(key: string, ttlSeconds: number, fetchFn: 
   return value;
 }
 
+// For answers that are the same for everyone. Vercel's CDN keeps one for a minute near the visitor and,
+// for five more, hands it out while fetching a new one. Browsers ask again after 30 seconds.
+export const CDN_CACHE = 'public, max-age=30, s-maxage=60, stale-while-revalidate=300';
+
 // For the few cached reads that an owner edits and expects to see right away.
 export async function dropCached(...keys: string[]) {
   if (!isRedisAvailable() || !redis || keys.length === 0) return;

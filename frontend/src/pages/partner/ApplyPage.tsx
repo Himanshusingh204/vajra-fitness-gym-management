@@ -7,20 +7,24 @@ import FileDrop from '../../components/ui/FileDrop';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { uploadGymPhoto } from '../../api/gym.api';
 import {
-  getApplication, getFacilities, saveApplication, submitApplication, uploadProof, removeUpload,
+  AUDIENCES, getApplication, getFacilities, saveApplication, submitApplication, uploadProof, removeUpload,
   type Application, type ApplicationDraft, type ProofKind,
 } from '../../api/onboarding.api';
 
 const STEPS: WizardStep[] = [
+  { id: 'owner', label: 'Owner and business' },
   { id: 'details', label: 'Gym details' },
   { id: 'location', label: 'Location' },
-  { id: 'facilities', label: 'Facilities' },
+  { id: 'facilities', label: 'Facilities and timings' },
   { id: 'photos', label: 'Photos' },
-  { id: 'plans', label: 'Plans' },
-  { id: 'documents', label: 'Documents' },
-  { id: 'review', label: 'Review' },
+  { id: 'plans', label: 'Membership plans' },
+  { id: 'submit', label: 'Documents and review' },
 ];
 
+const BUSINESS_TYPES = ['Individual, not registered', 'Sole proprietorship', 'Partnership', 'LLP', 'Private limited company', 'Trust or society'];
+const ROLES = ['Owner', 'Partner', 'Director', 'Manager'];
+const SAFETY = ['First-aid kit', 'CCTV', 'Fire extinguisher', 'Certified trainers', 'Emergency exit', 'AED (defibrillator)', 'Female staff on the floor'];
+const MIN_PHOTOS = 3;
 const CATEGORIES = ['Gym', 'CrossFit', 'Yoga', 'Martial arts', 'Dance', 'Women only', 'Other'];
 // Used when the platform list is empty or can't be loaded.
 const COMMON_FACILITIES = ['Free weights', 'Cardio', 'Personal training', 'Group classes', 'Locker room', 'Showers', 'Steam / Sauna', 'Parking', 'Air conditioned', 'Drinking water'];
@@ -33,6 +37,7 @@ const DOC_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MB = 1024 * 1024;
 
 type Form = Record<'name' | 'category' | 'description' | 'establishedYear' | 'phone' | 'email' | 'gstNumber' | 'address' | 'city' | 'state' | 'postalCode' | 'location' | 'openingHours' | 'parking' | 'accessibility' | 'rules', string>;
+type Extra = Record<'ownerName' | 'ownerRole' | 'ownerPhone' | 'businessName' | 'businessType' | 'website' | 'instagram' | 'audience' | 'areaSqft' | 'capacity' | 'trainerCount', string>;
 type PlanRow = { id?: string; name: string; duration: string; price: string };
 
 const toForm = (g: Application['gym']): Form => ({
@@ -41,6 +46,13 @@ const toForm = (g: Application['gym']): Form => ({
   postalCode: g.postalCode ?? '', location: g.location ?? '', openingHours: g.openingHours ?? '', parking: g.parking ?? '',
   accessibility: g.accessibility ?? '', rules: g.rules ?? '',
 });
+
+const toExtra = (d: Application['details']): Extra => ({
+  ownerName: d?.ownerName ?? '', ownerRole: d?.ownerRole ?? '', ownerPhone: d?.ownerPhone ?? '', businessName: d?.businessName ?? '',
+  businessType: d?.businessType ?? '', website: d?.website ?? '', instagram: d?.instagram ?? '', audience: d?.audience ?? '',
+  areaSqft: d?.areaSqft?.toString() ?? '', capacity: d?.capacity?.toString() ?? '', trainerCount: d?.trainerCount?.toString() ?? '',
+});
+const toNumber = (v: string) => (v ? Number(v) : null);
 
 const PHONE_RE = /^(\+?91[\s-]?)?[6-9]\d{9}$/;
 const errMsg = (err: any, fallback: string) =>
@@ -58,7 +70,7 @@ function Field({ id, label, error, wide, children }: { id: string; label: string
 
 export default function ApplyPage() {
   usePageMeta('Gym application', 'Send your gym to Kavach Fitness for review.', '/partner/apply');
-  const { step = 'details' } = useParams();
+  const { step = 'owner' } = useParams();
   const current = Math.max(0, STEPS.findIndex((s) => s.id === step));
   const { data, isLoading, isError } = useQuery({ queryKey: ['onboarding'], queryFn: getApplication });
 
@@ -74,6 +86,8 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [form, setForm] = useState<Form>(() => toForm(data.gym));
+  const [extra, setExtra] = useState<Extra>(() => toExtra(data.details));
+  const [safety, setSafety] = useState(data.details?.safety ?? []);
   const [facilities, setFacilities] = useState(data.gym.facilities);
   const [facilityDraft, setFacilityDraft] = useState('');
   const [photos, setPhotos] = useState(data.gym.galleryUrls);
@@ -96,6 +110,16 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
     galleryUrls: photos,
     imageUrl: photos[0] ?? null,
     plans: plans.map((p) => ({ id: p.id, name: p.name.trim(), duration: Number(p.duration), price: Number(p.price) })),
+    details: {
+      ...extra,
+      // People type "mygym.in"; the server wants a full address.
+      website: extra.website.trim() && !/^https?:\/\//i.test(extra.website.trim()) ? `https://${extra.website.trim()}` : extra.website.trim(),
+      audience: extra.audience || null,
+      areaSqft: toNumber(extra.areaSqft),
+      capacity: toNumber(extra.capacity),
+      trainerCount: toNumber(extra.trainerCount),
+      safety,
+    },
   });
 
   const save = useMutation({
@@ -144,11 +168,37 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
     />
   );
 
+  const setX = (key: keyof Extra) => (e: { target: { value: string } }) => {
+    setExtra({ ...extra, [key]: e.target.value });
+    setErrors(({ [key]: _gone, ...rest }) => rest);
+  };
+  const xInput = (key: keyof Extra, props: Record<string, unknown> = {}) => (
+    <input id={`apply-${key}`} className="input-field" value={extra[key]} onChange={setX(key)} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `apply-${key}-error` : undefined} {...props} />
+  );
+  const xSelect = (key: keyof Extra, options: [string, string][]) => (
+    <select id={`apply-${key}`} className="input-field" value={extra[key]} onChange={setX(key)} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `apply-${key}-error` : undefined}>
+      <option value="">Choose one</option>
+      {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select>
+  );
+  const pairs = (list: string[]): [string, string][] => list.map((v) => [v, v]);
+
   // Same rules the server checks on submit, shown step by step.
   const check = () => {
     const e: Record<string, string> = {};
     const id = STEPS[current].id;
+    if (id === 'owner') {
+      if (extra.ownerName.trim().length < 2) e.ownerName = "Enter the owner's full name";
+      if (!extra.ownerRole) e.ownerRole = 'Choose your role';
+      if (!PHONE_RE.test(extra.ownerPhone.replace(/\s/g, ''))) e.ownerPhone = 'Enter a 10-digit mobile number';
+      if (!extra.businessType) e.businessType = 'Choose the type of business';
+    }
     if (id === 'details') {
+      if (!form.category) e.category = 'Choose the type of gym';
+      if (!extra.audience) e.audience = 'Choose who can join';
+      if (!(Number(extra.areaSqft) >= 50)) e.areaSqft = 'Enter the floor area in sq ft';
+      if (!(Number(extra.capacity) > 0)) e.capacity = 'Enter how many people fit at one time';
+      if (form.description.trim().length < 30) e.description = 'Write at least 30 characters about your gym';
       if (form.name.trim().length < 2) e.name = 'Enter your gym name';
       if (!PHONE_RE.test(form.phone.replace(/\s/g, ''))) e.phone = 'Enter a 10-digit mobile number';
       if (form.establishedYear && !/^\d{4}$/.test(form.establishedYear)) e.establishedYear = 'Enter a year like 2018';
@@ -160,13 +210,16 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
       if (!/^[1-9]\d{5}$/.test(form.postalCode.trim())) e.postalCode = 'Pincode must be 6 digits';
       if ((coordinateInput.lat.trim() || coordinateInput.lng.trim()) && (Number(coordinateInput.lat) !== coords.lat || Number(coordinateInput.lng) !== coords.lng || !coordinateInput.lat.trim() || !coordinateInput.lng.trim())) e.coords = 'Select Set pin to save the entered coordinates';
     }
-    if (id === 'facilities' && facilities.length === 0) e.facilities = 'Pick at least one facility';
-    if (id === 'photos' && photos.length === 0) e.photos = 'Add at least one photo of your gym';
+    if (id === 'facilities') {
+      if (facilities.length === 0) e.facilities = 'Pick at least one facility';
+      if (form.openingHours.trim().length < 3) e.openingHours = 'Enter your opening hours';
+    }
+    if (id === 'photos' && photos.length < MIN_PHOTOS) e.photos = `Add at least ${MIN_PHOTOS} photos of your gym`;
     if (id === 'plans') {
       if (plans.length === 0) e.plans = 'Add at least one membership plan';
       if (plans.some((p) => p.name.trim().length < 2 || !(Number(p.duration) > 0) || !(Number(p.price) > 0))) e.plans = 'Every plan needs a name, days and a price';
     }
-    if (id === 'documents') {
+    if (id === 'submit') {
       for (const p of PROOFS) if (p.required && !data.documents.some((d) => d.kind === p.kind)) e[p.kind] = `Upload your ${p.label.toLowerCase()}`;
     }
     setErrors(e);
@@ -176,7 +229,7 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
   const go = (index: number) => navigate(`/partner/apply/${STEPS[index].id}`);
 
   const next = async () => {
-    if (STEPS[current].id === 'review') {
+    if (STEPS[current].id === 'submit') {
       setSubmitIssues([]);
       try {
         // Step links allow jumping directly to review with unsaved edits.
@@ -282,11 +335,26 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
   };
 
   const stepBody: Record<string, ReactNode> = {
+    owner: (
+      <div className="space-y-5">
+        <p className="text-sm text-[var(--color-muted)]">This helps us check that the gym is real. Only you and our review team can see these answers.</p>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="apply-ownerName" label="Owner's full name, as on the ID" error={errors.ownerName}>{xInput('ownerName', { maxLength: 60, autoComplete: 'name' })}</Field>
+          <Field id="apply-ownerRole" label="Your role" error={errors.ownerRole}>{xSelect('ownerRole', pairs(ROLES))}</Field>
+          <Field id="apply-ownerPhone" label="Owner's mobile number" error={errors.ownerPhone}>{xInput('ownerPhone', { type: 'tel', inputMode: 'tel', maxLength: 16, autoComplete: 'tel', placeholder: '98765 43210' })}</Field>
+          <Field id="apply-businessType" label="Type of business" error={errors.businessType}>{xSelect('businessType', pairs(BUSINESS_TYPES))}</Field>
+          <Field id="apply-businessName" label="Registered business name (optional)">{xInput('businessName', { maxLength: 120, autoComplete: 'organization' })}</Field>
+          <Field id="apply-gstNumber" label="GST number (optional)">{input('gstNumber', { maxLength: 15, placeholder: '27ABCDE1234F1Z5' })}</Field>
+          <Field id="apply-website" label="Website (optional)">{xInput('website', { inputMode: 'url', maxLength: 300, placeholder: 'mygym.in' })}</Field>
+          <Field id="apply-instagram" label="Instagram (optional)">{xInput('instagram', { maxLength: 60, placeholder: '@mygym' })}</Field>
+        </div>
+      </div>
+    ),
     details: (
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="apply-name" label="Gym name" error={errors.name} wide>{input('name', { maxLength: 120, autoComplete: 'organization' })}</Field>
-        <Field id="apply-category" label="Type of gym">
-          <select id="apply-category" className="input-field" value={form.category} onChange={set('category')}>
+        <Field id="apply-category" label="Type of gym" error={errors.category}>
+          <select id="apply-category" className="input-field" aria-invalid={!!errors.category} value={form.category} onChange={set('category')}>
             <option value="">Choose one</option>
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -294,8 +362,11 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
         <Field id="apply-establishedYear" label="Year started (optional)" error={errors.establishedYear}>{input('establishedYear', { inputMode: 'numeric', maxLength: 4, placeholder: '2018' })}</Field>
         <Field id="apply-phone" label="Gym phone number" error={errors.phone}>{input('phone', { type: 'tel', inputMode: 'tel', maxLength: 16, autoComplete: 'tel', placeholder: '98765 43210' })}</Field>
         <Field id="apply-email" label="Gym email (optional)">{input('email', { type: 'email', maxLength: 254, autoComplete: 'email' })}</Field>
-        <Field id="apply-gstNumber" label="GST number (optional)">{input('gstNumber', { maxLength: 15, placeholder: '27ABCDE1234F1Z5' })}</Field>
-        <Field id="apply-description" label="About your gym (optional)" wide>
+        <Field id="apply-audience" label="Who can join" error={errors.audience}>{xSelect('audience', Object.entries(AUDIENCES))}</Field>
+        <Field id="apply-trainerCount" label="Number of trainers (optional)">{xInput('trainerCount', { inputMode: 'numeric', maxLength: 3, placeholder: '4' })}</Field>
+        <Field id="apply-areaSqft" label="Floor area (sq ft)" error={errors.areaSqft}>{xInput('areaSqft', { inputMode: 'numeric', maxLength: 7, placeholder: '2500' })}</Field>
+        <Field id="apply-capacity" label="People at one time" error={errors.capacity}>{xInput('capacity', { inputMode: 'numeric', maxLength: 5, placeholder: '40' })}</Field>
+        <Field id="apply-description" label="About your gym" error={errors.description} wide>
           <textarea id="apply-description" className="input-field min-h-28" value={form.description} onChange={set('description')} maxLength={2000} placeholder="Equipment, trainers, timings, who it suits" />
         </Field>
       </div>
@@ -370,8 +441,19 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
           </div>
           {errors.facilities && <p role="alert" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{errors.facilities}</p>}
         </fieldset>
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold text-[var(--color-charcoal)]">Safety at your gym (optional)</legend>
+          <div className="grid gap-x-4 sm:grid-cols-2">
+            {SAFETY.map((s) => (
+              <label key={s} className="flex min-h-11 items-center gap-2.5 text-sm text-[var(--color-charcoal)]">
+                <input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={safety.includes(s)} onChange={() => setSafety(safety.includes(s) ? safety.filter((x) => x !== s) : [...safety, s])} />
+                {s}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field id="apply-openingHours" label="Opening hours (optional)" wide>{input('openingHours', { maxLength: 200, placeholder: 'Mon-Sat 5:30 AM - 10 PM, Sun 6 AM - 12 PM' })}</Field>
+          <Field id="apply-openingHours" label="Opening hours" error={errors.openingHours} wide>{input('openingHours', { maxLength: 200, placeholder: 'Mon-Sat 5:30 AM - 10 PM, Sun 6 AM - 12 PM' })}</Field>
           <Field id="apply-parking" label="Parking (optional)">{input('parking', { maxLength: 200, placeholder: 'Two-wheeler parking in front' })}</Field>
           <Field id="apply-accessibility" label="Accessibility (optional)">{input('accessibility', { maxLength: 200, placeholder: 'Ground floor, lift available' })}</Field>
           <Field id="apply-rules" label="Gym rules (optional)" wide>
@@ -382,7 +464,7 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
     ),
     photos: (
       <div className="space-y-5">
-        <p className="text-sm text-[var(--color-muted)]">Add clear photos of the floor, equipment and changing rooms. The first photo is your cover. Up to 12.</p>
+        <p className="text-sm text-[var(--color-muted)]">Add clear photos of the floor, equipment and changing rooms. The first photo is your cover. Add at least {MIN_PHOTOS}, up to 12.</p>
         {photos.length > 0 && (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {photos.map((url, i) => (
@@ -442,7 +524,7 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
         {errors.plans && <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{errors.plans}</p>}
       </div>
     ),
-    documents: (
+    submit: (
       <div className="space-y-6">
         <p className="text-sm text-[var(--color-muted)]">Only our review team can see these. They are never shown on your gym page.</p>
         {PROOFS.map((p) => {
@@ -461,22 +543,20 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
             />
           );
         })}
+        <Review
+          extra={extra}
+          form={form}
+          facilities={facilities}
+          photos={photos.length}
+          plans={plans}
+          onEdit={go}
+        />
       </div>
-    ),
-    review: (
-      <Review
-        form={form}
-        facilities={facilities}
-        photos={photos.length}
-        plans={plans}
-        documents={PROOFS.filter((p) => data.documents.some((d) => d.kind === p.kind)).map((p) => p.label)}
-        onEdit={go}
-      />
     ),
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6">
       <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--color-muted)]">List your gym</p>
       <h1 className="mt-1 text-3xl font-extrabold text-[var(--color-deepgray)]">{STEPS[current].label}</h1>
       {data.gym.status === 'CHANGES_REQUESTED' && data.request?.reviewNote && (
@@ -493,8 +573,8 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
           onBack={() => go(current - 1)}
           onNext={next}
           validate={check}
-          onSaveDraft={STEPS[current].id === 'review' ? undefined : () => save.mutate()}
-          nextLabel={STEPS[current].id === 'review' ? (data.gym.status === 'CHANGES_REQUESTED' ? 'Send again for review' : 'Submit for review') : 'Save and continue'}
+          onSaveDraft={STEPS[current].id === 'submit' ? undefined : () => save.mutate()}
+          nextLabel={STEPS[current].id === 'submit' ? (data.gym.status === 'CHANGES_REQUESTED' ? 'Send again for review' : 'Submit for review') : 'Save and continue'}
           busy={submit.isPending || !!uploading}
           saving={save.isPending}
           savedAt={savedAt}
@@ -516,20 +596,20 @@ function ApplyForm({ data, current }: { data: Application; current: number }) {
   );
 }
 
-function Review({ form, facilities, photos, plans, documents, onEdit }: {
-  form: Form; facilities: string[]; photos: number; plans: PlanRow[]; documents: string[]; onEdit: (step: number) => void;
+function Review({ extra, form, facilities, photos, plans, onEdit }: {
+  extra: Extra; form: Form; facilities: string[]; photos: number; plans: PlanRow[]; onEdit: (step: number) => void;
 }) {
   const rows: { step: number; title: string; lines: string[] }[] = [
-    { step: 0, title: 'Gym details', lines: [form.name, [form.category, form.establishedYear && `since ${form.establishedYear}`].filter(Boolean).join(', '), form.phone, form.email, form.gstNumber && `GST ${form.gstNumber}`].filter(Boolean) },
-    { step: 1, title: 'Location', lines: [form.address, form.location, `${form.city}, ${form.state} ${form.postalCode}`].filter(Boolean) },
-    { step: 2, title: 'Facilities', lines: [facilities.join(', ') || 'None picked', form.openingHours].filter(Boolean) },
-    { step: 3, title: 'Photos', lines: [`${photos} photo${photos === 1 ? '' : 's'}`] },
-    { step: 4, title: 'Plans', lines: plans.length ? plans.map((p) => `${p.name}: ₹${p.price} for ${p.duration} days`) : ['No plans yet'] },
-    { step: 5, title: 'Documents', lines: documents.length ? documents : ['Nothing uploaded yet'] },
+    { step: 0, title: 'Owner and business', lines: [[extra.ownerName, extra.ownerRole].filter(Boolean).join(', '), extra.ownerPhone, [extra.businessName, extra.businessType].filter(Boolean).join(', '), form.gstNumber && `GST ${form.gstNumber}`].filter(Boolean) },
+    { step: 1, title: 'Gym details', lines: [form.name, [form.category, form.establishedYear && `since ${form.establishedYear}`].filter(Boolean).join(', '), form.phone, form.email, AUDIENCES[extra.audience], extra.areaSqft && `${extra.areaSqft} sq ft, ${extra.capacity} people at one time`].filter(Boolean) },
+    { step: 2, title: 'Location', lines: [form.address, form.location, `${form.city}, ${form.state} ${form.postalCode}`].filter(Boolean) },
+    { step: 3, title: 'Facilities and timings', lines: [facilities.join(', ') || 'None picked', form.openingHours].filter(Boolean) },
+    { step: 4, title: 'Photos', lines: [`${photos} photo${photos === 1 ? '' : 's'}`] },
+    { step: 5, title: 'Membership plans', lines: plans.length ? plans.map((p) => `${p.name}: ₹${p.price} for ${p.duration} days`) : ['No plans yet'] },
   ];
   return (
     <div className="space-y-3">
-      <p className="text-sm text-[var(--color-muted)]">Check everything once. After you send it, we will tell you here and in your notifications when it is reviewed.</p>
+      <p className="text-sm text-[var(--color-muted)]">Check your answers once. After you send it, we will tell you here and in your notifications when it is reviewed.</p>
       {rows.map((r) => (
         <section key={r.title} className="flex items-start justify-between gap-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
           <div className="min-w-0">

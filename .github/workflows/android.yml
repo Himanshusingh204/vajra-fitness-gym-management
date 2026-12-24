@@ -1,0 +1,94 @@
+name: Android
+
+# Every change to the app is test-built. A mobile-v* tag builds the signed APK people download.
+on:
+  push:
+    branches: [staging]
+    paths: ['mobile/**', '.github/workflows/android.yml']
+    tags: ['mobile-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_URL: https://vajra-fitness-gym-management.vercel.app/api
+      EXPO_PUBLIC_SITE_URL: https://vajra-fitness-gym-management.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      # Android only installs an update whose version code is higher than the last one.
+      - name: Set the version
+        run: |
+          node -e "
+            const fs = require('fs');
+            const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            const tag = process.env.GITHUB_REF_NAME;
+            if (tag.startsWith('mobile-v')) app.expo.version = tag.slice('mobile-v'.length);
+            app.expo.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
+          "
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+
+      - name: Sign with the release key
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD to the repository secrets first."
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias kavach --ks-pass env:KEYSTORE_PASSWORD \
+            android/app/build/outputs/apk/release/app-release.apk
+          rm "$RUNNER_TEMP/release.jks"
+          "$tools/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+
+      - run: mv android/app/build/outputs/apk/release/app-release.apk Kavach-Fitness.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kavach-Fitness-apk
+          path: mobile/Kavach-Fitness.apk
+          retention-days: 14
+
+      # One release holds the newest file of each app, so the links on /download never change.
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view apps > /dev/null 2>&1 || gh release create apps --title "Kavach Fitness apps" --notes "The latest Windows and Android apps."
+          gh release upload apps Kavach-Fitness.apk --clobber

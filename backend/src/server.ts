@@ -1,5 +1,6 @@
 import { app } from './app';
 import { prisma } from './utils/prisma';
+import { startLive } from './utils/live';
 import { logger } from './utils/logger';
 import { redis } from './utils/redis';
 import { runScheduledJobs, JOB_INTERVAL_MS } from './jobs/scheduler';
@@ -70,11 +71,14 @@ const server = app.listen(PORT, () => {
 server.keepAliveTimeout = 120_000;
 server.headersTimeout = 125_000;
 
+const live = startLive(server);
+
 const shutdown = () => {
   if (stopping) return;
   stopping = true;
   // A request that never finishes must not hold up the deploy.
   setTimeout(() => process.exit(1), 25_000).unref();
+  void live.stop();
   server.close(async () => {
     await redis?.quit().catch(() => undefined);
     await prisma.$disconnect();

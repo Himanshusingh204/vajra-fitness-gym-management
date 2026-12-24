@@ -2,10 +2,10 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { gymReminderEmail } from '../utils/email';
 import { DAY_MS, EXPIRING_SOON_DAYS } from './membership.service';
+import { whatsappEnabled } from '../utils/whatsapp';
 import { sendPush } from './push.service';
 
 export const REMINDER_AUDIENCES = ['ALL', 'EXPIRING', 'FEES_DUE', 'SELECTED'] as const;
-export type ReminderAudience = (typeof REMINDER_AUDIENCES)[number];
 
 export const audienceWhere = (gymId: string, audience: string, memberIds: string[]): Prisma.MemberDetailsWhereInput => {
   const base = { gymId, user: { isActive: true } };
@@ -31,7 +31,7 @@ export const deliverReminder = async (reminderId: string) => {
 
   const members = await prisma.memberDetails.findMany({
     where: audienceWhere(reminder.gymId, reminder.audience, reminder.memberIds),
-    select: { user: { select: { id: true, email: true } } },
+    select: { user: { select: { id: true, email: true, phone: true } } },
   });
 
   const sent = await prisma.$transaction(async (tx) => {
@@ -52,6 +52,11 @@ export const deliverReminder = async (reminderId: string) => {
     if (reminder.sendEmail) {
       const mail = gymReminderEmail(reminder.gym.name, reminder.title, reminder.message);
       await tx.job.createMany({ data: members.map(({ user }) => ({ type: 'EMAIL', payload: { to: user.email, ...mail } })) });
+    }
+    if (reminder.sendWhatsApp && whatsappEnabled()) {
+      await tx.job.createMany({
+        data: members.flatMap(({ user }) => (user.phone ? [{ type: 'WHATSAPP', payload: { to: user.phone, parts: [reminder.gym.name, reminder.title, reminder.message] } }] : [])),
+      });
     }
     return true;
   });

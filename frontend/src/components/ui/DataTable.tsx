@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Download, Search } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from 'lucide-react';
 import EmptyState from './EmptyState';
 import type { TableState } from './useTableQuery';
 
@@ -38,8 +38,7 @@ type Props<T> = {
   loading?: boolean;
   error?: unknown;
   onRetry?: () => void;
-  onExport?: () => void;
-  exporting?: boolean;
+  actions?: ReactNode;
   emptyTitle?: string;
   emptyHint?: string;
 };
@@ -88,7 +87,7 @@ const pagerButton =
 
 export default function DataTable<T>({
   label, columns, rows, rowKey, state, onChange, total, searchPlaceholder, searchText, filters,
-  loading, error, onRetry, onExport, exporting, emptyTitle = 'Nothing here yet', emptyHint,
+  loading, error, onRetry, actions, emptyTitle = 'Nothing here yet', emptyHint,
 }: Props<T>) {
   const server = total !== undefined;
   const hasFilters = !!state.search || Object.keys(state.filters).length > 0;
@@ -120,7 +119,7 @@ export default function DataTable<T>({
     c.cell ? c.cell(row) : String((row as Record<string, unknown>)[c.key] ?? '—');
 
   const sortable = columns.filter(isSortable);
-  const showToolbar = searchPlaceholder || filters || onExport || sortable.length > 0;
+  const showToolbar = searchPlaceholder || filters || actions || sortable.length > 0;
 
   let body: ReactNode;
   if (loading && !rows) {
@@ -253,12 +252,7 @@ export default function DataTable<T>({
               Clear filters
             </button>
           )}
-          {onExport && (
-            <button type="button" onClick={onExport} disabled={exporting} className="btn-outline min-h-11 sm:ml-auto">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {exporting ? 'Exporting…' : 'Export'}
-            </button>
-          )}
+          {actions && <div className="sm:ml-auto">{actions}</div>}
         </div>
       )}
 

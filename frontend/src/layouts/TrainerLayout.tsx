@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, CalendarDays, ClipboardList, Dumbbell, TrendingUp, UserCircle, Users, Wallet } from 'lucide-react';
+import { Calendar, CalendarDays, ClipboardList, Dumbbell, Salad, TrendingUp, UserCircle, Users, Wallet } from 'lucide-react';
 import DashboardShell from '../components/shell/DashboardShell';
 import { useAuthStore } from '../store/useAuthStore';
 import { getMe } from '../api/auth.api';
@@ -23,6 +23,7 @@ export default function TrainerLayout() {
         { label: 'Clients', links: [
           { to: '/trainer/clients', id: 'clients', label: 'Clients', icon: Users },
           { to: '/trainer/workouts', id: 'workouts', label: 'Workout slips', icon: Dumbbell },
+          { to: '/trainer/diets', id: 'diets', label: 'Diet plans', icon: Salad },
           { to: '/trainer/progress', id: 'progress', label: 'Member progress', icon: TrendingUp },
         ] },
         { label: 'Money', links: [

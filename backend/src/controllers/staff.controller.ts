@@ -3,7 +3,6 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import argon2 from 'argon2';
 import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
-import { getOrSetJSON } from '../utils/cache';
 import { generateSecureToken, hashToken, TOKEN_TTL } from '../utils/tokens';
 import { FRONTEND_URL } from '../utils/env';
 import { createNotification, notifyGymOwner } from '../services/notification.service';
@@ -30,24 +29,19 @@ export const getStaff = async (req: AuthRequest, res: Response) => {
       where.branchId = branchId;
     }
 
-    // Frontend polls this every 30s — cache briefly so repeat polls hit
-    // Redis instead of the DB (same pattern as gym-stats).
-    const result = await getOrSetJSON(`staff:${gymId}:${branchId ?? 'all'}`, 15, async () => {
-      const [trainers, staff] = await Promise.all([
-        // Applications that are pending or rejected have their own endpoint.
-        prisma.trainerDetails.findMany({
-          where: { ...where, status: 'ACTIVE' },
-          include: { user: { select: { id: true, username: true, email: true, phone: true } }, branch: { select: { id: true, name: true } } }
-        }),
-        prisma.staffDetails.findMany({
-          where,
-          include: { user: { select: { id: true, username: true, email: true, phone: true } }, branch: { select: { id: true, name: true } } }
-        }),
-      ]);
-      return { trainers, staff };
-    });
+    const [trainers, staff] = await Promise.all([
+      // Applications that are pending or rejected have their own endpoint.
+      prisma.trainerDetails.findMany({
+        where: { ...where, status: 'ACTIVE' },
+        include: { user: { select: { id: true, username: true, email: true, phone: true } }, branch: { select: { id: true, name: true } } }
+      }),
+      prisma.staffDetails.findMany({
+        where,
+        include: { user: { select: { id: true, username: true, email: true, phone: true } }, branch: { select: { id: true, name: true } } }
+      }),
+    ]);
 
-    res.json(result);
+    res.json({ trainers, staff });
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch staff' });
   }
@@ -338,4 +332,28 @@ export const revokeTrainerInvite = async (req: AuthRequest, res: Response) => {
   } catch {
     res.status(500).json({ error: 'Failed to revoke invite' });
   }
+};
+
+// The login email stays as it is: only its owner can ask to change it.
+export const updateStaff = async (req: AuthRequest, res: Response) => {
+  const id = req.params.id as string;
+  const { username, phone, roleSpecifics, branchId, salary, hourlyRate } = req.body;
+  const staff = await prisma.staffDetails.findUnique({ where: { id } });
+  const trainer = staff ? null : await prisma.trainerDetails.findUnique({ where: { id } });
+  const detail = staff ?? trainer;
+  if (!detail || !(await canAccessGym(req.user, detail.gymId))) return res.status(404).json({ error: 'Staff member not found' });
+
+  if (branchId && !(await prisma.branch.count({ where: { id: branchId, gymId: detail.gymId } }))) {
+    return res.status(400).json({ error: 'Branch does not belong to this gym' });
+  }
+
+  const shared = branchId !== undefined ? { branchId } : {};
+  const [, updated] = await prisma.$transaction([
+    prisma.user.update({ where: { id: detail.userId }, data: { ...(username !== undefined && { username }), ...(phone !== undefined && { phone }) } }),
+    staff
+      ? prisma.staffDetails.update({ where: { id }, data: { ...shared, ...(roleSpecifics !== undefined && { role: roleSpecifics }), ...(salary !== undefined && { salary }) } })
+      : prisma.trainerDetails.update({ where: { id }, data: { ...shared, ...(roleSpecifics !== undefined && { specialization: roleSpecifics }), ...(hourlyRate !== undefined && { hourlyRate }) } }),
+  ]);
+  await logAudit({ action: 'STAFF_UPDATED', entity: staff ? 'StaffDetails' : 'TrainerDetails', entityId: id, details: JSON.stringify(Object.keys(req.body)), userId: req.user?.userId ?? null });
+  res.json(updated);
 };

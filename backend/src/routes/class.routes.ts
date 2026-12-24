@@ -1,11 +1,11 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import {
   getClasses, createClass, updateClass, deleteClass,
-  bookClass, cancelClassBooking, getClassBookings,
+  bookClass, cancelClassBooking, getClassBookings, getMyClassBookings,
 } from '../controllers/class.controller';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { gymIdParams, idParams, classIdParams } from '../utils/validators';
+import { gymIdParams, idParams, classIdParams, imageRef } from '../utils/validators';
 import { z } from 'zod';
 
 const router = Router();
@@ -25,6 +25,7 @@ const classSchema = z.object({
   location: z.string().trim().max(200).optional().nullable(),
   trainerId: z.string().uuid().optional().nullable(),
   branchId: z.string().uuid().optional().nullable(),
+  imageUrl: imageRef.optional().nullable(),
 });
 
 // Public: list classes for a gym
@@ -39,6 +40,7 @@ router.delete('/:id', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), val
 router.get('/:classId/bookings', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(classIdParams, ['params']), asyncHandler(getClassBookings));
 
 // Member: book/cancel class
+router.get('/my-bookings', authenticate, authorize(['MEMBER']), asyncHandler(getMyClassBookings));
 router.post('/:classId/book', authenticate, authorize(['MEMBER']), validate(classIdParams, ['params']), asyncHandler(bookClass));
 router.delete('/bookings/:id', authenticate, authorize(['MEMBER', 'GYM_ADMIN', 'SUPER_ADMIN']), validate(idParams, ['params']), asyncHandler(cancelClassBooking));
 

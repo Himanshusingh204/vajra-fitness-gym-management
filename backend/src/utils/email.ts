@@ -59,6 +59,8 @@ const senderAddress = (): string | null => {
   return null;
 };
 
+export const emailEnabled = () => !!process.env.SMTP_HOST && !!senderAddress();
+
 export const sendMail = async (to: string, subject: string, html: string) => {
   // Never hit a real SMTP server from the test suite, even if .env has live
   // credentials configured for local dev — mirrors the isTest bypass already
@@ -97,6 +99,25 @@ export const sendPasswordResetEmail = async (to: string, link: string) => {
     ),
   );
 };
+
+export const sendVerificationEmail = async (to: string, username: string, link: string) => {
+  const safe = escapeHtml(link);
+  await sendMail(
+    to,
+    'Confirm your email for Kavach Fitness',
+    shell(
+      'Confirm your email',
+      `<p>Hi ${escapeHtml(username)}, please confirm this is your email address. This link works for 3 days.</p>
+       <p><a href="${safe}" style="display:inline-block;background:#800020;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;">Confirm email</a></p>
+       <p style="color:#666;font-size:13px;">If you did not create an account, you can ignore this email.</p>`,
+    ),
+  );
+};
+
+export const ticketReplyEmail = (subject: string, reply: string) => ({
+  subject: `Re: ${subject}`,
+  html: shell('We replied to your ticket', `<p>${escapeHtml(reply).replace(/\n/g, '<br>')}</p><p style="color:#666;font-size:13px;">To answer, open Support in your Kavach Fitness account.</p>`),
+});
 
 export const sendTrainerInviteEmail = async (to: string, gymName: string, link: string) => {
   const safe = escapeHtml(link);

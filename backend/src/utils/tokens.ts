@@ -8,4 +8,5 @@ export const hashToken = (raw: string) => crypto.createHash('sha256').update(raw
 export const TOKEN_TTL = {
   activation: 7 * 24 * 60 * 60 * 1000, // 7 days
   passwordReset: 60 * 60 * 1000, // 1 hour
+  emailVerification: 3 * 24 * 60 * 60 * 1000, // 3 days
 };

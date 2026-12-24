@@ -41,7 +41,7 @@ export const getExpenses = async (req: AuthRequest, res: Response) => {
 export const recordExpense = async (req: AuthRequest, res: Response) => {
   try {
     const gymId = req.params.gymId as string;
-    const { category, description, amount, date, isRecurring, receiptUrl, notes } = req.body;
+    const { id, category, description, amount, date, isRecurring, receiptUrl, notes } = req.body;
 
     const gym = await prisma.gym.findUnique({ where: { id: gymId } });
     if (!gym) return res.status(404).json({ error: 'Gym not found' });
@@ -49,8 +49,14 @@ export const recordExpense = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
+    if (id) {
+      const sent = await prisma.expense.findUnique({ where: { id } });
+      if (sent) return sent.gymId === gymId ? res.json(sent) : res.status(409).json({ error: 'This expense id is already in use' });
+    }
+
     const expense = await prisma.expense.create({
       data: {
+        id,
         gymId,
         category,
         description,

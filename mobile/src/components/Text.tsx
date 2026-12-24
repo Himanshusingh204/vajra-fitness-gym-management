@@ -10,7 +10,7 @@ type Props = TextProps & {
 
 export function Text({ variant = 'body', muted, color, style, ...rest }: Props) {
   const { colors } = useTheme();
-  const role = variant === 'title' || variant === 'heading' ? 'header' : undefined;
+  const role = variant === 'display' || variant === 'title' || variant === 'heading' ? 'header' : undefined;
   return (
     <RNText
       accessibilityRole={role}

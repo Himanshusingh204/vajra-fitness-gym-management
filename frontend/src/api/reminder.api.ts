@@ -8,6 +8,7 @@ export interface Reminder {
   message: string;
   audience: ReminderAudience;
   sendEmail: boolean;
+  sendWhatsApp: boolean;
   sendAt: string;
   sentAt: string | null;
   status: 'SCHEDULED' | 'SENT' | 'CANCELLED';
@@ -20,10 +21,11 @@ export interface NewReminder {
   audience: ReminderAudience;
   memberIds?: string[];
   sendEmail: boolean;
+  sendWhatsApp: boolean;
   sendAt?: string;
 }
 
-export const getReminders = async (gymId: string): Promise<{ reminders: Reminder[]; audiences: Record<Exclude<ReminderAudience, 'SELECTED'>, number> }> =>
+export const getReminders = async (gymId: string): Promise<{ reminders: Reminder[]; audiences: Record<Exclude<ReminderAudience, 'SELECTED'>, number>; whatsapp: boolean }> =>
   (await api.get(`/reminders/gym/${gymId}`)).data;
 
 export const createReminder = async (gymId: string, data: NewReminder): Promise<Reminder> =>

@@ -32,3 +32,5 @@ export const checkInToday = async () => {
   const response = await api.post('/attendance/my/check-in');
   return response.data;
 };
+
+export const checkOutToday = async () => (await api.post('/attendance/my/check-out')).data;

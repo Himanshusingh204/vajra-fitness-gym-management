@@ -34,6 +34,9 @@ export function formatMoney(value: string | number | null | undefined): string {
   return `₹${text}`;
 }
 
+export const initials = (name: string): string =>
+  name.trim().split(/\s+/).map((w) => w[0] ?? '').filter((_, i, all) => i === 0 || i === all.length - 1).join('').toUpperCase();
+
 // Whole calendar days from today to the given date (negative when past).
 export function daysUntil(value: string | Date, now: Date = new Date()): number {
   const target = new Date(value);
@@ -98,6 +101,18 @@ export function statusTone(status: string | null | undefined): Tone {
       return 'neutral';
   }
 }
+
+// Expense categories and payment methods.
+export const categoryName = (code: string): string => (code === 'UPI' ? code : code === 'MISC' ? 'Other' : statusLabel(code));
+
+// 9876543210 and +91 98765 43210 both become 919876543210.
+export function whatsappLink(phone: string, text: string): string {
+  const digits = phone.replace(/\D/g, '').replace(/^0+/, '');
+  return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}?text=${encodeURIComponent(text)}`;
+}
+
+// Everything that isn't finished still needs an answer.
+export const isOpenEnquiry = (status: string): boolean => !['CONVERTED', 'CLOSED', 'LOST'].includes(status);
 
 export type ExerciseItem = { exercise: string; sets?: string; reps?: string; notes?: string };
 

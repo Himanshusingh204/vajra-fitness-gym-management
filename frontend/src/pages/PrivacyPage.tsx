@@ -1,3 +1,4 @@
+import SupportLink from '../components/SupportLink';
 import React from 'react';
 import { Link } from 'react-router';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -17,14 +18,14 @@ const PrivacyPage = () => {
   );
   return (
   <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">
       <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-3">Privacy Policy</h1>
       <p className="text-gray-500 dark:text-gray-400 mb-12 text-sm">
         Last updated: 23 December 2026 · Effective for all Kavach Fitness platform users
       </p>
 
       <Section title="1. Information We Collect">
-        <p>When you register or use the Kavach Fitness platform, we collect your name, email address, mobile number, and gym affiliation. If you allow notifications in the mobile app, we also store a device token to deliver them. Payment transactions are processed via Razorpay and we do not store card or bank details on our servers.</p>
+        <p>When you register or use the Kavach Fitness platform, we collect your name, email address, mobile number, and gym affiliation. You can also add your date of birth and gender; these are optional and only you can see them in the app. Gym owners give us business details and documents, which only our review team sees. If you allow notifications in the mobile app, we also store a device token to deliver them. Payment transactions are processed via Razorpay and we do not store card or bank details on our servers.</p>
       </Section>
 
       <Section title="2. How We Use Your Information">
@@ -37,7 +38,7 @@ const PrivacyPage = () => {
 
       <Section title="4. Data Retention">
         <p>If you review a gym, your first name and the first letter of your surname appear publicly with it. You can edit or delete the review at any time.</p>
-        <p>Member records are retained for a minimum of 3 years in accordance with Indian GST regulations. You can delete your account from your profile, as described on the <Link to="/delete-account" className="text-[var(--color-primary)] underline underline-offset-2">account deletion page</Link>, or by contacting <a href="mailto:support@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">support@kavachfitness.in</a>. Financial transaction records will be retained as legally required.</p>
+        <p>Member records are retained for a minimum of 3 years in accordance with Indian GST regulations. You can delete your account from your profile, as described on the <Link to="/delete-account" className="text-[var(--color-primary)] underline underline-offset-2">account deletion page</Link>, or by contacting <SupportLink />. Financial transaction records will be retained as legally required.</p>
       </Section>
 
       <Section title="5. Cookies">
@@ -49,7 +50,7 @@ const PrivacyPage = () => {
       </Section>
 
       <Section title="7. Contact">
-        <p>For any privacy-related queries, write to us at <a href="mailto:privacy@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">privacy@kavachfitness.in</a> or visit our <Link to="/contact" className="text-[var(--color-primary)] underline underline-offset-2">Contact page</Link>.</p>
+        <p>For any privacy-related queries, write to us at <SupportLink /> or visit our <Link to="/contact" className="text-[var(--color-primary)] underline underline-offset-2">Contact page</Link>.</p>
       </Section>
     </div>
   </div>

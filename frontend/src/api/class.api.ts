@@ -4,6 +4,7 @@ export interface GymClass {
   id: string;
   name: string;
   description?: string | null;
+  imageUrl?: string | null;
   capacity: number;
   duration: number;
   dayOfWeek?: string | null;
@@ -52,6 +53,15 @@ export const deleteClass = async (id: string) => {
 export const bookClass = async (classId: string) => {
   const response = await api.post(`/classes/${classId}/book`);
   return response.data;
+};
+
+export const getMyClassBookings = async () => {
+  const response = await api.get<{ id: string; classId: string; status: 'BOOKED' | 'WAITLISTED' }[]>('/classes/my-bookings');
+  return response.data;
+};
+
+export const cancelClassBooking = async (id: string) => {
+  await api.delete(`/classes/bookings/${id}`);
 };
 
 export const getClassBookings = async (classId: string) => {

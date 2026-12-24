@@ -19,7 +19,14 @@ const complete = {
   phone: '9876501234',
   postalCode: '411001',
   facilities: ['Free Weights', 'Cardio'],
-  galleryUrls: ['/gym/1.webp'],
+  galleryUrls: ['/gym/1.webp', '/gym/2.webp', '/gym/3.webp'],
+  category: 'Gym',
+  description: 'Free weights, cardio and coaching for all levels.',
+  openingHours: 'Mon-Sat 6 AM - 10 PM',
+  details: {
+    ownerName: 'Karan Shah', ownerRole: 'Owner', ownerPhone: '9876501235', businessType: 'Sole proprietorship',
+    audience: 'EVERYONE', areaSqft: 2500, capacity: 40, safety: ['CCTV'],
+  },
   plans: [{ name: 'Monthly', duration: 30, price: 1500 }],
 };
 
@@ -49,7 +56,7 @@ describe('Gym onboarding', () => {
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('INCOMPLETE');
     const paths = res.body.issues.map((i: any) => i.path);
-    expect(paths).toEqual(expect.arrayContaining(['phone', 'postalCode', 'facilities', 'galleryUrls', 'plans', 'documents']));
+    expect(paths).toEqual(expect.arrayContaining(['phone', 'postalCode', 'facilities', 'galleryUrls', 'plans', 'documents', 'details.ownerName', 'details.areaSqft']));
   });
 
   it('saves drafts, keeps plan ids and validates step data', async () => {
@@ -89,7 +96,7 @@ describe('Gym onboarding', () => {
 
     const inbox = await authGet(adminToken, '/api/admin/approvals');
     const item = inbox.body.find((r: any) => r.gymId === gymId);
-    expect(item).toMatchObject({ type: 'GYM_REGISTRATION', proposedValue: { name: 'Steel Yard', postalCode: '411001' } });
+    expect(item).toMatchObject({ type: 'GYM_REGISTRATION', proposedValue: { name: 'Steel Yard', postalCode: '411001', ownerName: 'Karan Shah', areaSqft: 2500 } });
     expect(item.documents.map((d: any) => d.document.kind).sort()).toEqual(['BUSINESS_PROOF', 'ID_PROOF']);
     const link = await authGet(adminToken, `/api/uploads/${item.documents[0].document.id}/link`);
     expect(link.status).toBe(200);
@@ -102,20 +109,24 @@ describe('Gym onboarding', () => {
     expect(back.body.gym.status).toBe('CHANGES_REQUESTED');
     expect(back.body.request).toMatchObject({ status: 'CHANGES_REQUESTED', reviewNote: 'Add a clearer shop licence' });
 
-    expect((await patch(token, { description: 'Now with a sauna' })).status).toBe(200);
+    expect((await patch(token, { description: 'Now with a sauna, new racks and more cardio machines.' })).status).toBe(200);
     expect((await uploadProof(token, 'BUSINESS_PROOF', gymId)).status).toBe(201);
     const resubmitted = await authPost(token, '/api/onboarding/gym/submit', {});
     expect(resubmitted.status).toBe(200);
     expect(resubmitted.body.request.id).toBe(item.id);
 
     const stored = await prisma.approvalRequest.findUnique({ where: { id: item.id }, include: { documents: true, events: true } });
-    expect(stored).toMatchObject({ status: 'PENDING_REVIEW', currentValue: { description: null }, proposedValue: { description: 'Now with a sauna' } });
+    expect(stored).toMatchObject({ status: 'PENDING_REVIEW', currentValue: { description: complete.description }, proposedValue: { description: 'Now with a sauna, new racks and more cardio machines.' } });
     expect(stored!.documents).toHaveLength(2);
     expect(stored!.events.map((e) => e.toStatus)).toEqual(['PENDING_REVIEW', 'CHANGES_REQUESTED', 'PENDING_REVIEW']);
 
     expect((await decide({ decision: 'APPROVED' })).status).toBe(200);
     expect(await prisma.gym.findUnique({ where: { id: gymId } })).toMatchObject({ status: 'APPROVED', isApproved: true });
     const ownerId = (await prisma.gym.findUnique({ where: { id: gymId } }))!.ownerId;
+    // The owner's private answers never reach the public page.
+    const page = await agent.get(`/api/public/gyms/${gymId}`);
+    expect(page.status).toBe(200);
+    expect(JSON.stringify(page.body)).not.toMatch(/Karan Shah|9876501235|Sole proprietorship/);
     expect(await prisma.notification.findFirst({ where: { userId: ownerId, title: 'Your gym is approved' } })).not.toBeNull();
     expect((await decide({ decision: 'REJECTED' })).status).toBe(409);
   });

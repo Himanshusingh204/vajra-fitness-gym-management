@@ -3,6 +3,7 @@ import {
   getStaff,
   addStaff,
   deleteStaff,
+  updateStaff,
   getTrainerApplications,
   approveTrainerApplication,
   rejectTrainerApplication,
@@ -10,7 +11,7 @@ import {
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { readLimiter } from '../middlewares/rateLimit.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { staffAddSchema, gymIdParams, idParams, trainerApplicationsQuery, trainerRejectSchema } from '../utils/validators';
+import { staffAddSchema, staffUpdateSchema, gymIdParams, idParams, trainerApplicationsQuery, trainerRejectSchema } from '../utils/validators';
 
 const router = Router();
 router.use(readLimiter);
@@ -32,6 +33,7 @@ router.get(
 );
 router.put('/trainer-applications/:id/approve', validate(idParams, ['params']), asyncHandler(approveTrainerApplication));
 router.put('/trainer-applications/:id/reject', validate(idParams, ['params']), validate(trainerRejectSchema), asyncHandler(rejectTrainerApplication));
+router.put('/:id', validate(idParams, ['params']), validate(staffUpdateSchema), asyncHandler(updateStaff));
 router.delete('/:id', validate(idParams, ['params']), asyncHandler(deleteStaff));
 
 export default router;

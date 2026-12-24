@@ -5,6 +5,7 @@ import { decideRefund, type PayoutRow, type RefundRow } from '../../api/payment.
 import DataTable, { type Column } from '../../components/ui/DataTable';
 import StatusBadge from '../../components/ui/StatusBadge';
 import type { TableState } from '../../components/ui/useTableQuery';
+import CommissionForm from './CommissionForm';
 import { useNotificationStore } from '../../store/useNotificationStore';
 import { formatPrice } from '../../utils/format';
 
@@ -173,6 +174,9 @@ export default function FinancePanel() {
       </Section>
       <Section title="Mismatches with Razorpay">
         <DataTable label="Reconciliation mismatches" columns={issueColumns} rows={issues.data} rowKey={(i) => i.id} {...tables.issues} loading={issues.isLoading} error={issues.error} onRetry={() => issues.refetch()} emptyTitle="Nothing to check." emptyHint="The daily reconciliation lists payments, refunds and transfers that don't match Razorpay." />
+      </Section>
+      <Section title="Commission">
+        <CommissionForm />
       </Section>
       <Section title="Payout accounts">
         <PayoutAccountForm />

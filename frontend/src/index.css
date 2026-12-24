@@ -129,13 +129,17 @@
 
 /* Height the floating navbar takes; --nav-offset is what is on screen right now. */
 :root {
-  --nav-height: 5.25rem;
+  --nav-height: 6.25rem;
   --nav-offset: 0px;
 }
 
 /* Hero photos run up behind the glass navbar. Outside the layers so it beats the padding utility. */
 main:has(.under-nav) {
   padding-top: 0;
+}
+/* An announcement stays below the navbar on those pages too. */
+main:has(.under-nav) > .site-notice {
+  margin-top: var(--nav-height);
 }
 
 /* Components */
@@ -157,6 +161,49 @@ main:has(.under-nav) {
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer text-[var(--color-charcoal)] bg-[var(--color-surface)] border border-[var(--color-border)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-60 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)];
   }
+
+  /* Small responses to hover and press. Reduced motion switches them off further down. */
+  .btn-primary, .btn-accent, .btn-outline, .btn-ghost {
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.2s, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-primary > svg:last-child:not(:first-child), .btn-accent > svg:last-child:not(:first-child) {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (hover: hover) {
+    .btn-primary:hover, .btn-accent:hover {
+      box-shadow: 0 8px 18px -10px var(--color-primary);
+    }
+    .btn-primary:hover > svg:last-child:not(:first-child), .btn-accent:hover > svg:last-child:not(:first-child) {
+      transform: translateX(3px);
+    }
+    .lift:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 28px -22px rgb(0 0 0 / 0.5);
+    }
+  }
+  .lift {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s, border-color 0.2s;
+  }
+
+  .check {
+    @apply h-[18px] w-[18px] shrink-0 cursor-pointer appearance-none rounded border border-[var(--color-border-strong)] bg-[var(--color-surface)] bg-center bg-no-repeat transition-[background-color,border-color,transform] duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)];
+  }
+  .check:checked {
+    border-color: #8a1028;
+    background-color: #8a1028;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-6.5'/%3E%3C/svg%3E");
+  }
+
+  /* Filters on phones: a sheet from the bottom edge. */
+  .filter-sheet {
+    @apply m-0 mt-auto w-full max-w-none rounded-t-2xl bg-[var(--color-surface)] p-0 text-[var(--color-charcoal)];
+  }
+  .filter-sheet[open] { animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+  .filter-sheet::backdrop { background: rgb(0 0 0 / 0.5); animation: fade-in 0.2s ease; }
+  body:has(.filter-sheet[open]) { overflow: hidden; }
+  .pop-in { animation: pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+  details[open] > .details-body { animation: fade-in 0.2s ease; }
+  button[aria-pressed="true"] > .lucide-heart { animation: heart 0.3s ease; }
 
   .btn-primary:active,
   .btn-outline:active,
@@ -237,7 +284,7 @@ main:has(.under-nav) {
   }
 
   .section-pad {
-    @apply py-20 md:py-28;
+    @apply py-14 md:py-20;
   }
 
   .text-gradient {
@@ -263,6 +310,11 @@ main:has(.under-nav) {
 @keyframes chart-scale { to { transform: scale(1); } }
 @keyframes chart-grow-y { to { transform: scaleY(1); } }
 @keyframes chart-grow-x { to { transform: scaleX(1); } }
+
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.85); } }
+@keyframes heart { 40% { transform: scale(1.3); } }
 
 @keyframes float {
   0%, 100% { transform: translateY(0); }
@@ -348,6 +400,42 @@ main:has(.under-nav) {
 .stagger > *:nth-child(7) { animation-delay: 0.26s; }
 .stagger > *:nth-child(8) { animation-delay: 0.3s; }
 
+/* Dashboards: small movements that answer a hover, a press or new data. */
+@media (prefers-reduced-motion: no-preference) {
+  .dash tbody tr,
+  .dash main ul.divide-y > li {
+    animation: row-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .dash :is(tbody tr, main ul.divide-y > li):nth-child(2) { animation-delay: 30ms; }
+  .dash :is(tbody tr, main ul.divide-y > li):nth-child(3) { animation-delay: 60ms; }
+  .dash :is(tbody tr, main ul.divide-y > li):nth-child(4) { animation-delay: 90ms; }
+  .dash :is(tbody tr, main ul.divide-y > li):nth-child(5) { animation-delay: 120ms; }
+  .dash :is(tbody tr, main ul.divide-y > li):nth-child(n + 6) { animation-delay: 150ms; }
+
+  .dash aside nav a > svg { transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .dash aside nav a:hover > svg { transform: scale(1.18) rotate(-6deg); }
+  .dash aside nav a[aria-current='page'] > svg { animation: settle 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+  .tile-icon { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .tile:hover .tile-icon { transform: scale(1.12) rotate(-6deg); }
+  .photo-zoom > img { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+  :is(tr, li, .group):hover .photo-zoom > img { transform: scale(1.1); }
+  .slow-zoom { animation: slow-zoom 24s ease-in-out infinite alternate; }
+  .empty-icon > svg { animation: float 4s ease-in-out infinite; }
+
+  .side-sheet[open] { animation: sheet-side 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+  .quick-search[open] { animation: pop-in 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+  .toast-in { animation: toast-in 0.35s cubic-bezier(0.34, 1.4, 0.64, 1); }
+}
+.side-sheet::backdrop, .quick-search::backdrop { background: rgb(0 0 0 / 0.5); animation: fade-in 0.2s ease; }
+body:has(:is(.side-sheet, .quick-search)[open]) { overflow: hidden; }
+
+@keyframes row-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes settle { from { transform: scale(0.7); } }
+@keyframes slow-zoom { to { transform: scale(1.08); } }
+@keyframes sheet-side { from { transform: translateX(100%); } }
+@keyframes toast-in { from { opacity: 0; transform: translateX(24px) scale(0.95); } }
+
 /* Accessibility: respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -419,6 +507,39 @@ main:has(.under-nav) {
 /* In dark mode gray-300 is used for text, not borders. */
 [data-theme="dark"] .dash {
   --color-gray-300: var(--color-charcoal);
+}
+/* Panels, tables and the menu share one quiet look. */
+.dash main div.rounded-lg.border {
+  border-radius: 0.75rem;
+}
+.dash thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+}
+.dash tbody tr:hover {
+  background-color: color-mix(in srgb, var(--color-deepgray) 3%, transparent);
+}
+.shell-link {
+  position: relative;
+}
+.shell-link::before {
+  content: '';
+  position: absolute;
+  inset: 0.5rem auto 0.5rem -0.75rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-primary);
+  transform: scaleY(0);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.shell-link.is-active::before {
+  transform: scaleY(1);
+}
+.shell-link > svg {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.shell-link:hover > svg {
+  transform: scale(1.12);
 }
 .dash table {
   border-collapse: collapse;
@@ -508,4 +629,15 @@ main:has(.under-nav) {
   .auth-stagger > :nth-child(4), .auth-fields form > :nth-child(3), .auth-fields li:nth-child(3) { animation-delay: 180ms; }
   .auth-fields form > :nth-child(4) { animation-delay: 240ms; }
   .auth-fields form > :nth-child(n + 5) { animation-delay: 300ms; }
+}
+
+/* Ctrl+P on any page: only the content, on white paper. */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body, #root, #root > div { background: #fff !important; color: #111; }
+  nav, aside, footer, header:has(nav), [role='tablist'], .btn-primary, .btn-accent, .btn-outline, .btn-ghost { display: none; }
+  main { padding: 0; }
+  .overflow-x-auto, .overflow-y-auto, .overflow-hidden { overflow: visible; max-height: none; }
+  tr, .card { break-inside: avoid; }
+  thead { display: table-header-group; }
 }

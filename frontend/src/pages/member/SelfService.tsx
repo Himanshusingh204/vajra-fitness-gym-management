@@ -1,24 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { checkInToday } from '../../api/membership.api';
+import { checkInToday, checkOutToday } from '../../api/membership.api';
 import { getMyReferrals } from '../../api/referral.api';
 
-export function CheckInButton() {
+/** `inside` is true while today's visit has no check-out yet. */
+export function CheckInButton({ inside }: { inside?: boolean }) {
   const qc = useQueryClient();
   const checkIn = useMutation({
     mutationFn: checkInToday,
     onSettled: () => qc.invalidateQueries({ queryKey: ['myAttendance'] }),
   });
-  const error = (checkIn.error as any)?.response?.data?.error;
+  const checkOut = useMutation({
+    mutationFn: checkOutToday,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['myAttendance'] }),
+  });
+  const error = ((checkOut.error ?? checkIn.error) as any)?.response?.data?.error;
 
   return (
     <div className="mb-6 flex flex-wrap items-center gap-3">
-      <button
+      {inside ? (
+        <button onClick={() => checkOut.mutate()} disabled={checkOut.isPending} className="btn-outline px-5 py-2.5 text-sm">{checkOut.isPending ? 'Checking out…' : 'Check out'}</button>
+      ) : <button
         onClick={() => checkIn.mutate()}
         disabled={checkIn.isPending || checkIn.isSuccess}
         className="rounded-lg bg-[var(--color-primary)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50"
       >
         {checkIn.isSuccess ? 'Checked in' : 'Check in today'}
-      </button>
+      </button>}
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   );

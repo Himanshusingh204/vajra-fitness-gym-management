@@ -194,6 +194,9 @@ describe('Razorpay payments', () => {
     }
     expect((await prisma.fee.findUnique({ where: { id: fee.id } }))?.status).toBe('PAID');
     expect((await prisma.paymentOrder.findUnique({ where: { orderId: 'order_retry' } }))?.status).toBe('PAID');
+    // The gym is owed the whole fee, and the entries balance.
+    const ledger = await prisma.ledgerEntry.findMany({ where: { gymId: gym.id }, orderBy: { account: 'asc' }, select: { account: true, amountPaise: true } });
+    expect(ledger).toEqual([{ account: 'GYM_PAYABLE', amountPaise: 150000 }, { account: 'MEMBER_PAID', amountPaise: -150000 }]);
   });
 
   it('processes a valid payment.captured webhook', async () => {

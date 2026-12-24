@@ -1,23 +1,29 @@
-import React, { useState } from 'react';
-import { Navigate, useNavigate, useOutletContext } from 'react-router';
+import React, { Fragment, useState } from 'react';
+import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Building2, CheckCircle, Clock, Plus, Pencil, Trash2, Mail, FileText, Star, XCircle,
-  Diamond, CreditCard, DollarSign, AlertTriangle, Archive, Pin, Tag, FileCode, CalendarDays,
-} from 'lucide-react';
+import { Building2, CheckCircle, Clock, Plus, Pencil, Trash2, Mail, FileText, Star, XCircle, Diamond, CreditCard, DollarSign, AlertTriangle, Archive, Pin, Tag, FileCode, Users, Dumbbell, UserCog } from 'lucide-react';
 import api, { downloadFile } from '../services/api';
 import { getPendingBranches, approveBranch, rejectBranch, type PendingBranch } from '../api/branch.api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import ExportButtons from '../components/ExportButtons';
 import { LineChart } from '../components/charts';
 import WebsiteRequestsPanel from './superadmin/WebsiteRequestsPanel';
 import ChangeRequestsPanel from './superadmin/ChangeRequestsPanel';
 import SystemStatus from './superadmin/SystemStatus';
 import FinancePanel from './superadmin/FinancePanel';
+import BookingsPanel from './superadmin/BookingsPanel';
+import TicketThread, { type TicketMessage } from '../components/TicketThread';
+import { SITE_CONTENT_KEYS, type SiteContentKey } from '../hooks/useSiteContent';
+import { useListFilter } from '../components/ui/useListFilter';
 import AccountSettings from './AccountSettings';
 import PanelEmpty from '../components/ui/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import StatTile from '../components/ui/StatTile';
 import DataTable, { type Column } from '../components/ui/DataTable';
 import StatusBadge from '../components/ui/StatusBadge';
 import { useTableQuery } from '../components/ui/useTableQuery';
+import { errorText } from '../utils/errorText';
+import type { SaaSPlan } from '../api/saas.api';
 
 type AnalyticsData = {
   // Basic metrics
@@ -89,6 +95,7 @@ type Ticket = {
   status: string;
   createdAt: string;
   user?: { username: string; email: string } | null;
+  messages: TicketMessage[];
 };
 
 type AuditLog = {
@@ -112,19 +119,17 @@ const deltaNote = ({ last30, prev30 }: OverviewCount) => {
   return `+${last30} this month, ${pct >= 0 ? 'up' : 'down'} ${Math.abs(pct)}%`;
 };
 
-type SaaSPlan = {
-  id: string;
-  name: string;
-  code: string;
-  description: string | null;
-  monthlyPrice: number;
-  maxGyms: number;
-  maxMembers: number | null;
-  maxTrainers: number | null;
-  maxStaff: number | null;
-  advancedReports: boolean;
-  isActive: boolean;
+// Features the server only opens for plans that list them (PLAN_FEATURES in entitlements.service.ts).
+const PLAN_FEATURES: Record<string, string> = {
+  'pt-bookings': 'Personal training bookings',
+  'workout-slips': 'Workout slips',
+  'advanced-reports': 'Analytics',
 };
+const EMPTY_PLAN = {
+  name: '', code: '', description: '', monthlyPrice: 0, quarterlyPrice: 0, halfYearlyPrice: 0, yearlyPrice: 0,
+  maxGyms: 1, maxBranches: 1, maxMembers: '', maxTrainers: '', maxStaff: '', features: '', included: [] as string[],
+};
+
 
 type Subscription = {
   id: string;
@@ -172,8 +177,8 @@ const PRIORITY_STYLES: Record<string, string> = {
 
 const StatCard = ({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color: string }) => (
   <div className="bg-[var(--color-surface)] rounded-lg p-6 border border-[var(--color-border)] shadow-sm">
-    <p className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2">{label}</p>
-    <p className={`text-3xl font-extrabold ${color}`}>{value}</p>
+    <p className="mb-1 text-sm font-medium text-gray-500">{label}</p>
+    <p className={`text-2xl font-extrabold tabular-nums tracking-tight ${color}`}>{value}</p>
     {sub && <p className="text-xs text-gray-400 mt-1">{sub}</p>}
   </div>
 );
@@ -425,19 +430,31 @@ const SuperAdminDashboard = () => {
     queryFn: () => api.get('/saas/subscriptions').then((r) => r.data),
     refetchInterval: 30000,
   });
-  const [planForm, setPlanForm] = useState({ name: '', code: '', description: '', monthlyPrice: 0, maxGyms: 1, maxMembers: '', maxTrainers: '', maxStaff: '', features: '' });
-  const createPlan = useMutation({
-    mutationFn: (data: typeof planForm) => api.post('/saas/plans', {
+  const gymList = useListFilter(gyms, { name: 'gyms', text: (g) => `${g.name} ${g.city} ${g.state} ${g.owner?.email ?? ''}`, group: (g) => (g.isApproved ? 'Active' : 'Pending') });
+  const feeList = useListFilter(platformFees, { name: 'payments', text: (f) => `${f.member?.user?.username ?? ''} ${f.gym?.name ?? ''}`, group: (f) => f.status });
+  const ticketList = useListFilter(tickets, { name: 'tickets', text: (t) => `${t.subject} ${t.user?.username ?? ''} ${t.user?.email ?? ''}`, group: (t) => t.status });
+  const messageList = useListFilter(platformMessages, { name: 'messages', text: (m) => `${m.name} ${m.email} ${m.subject ?? ''} ${m.message}`, group: (m) => m.status });
+  const subscriptionList = useListFilter(subscriptions, { name: 'subscriptions', text: (s) => `${s.gym.name} ${s.gym.city} ${s.plan.name}`, group: (s) => s.status });
+  const logList = useListFilter(logs, { name: 'activity', text: (l) => `${l.action} ${l.details ?? ''} ${l.user?.username ?? ''} ${l.user?.email ?? ''}`, group: (l) => l.entity, groupName: 'type' });
+  const [planForm, setPlanForm] = useState(EMPTY_PLAN);
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const savePlan = useMutation({
+    mutationFn: ({ features, included, ...data }: typeof planForm) => api.request({ method: editingPlanId ? 'put' : 'post', url: editingPlanId ? `/saas/plans/${editingPlanId}` : '/saas/plans', data: {
       ...data,
       description: data.description || null,
       monthlyPrice: Number(data.monthlyPrice) || 0,
+      quarterlyPrice: Number(data.quarterlyPrice) || 0,
+      halfYearlyPrice: Number(data.halfYearlyPrice) || 0,
+      yearlyPrice: Number(data.yearlyPrice) || 0,
       maxGyms: Number(data.maxGyms) || 1,
+      maxBranches: Number(data.maxBranches) || 1,
       maxMembers: data.maxMembers ? Number(data.maxMembers) : null,
       maxTrainers: data.maxTrainers ? Number(data.maxTrainers) : null,
       maxStaff: data.maxStaff ? Number(data.maxStaff) : null,
-      features: data.features ? data.features.split(',').map((f) => f.trim()).filter(Boolean) : [],
-    }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-plans'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); setPlanForm({ name: '', code: '', description: '', monthlyPrice: 0, maxGyms: 1, maxMembers: '', maxTrainers: '', maxStaff: '', features: '' }); },
+      features: [...features.split(',').map((f) => f.trim()).filter((f) => f && !(f in PLAN_FEATURES)), ...included],
+      advancedReports: included.includes('advanced-reports'),
+    } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-plans'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); setPlanForm(EMPTY_PLAN); setEditingPlanId(null); },
   });
   const togglePlan = useMutation({
     mutationFn: (plan: SaaSPlan) => api.put(`/saas/plans/${plan.id}`, { isActive: !plan.isActive }),
@@ -452,10 +469,27 @@ const SuperAdminDashboard = () => {
     mutationFn: ({ id, days }: { id: string; days: number }) => api.post(`/saas/subscriptions/${id}/extend`, { days }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); },
   });
+  // Makes the invoice the first time, then returns the same one.
+  const createInvoice = useMutation({
+    mutationFn: async (subscriptionId: string) => {
+      const { data } = await api.post('/saas/invoices/generate', { subscriptionId });
+      await downloadFile(`/saas/invoices/${data.id}/pdf`, `${data.invoiceNumber}.pdf`);
+    },
+  });
   const updateSubStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.patch(`/saas/subscriptions/${id}`, { status }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['analytics'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); },
   });
+
+  const changePlan = useMutation({
+    mutationFn: ({ sub, planId }: { sub: Subscription; planId: string }) => {
+      const next = saasPlans.find((p) => p.id === planId);
+      const up = (next?.monthlyPrice ?? 0) >= sub.plan.monthlyPrice;
+      return api.post(`/saas/${up ? 'upgrade' : 'downgrade'}`, { gymId: sub.gym.id, planId });
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); },
+  });
+  const [openTicket, setOpenTicket] = useState<string | null>(null);
 
   const users = usersData ?? [];
   const roleFilter = usersTable.state.filters.role ?? 'ALL';
@@ -582,18 +616,19 @@ const SuperAdminDashboard = () => {
         {/* ANALYTICS */}
         {activeTab === 'analytics' && (
           <div className="space-y-8">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <PageHeader
+              title="Platform overview"
+              description={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              actions={<Link to="/admin/approvals" className="btn-primary min-h-11">Review approvals</Link>}
+            />
+            <div className="grid grid-cols-2 gap-3 stagger sm:gap-4 lg:grid-cols-4">
               {([
-                ['Members', overview?.members],
-                ['Trainers', overview?.trainers],
-                ['Gym owners', overview?.owners],
-                ['Gyms', overview?.gyms],
-              ] as const).map(([label, count]) => (
-                <div key={label} className="bg-[var(--color-surface)] rounded-lg p-6 border border-[var(--color-border)]">
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">{label}</p>
-                  <p className="text-3xl font-extrabold tabular-nums text-[var(--color-deepgray)] dark:text-white">{count ? count.total : '—'}</p>
-                  <p className="mt-1 text-xs text-gray-500">{count ? deltaNote(count) : 'Loading…'}</p>
-                </div>
+                ['Gyms', overview?.gyms, Building2, '/admin/gyms', 'primary'],
+                ['Members', overview?.members, Users, '/admin/users', 'plain'],
+                ['Trainers', overview?.trainers, Dumbbell, '/admin/users', 'plain'],
+                ['Gym owners', overview?.owners, UserCog, '/admin/users', 'plain'],
+              ] as const).map(([label, count, icon, to, tone]) => (
+                <StatTile key={label} label={label} value={count ? count.total : '—'} hint={count ? deltaNote(count) : 'Loading…'} icon={icon} to={to} tone={tone} />
               ))}
             </div>
 
@@ -833,12 +868,14 @@ const SuperAdminDashboard = () => {
         {activeTab === 'gyms' && (
           <Panel
             title={`Registered Gym Partners (${gyms.length})`}
-            action={<button onClick={() => downloadFile('/exports/gyms.csv', 'gyms.csv')} className="btn-outline text-sm px-3 py-1.5">Export CSV</button>}
+            action={<ExportButtons path="/exports/gyms" name="gyms" />}
           >
             {gymsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : gyms.length === 0 ? (
               <EmptyState text="No gyms registered yet." />
             ) : (
               <div className="overflow-x-auto">
+                <div className="px-6 py-3">{gymList.controls}</div>
+                {gymList.noMatch}
                 <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
@@ -848,7 +885,7 @@ const SuperAdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {gyms.map((gym) => (
+                    {gymList.rows.map((gym) => (
                       <tr key={gym.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="Gym Name" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{gym.name}</td>
                         <td data-label="Location" className="px-6 py-4 text-gray-500 dark:text-gray-400">{gym.city}, {gym.state}</td>
@@ -1038,7 +1075,7 @@ const SuperAdminDashboard = () => {
 
         {activeTab === 'bookings' && (
           <Panel title="Bookings">
-            <PanelEmpty icon={<CalendarDays className="h-8 w-8" />} title="Cross-gym bookings arrive in a later phase" hint="Each gym's PT and class bookings are in its owner console for now. A platform-wide view comes with marketplace orders." />
+            <div className="p-6"><BookingsPanel /></div>
           </Panel>
         )}
 
@@ -1079,6 +1116,8 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No fee records yet." />
             ) : (
               <div className="overflow-x-auto">
+                <div className="px-6 py-3">{feeList.controls}</div>
+                {feeList.noMatch}
                 <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
@@ -1088,7 +1127,7 @@ const SuperAdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {platformFees.map((fee) => (
+                    {feeList.rows.map((fee) => (
                       <tr key={fee.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="Member" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{fee.member?.user?.username || '—'}</td>
                         <td data-label="Gym" className="px-6 py-4 text-gray-500 dark:text-gray-400">{fee.gym?.name || '—'}</td>
@@ -1139,7 +1178,7 @@ const SuperAdminDashboard = () => {
                   {ROLES.map((r) => <option key={r} value={r}>{r === 'ALL' ? 'All roles' : r.replace('_', ' ')}</option>)}
                 </select>
               }
-              onExport={() => downloadFile(`/exports/users.csv${roleFilter === 'ALL' ? '' : `?role=${roleFilter}`}`, 'users.csv')}
+              actions={<ExportButtons path="/exports/users" name="users" query={roleFilter === 'ALL' ? '' : `role=${roleFilter}`} />}
               emptyTitle="No users yet."
             />
           </Panel>
@@ -1307,26 +1346,26 @@ const SuperAdminDashboard = () => {
             <Panel title="Site Content" action={<span className="text-xs font-semibold text-gray-400">{siteContent.length} entries</span>}>
               <div className="p-6 border-b border-[var(--color-border)] bg-gray-50/60 dark:bg-white/[0.03]">
                 <form
-                  className="grid md:grid-cols-[0.8fr_1.4fr_0.6fr_auto] gap-3 items-start"
+                  className="grid md:grid-cols-[0.8fr_1.6fr_auto] gap-3 items-start"
                   onSubmit={(e) => { e.preventDefault(); createSiteContent.mutate(siteContentForm); }}
                 >
-                  <input className="input-field" aria-label="Site content key" placeholder="Key" value={siteContentForm.key} onChange={(e) => setSiteContentForm({ ...siteContentForm, key: e.target.value })} required />
+                  <select className="input-field" aria-label="What to change" value={siteContentForm.key} onChange={(e) => setSiteContentForm({ ...siteContentForm, key: e.target.value })} required>
+                    <option value="">What to change…</option>
+                    {Object.entries(SITE_CONTENT_KEYS).filter(([key]) => !siteContent.some((c) => c.key === key)).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                  </select>
                   <textarea className="input-field" rows={1} aria-label="Site content value" placeholder="Value" value={siteContentForm.value} onChange={(e) => setSiteContentForm({ ...siteContentForm, value: e.target.value })} required />
-                  <input className="input-field" aria-label="Site content section" placeholder="Section" value={siteContentForm.section} onChange={(e) => setSiteContentForm({ ...siteContentForm, section: e.target.value })} />
                   <button type="submit" className="btn-primary justify-center" disabled={createSiteContent.isPending}><Plus className="w-4 h-4" /> Add</button>
                 </form>
               </div>
               {siteContentLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : siteContent.length === 0 ? (
-                <EmptyState text="No site content entries yet. Add your first one above." />
+                <EmptyState text="Nothing changed yet. The pages show their own text until you add something." />
               ) : (
                 <div className="divide-y divide-gray-100 dark:divide-white/5">
                   {siteContent.map((c) => (
                     <div key={c.id} className="px-6 py-4 flex items-start justify-between gap-4">
                       {editingSiteContent?.id === c.id ? (
-                        <div className="flex-1 grid md:grid-cols-[0.8fr_1.4fr_0.6fr_auto] gap-3 items-start">
-                          <input className="input-field text-sm" aria-label="Site content key" defaultValue={c.key} onChange={(e) => setEditingSiteContent({ ...editingSiteContent, key: e.target.value })} />
+                        <div className="flex-1 grid md:grid-cols-[1fr_auto] gap-3 items-start">
                           <textarea className="input-field text-sm" rows={1} aria-label="Site content value" defaultValue={c.value} onChange={(e) => setEditingSiteContent({ ...editingSiteContent, value: e.target.value })} />
-                          <input className="input-field text-sm" aria-label="Site content section" defaultValue={c.section ?? ''} onChange={(e) => setEditingSiteContent({ ...editingSiteContent, section: e.target.value })} />
                           <div className="flex gap-2">
                             <button onClick={() => updateSiteContent.mutate(editingSiteContent)} className="btn-primary text-sm px-4 py-2">Save</button>
                             <button onClick={() => setEditingSiteContent(null)} className="btn-outline text-sm px-4 py-2">Cancel</button>
@@ -1336,7 +1375,7 @@ const SuperAdminDashboard = () => {
                         <>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <p className="font-mono text-sm font-semibold text-[var(--color-deepgray)] dark:text-white">{c.key}</p>
+                              <p className="text-sm font-semibold text-[var(--color-deepgray)] dark:text-white">{SITE_CONTENT_KEYS[c.key as SiteContentKey] ?? `${c.key} (not used on the site)`}</p>
                               {c.section && (
                                 <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)]"><FileCode className="w-3 h-3" /> {c.section}</span>
                               )}
@@ -1382,6 +1421,8 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No support tickets yet." />
             ) : (
               <div className="overflow-x-auto">
+                <div className="px-6 py-3">{ticketList.controls}</div>
+                {ticketList.noMatch}
                 <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
@@ -1391,8 +1432,9 @@ const SuperAdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {tickets.map((t) => (
-                      <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                    {ticketList.rows.map((t) => (
+                      <Fragment key={t.id}>
+                      <tr className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="From" className="px-6 py-4">
                           <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">{t.user?.username}</p>
                           <p className="text-xs text-gray-500">{t.user?.email}</p>
@@ -1406,6 +1448,7 @@ const SuperAdminDashboard = () => {
                         <td data-label="Created" className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(t.createdAt).toLocaleDateString('en-IN')}</td>
                         <td data-label="Actions" className="px-6 py-4">
                           <div className="flex gap-1.5 flex-wrap">
+                            <button type="button" aria-expanded={openTicket === t.id} onClick={() => setOpenTicket(openTicket === t.id ? null : t.id)} className="rounded-lg bg-[var(--color-primary)] px-2.5 py-1 text-xs font-semibold text-white">{openTicket === t.id ? 'Close' : 'Open'}</button>
                             {['IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((s) => (
                               <button
                                 key={s}
@@ -1423,6 +1466,8 @@ const SuperAdminDashboard = () => {
                           </div>
                         </td>
                       </tr>
+                      {openTicket === t.id && <tr><td colSpan={6} className="px-6 pb-6"><TicketThread ticket={t} team /></td></tr>}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -1441,7 +1486,9 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No messages submitted through the contact form yet." />
             ) : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {platformMessages.map((m) => (
+                <div className="px-6 py-3">{messageList.controls}</div>
+                {messageList.noMatch}
+                {messageList.rows.map((m) => (
                   <div key={m.id} className="px-6 py-4 flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1521,6 +1568,21 @@ const SuperAdminDashboard = () => {
                             <button onClick={() => togglePlan.mutate(p)} disabled={togglePlan.isPending} className="text-[var(--color-primary)] hover:underline font-semibold text-sm disabled:opacity-50">
                               {p.isActive ? 'Deactivate' : 'Activate'}
                             </button>
+                            <button
+                              onClick={() => {
+                                setEditingPlanId(p.id);
+                                setPlanForm({
+                                  name: p.name, code: p.code, description: p.description ?? '', monthlyPrice: p.monthlyPrice, quarterlyPrice: p.quarterlyPrice, halfYearlyPrice: p.halfYearlyPrice, yearlyPrice: p.yearlyPrice,
+                                  maxGyms: p.maxGyms, maxBranches: p.maxBranches, maxMembers: String(p.maxMembers ?? ''), maxTrainers: String(p.maxTrainers ?? ''), maxStaff: String(p.maxStaff ?? ''),
+                                  features: p.features.filter((f) => !(f in PLAN_FEATURES)).join(', '), included: p.features.filter((f) => f in PLAN_FEATURES),
+                                });
+                                document.getElementById('plan-form')?.scrollIntoView({ behavior: 'smooth' });
+                              }}
+                              aria-label={`Edit ${p.name}`}
+                              className="ml-4 text-[var(--color-primary)] hover:underline font-semibold text-sm"
+                            >
+                              Edit
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -1530,24 +1592,44 @@ const SuperAdminDashboard = () => {
               )}
             </Panel>
 
-            <Panel title="Create SaaS Plan">
-              <div className="p-6">
+            <Panel title={editingPlanId ? `Edit ${planForm.name}` : 'Create SaaS Plan'}>
+              <div id="plan-form" className="p-6 scroll-mt-16">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                   <input value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} aria-label="Plan name" placeholder="Plan name" className="input-field py-2! text-sm" />
                   <input value={planForm.code} onChange={(e) => setPlanForm({ ...planForm, code: e.target.value.toUpperCase() })} aria-label="Plan code" placeholder="Code (e.g. GROW)" className="input-field py-2! text-sm" />
-                  <input type="number" value={planForm.monthlyPrice} onChange={(e) => setPlanForm({ ...planForm, monthlyPrice: Number(e.target.value) })} aria-label="Plan price" placeholder="Price (₹/mo)" className="input-field py-2! text-sm" />
-                  <div className="flex items-center text-sm text-gray-400 font-medium">Monthly billing</div>
-                  <input type="number" min={1} value={planForm.maxGyms} onChange={(e) => setPlanForm({ ...planForm, maxGyms: Number(e.target.value) })} aria-label="Max gyms" placeholder="Max gyms" className="input-field py-2! text-sm" />
+                  <label className="text-xs text-[var(--color-muted)]">Price per month (₹)<input type="number" min={0} value={planForm.monthlyPrice} onChange={(e) => setPlanForm({ ...planForm, monthlyPrice: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Price for 3 months (₹)<input type="number" min={0} value={planForm.quarterlyPrice} onChange={(e) => setPlanForm({ ...planForm, quarterlyPrice: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Price for 6 months (₹)<input type="number" min={0} value={planForm.halfYearlyPrice} onChange={(e) => setPlanForm({ ...planForm, halfYearlyPrice: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Price for 12 months (₹)<input type="number" min={0} value={planForm.yearlyPrice} onChange={(e) => setPlanForm({ ...planForm, yearlyPrice: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Max branches<input type="number" min={1} value={planForm.maxBranches} onChange={(e) => setPlanForm({ ...planForm, maxBranches: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Max gyms<input type="number" min={1} value={planForm.maxGyms} onChange={(e) => setPlanForm({ ...planForm, maxGyms: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
                   <input value={planForm.maxMembers} onChange={(e) => setPlanForm({ ...planForm, maxMembers: e.target.value })} aria-label="Max members" placeholder="Max members (blank = unlimited)" className="input-field py-2! text-sm" />
                   <input value={planForm.maxTrainers} onChange={(e) => setPlanForm({ ...planForm, maxTrainers: e.target.value })} aria-label="Max trainers" placeholder="Max trainers (blank = unlimited)" className="input-field py-2! text-sm" />
                   <input value={planForm.maxStaff} onChange={(e) => setPlanForm({ ...planForm, maxStaff: e.target.value })} aria-label="Max staff" placeholder="Max staff (blank = unlimited)" className="input-field py-2! text-sm" />
-                  <input value={planForm.features} onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} aria-label="Plan features" placeholder="Features (comma separated)" className="input-field py-2! text-sm md:col-span-2" />
+                  <input value={planForm.features} onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} aria-label="Plan features" placeholder="Other points for the pricing page (comma separated)" className="input-field py-2! text-sm md:col-span-2" />
                   <input value={planForm.description} onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })} aria-label="Plan description" placeholder="Description" className="input-field py-2! text-sm md:col-span-2" />
                 </div>
-                {createPlan.isError && <p className="text-red-500 text-sm mt-3">Failed to create plan. Check the backend is running and fields are valid.</p>}
-                <button onClick={() => createPlan.mutate(planForm)} disabled={createPlan.isPending || !planForm.name || !planForm.code} className="mt-4 inline-flex items-center gap-2 bg-[var(--color-primary)] text-white text-sm font-bold px-4 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50">
-                  <Plus className="w-4 h-4" /> {createPlan.isPending ? 'Creating…' : 'Create Plan'}
+                <fieldset className="mt-5">
+                  <legend className="text-sm font-semibold">What this plan opens</legend>
+                  <p className="mt-1 text-xs text-[var(--color-muted)]">Gyms on a plan without these can't use them. A change reaches gyms already on the plan within a minute.</p>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3">
+                    {Object.entries(PLAN_FEATURES).map(([code, label]) => (
+                      <label key={code} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={planForm.included.includes(code)}
+                          onChange={(e) => setPlanForm({ ...planForm, included: e.target.checked ? [...planForm.included, code] : planForm.included.filter((f) => f !== code) })}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                {savePlan.isError && <p role="alert" className="text-red-500 text-sm mt-3">{errorText(savePlan.error)}</p>}
+                <button onClick={() => savePlan.mutate(planForm)} disabled={savePlan.isPending || !planForm.name || !planForm.code} className="mt-4 inline-flex items-center gap-2 bg-[var(--color-primary)] text-white text-sm font-bold px-4 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50">
+                  <Plus className="w-4 h-4" /> {savePlan.isPending ? 'Saving…' : editingPlanId ? 'Save Plan' : 'Create Plan'}
                 </button>
+                {editingPlanId && <button type="button" onClick={() => { setEditingPlanId(null); setPlanForm(EMPTY_PLAN); }} className="btn-outline ml-3">Cancel</button>}
               </div>
             </Panel>
 
@@ -1556,16 +1638,18 @@ const SuperAdminDashboard = () => {
                 <EmptyState text="No subscriptions yet. Assign a plan to a gym below." />
               ) : (
                 <div className="overflow-x-auto">
+                  <div className="px-6 py-3">{subscriptionList.controls}</div>
+                  {subscriptionList.noMatch}
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
-                        {['Gym', 'Plan', 'Amount', 'Period', 'Status', 'Update'].map((h) => (
+                        {['Gym', 'Plan', 'Amount', 'Period', 'Status', 'Update', 'Invoice'].map((h) => (
                           <th scope="col" key={h} className="text-left px-6 py-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                      {subscriptions.map((s) => (
+                      {subscriptionList.rows.map((s) => (
                         <tr key={s.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                           <td data-label="Gym" className="px-6 py-4 font-semibold text-[var(--color-deepgray)] dark:text-white">{s.gym.name}<div className="text-xs text-gray-400 font-normal">{s.gym.city}</div></td>
                           <td data-label="Plan" className="px-6 py-4 text-gray-500 dark:text-gray-400">{s.plan.name} <span className="text-xs text-gray-400">(₹{s.plan.monthlyPrice.toLocaleString('en-IN')}/mo)</span></td>
@@ -1584,6 +1668,39 @@ const SuperAdminDashboard = () => {
                               <option value="" disabled>Extend by…</option>
                               {[7, 14, 30, 90, 365].map((d) => <option key={d} value={d}>{d} days</option>)}
                             </select>
+                            {['ACTIVE', 'TRIAL'].includes(s.status) && (
+                              <select
+                                aria-label={`Move ${s.gym.name} to another plan`}
+                                value=""
+                                disabled={changePlan.isPending}
+                                onChange={(e) => {
+                                  const planId = e.target.value;
+                                  const next = saasPlans.find((p) => p.id === planId);
+                                  setConfirmAction({
+                                    title: `Move ${s.gym.name} to ${next?.name}?`,
+                                    message: 'The new plan starts now and runs for 30 days, or until their current end date if that is later. The gym is told.',
+                                    confirmLabel: 'Move plan',
+                                    onConfirm: () => { changePlan.mutate({ sub: s, planId }); setConfirmAction(null); },
+                                  });
+                                }}
+                                className="input-field mt-2 py-1.5! text-xs bg-white! dark:bg-[#1a1a1a]!"
+                              >
+                                <option value="" disabled>Change plan…</option>
+                                {saasPlans.filter((p) => p.isActive && p.id !== s.plan.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                              </select>
+                            )}
+                          </td>
+                          <td data-label="Invoice" className="px-6 py-4">
+                            {s.amount > 0 ? (
+                              <button
+                                onClick={() => createInvoice.mutate(s.id)}
+                                disabled={createInvoice.isPending}
+                                aria-label={`Invoice for ${s.gym.name}`}
+                                className="btn-outline px-3 py-1.5 text-sm"
+                              >
+                                {createInvoice.isPending && createInvoice.variables === s.id ? 'Preparing…' : 'Get invoice'}
+                              </button>
+                            ) : <span className="text-xs text-[var(--color-muted)]">Free trial</span>}
                           </td>
                         </tr>
                       ))}
@@ -1623,6 +1740,8 @@ const SuperAdminDashboard = () => {
               <EmptyState text="No audit events recorded yet." />
             ) : (
               <div className="overflow-x-auto">
+                <div className="px-6 py-3">{logList.controls}</div>
+                {logList.noMatch}
                 <table className="table-stack w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-white/5">
                     <tr>
@@ -1632,7 +1751,7 @@ const SuperAdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {logs.map((log) => (
+                    {logList.rows.map((log) => (
                       <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="Action" className="px-6 py-4">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)]">

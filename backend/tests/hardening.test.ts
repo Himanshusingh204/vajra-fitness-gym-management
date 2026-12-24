@@ -222,6 +222,22 @@ describe('Class waitlist', () => {
   });
 });
 
+describe('Class bookings', () => {
+  it('gives a freed seat to the waitlist, tells them, and lists it as theirs', async () => {
+    const { gym } = await seedAdmin();
+    const gymClass = await prisma.gymClass.create({ data: { gymId: gym.id, name: 'Spin', capacity: 1 } });
+    const [a, b] = await Promise.all([seedMember(gym.id), seedMember(gym.id)]);
+    const booked = await prisma.classBooking.create({ data: { classId: gymClass.id, memberId: a.details.id, status: 'BOOKED' } });
+    await prisma.classBooking.create({ data: { classId: gymClass.id, memberId: b.details.id, status: 'WAITLISTED' } });
+
+    expect((await authDelete(await tokenFor(a.user.email), `/api/classes/bookings/${booked.id}`)).status).toBe(200);
+    expect(await prisma.notification.count({ where: { userId: b.user.id, title: 'You have a spot' } })).toBe(1);
+
+    const mine = await agent.get('/api/classes/my-bookings').set('Authorization', `Bearer ${await tokenFor(b.user.email)}`);
+    expect(mine.body).toEqual([expect.objectContaining({ classId: gymClass.id, status: 'BOOKED' })]);
+  });
+});
+
 describe('Class capacity', () => {
   it('a burst of bookings fills the class and waitlists the rest', async () => {
     const { gym } = await seedAdmin();

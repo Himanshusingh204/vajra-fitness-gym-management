@@ -10,11 +10,12 @@ import HomePage from './pages/HomePage';
 
 import ScrollToTop from './components/ScrollToTop';
 import { PageLoader } from './components/PageLoader';
-import { dashboardFor, loginPageFor } from './utils/routes';
+import { ROUTES, dashboardFor, loginPageFor } from './utils/routes';
 
 // Route-based code splitting: every non-entry page loads on demand, shrinking
 // the initial bundle and first-paint cost.
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const AcceptInvitePage = lazy(() => import('./pages/AcceptInvitePage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
@@ -42,6 +43,7 @@ const AboutPage = lazy(() => import('./pages/AboutPage'));
 const FAQPage = lazy(() => import('./pages/FAQPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
+const DownloadPage = lazy(() => import('./pages/DownloadPage'));
 const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage'));
@@ -124,6 +126,7 @@ function App() {
             <Route path="subscription" element={<SubscriptionPage />} />
             <Route path="contact" element={<ContactPage />} />
             <Route path="help" element={<HelpCenterPage />} />
+            <Route path="download" element={<DownloadPage />} />
             <Route path="faq" element={<FAQPage />} />
             <Route path="terms" element={<TermsPage />} />
             <Route path="privacy" element={<PrivacyPage />} />
@@ -133,13 +136,14 @@ function App() {
             <Route path="login" element={<LoginPage />} />
             <Route path="forgot-password" element={<ForgotPasswordPage />} />
             <Route path="reset-password" element={<ResetPasswordPage />} />
+            <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route path="accept-invite" element={<AcceptInvitePage />} />
             <Route path="activate" element={<ActivateAccountPage />} />
             <Route path="register/member" element={<MemberRegisterPage />} />
             <Route path="partner/login" element={<PartnerLoginPage />} />
             <Route path="partner/register" element={<VendorRegisterPage />} />
             <Route path="list-your-gym" element={<ListYourGymPage />} />
-            <Route path="partner/apply" element={<Navigate to="/partner/apply/details" replace />} />
+            <Route path="partner/apply" element={<Navigate to={ROUTES.partnerApply} replace />} />
             <Route path="partner/apply/:step" element={<ProtectedRoute roles={['GYM_ADMIN']}><ApplyPage /></ProtectedRoute>} />
             <Route path="partner/application" element={<ProtectedRoute roles={['GYM_ADMIN']}><ApplicationStatusPage /></ProtectedRoute>} />
             <Route path="trainer/login" element={<TrainerLoginPage />} />

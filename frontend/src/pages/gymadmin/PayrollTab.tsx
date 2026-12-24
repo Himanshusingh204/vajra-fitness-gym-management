@@ -12,6 +12,7 @@ import {
   type PayslipSummary,
 } from '../../api/payslip.api';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import ExportButtons from '../../components/ExportButtons';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -315,6 +316,7 @@ export default function PayrollTab({ gymId }: { gymId: string }) {
                 </button>
               ))}
             </div>
+            <ExportButtons path={`/exports/gym/${gymId}/payroll`} name="payroll" />
           </div>
 
           {markPaidMutation.isError && (
@@ -358,10 +360,11 @@ export default function PayrollTab({ gymId }: { gymId: string }) {
                       <td data-label="Net Pay" className="px-4 py-4 tabular-nums font-semibold text-[var(--color-primary)]">₹{p.netPay.toLocaleString('en-IN')}</td>
                       <td data-label="Status" className="px-4 py-4">{payslipStatusBadge(p.status)}</td>
                       <td data-label="Paid Date" className="px-4 py-4 whitespace-nowrap text-[var(--color-muted)]">
-                        {p.paidDate ? new Date(p.paidDate).toLocaleDateString('en-IN') : '—'}
+                        {p.paidAt ? new Date(p.paidAt).toLocaleDateString('en-IN') : '—'}
                       </td>
                       <td data-label="Actions" className="px-4 py-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <ExportButtons path={`/payslips/${p.id}`} name={`payslip-${p.year}-${p.month}`} pdfOnly />
                           {p.status !== 'PAID' && (
                             <button
                               onClick={() => setMarkPaidTarget(p)}

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Users, Plus, Pencil, Trash2, Clock, Calendar, MapPin, ChevronDown, X } from 'lucide-react';
 import api from '../../services/api';
 import { getClasses, createClass, updateClass, deleteClass, getClassBookings, type GymClass, type ClassBooking } from '../../api/class.api';
+import ItemPhoto, { PhotoField } from '../../components/ui/ItemPhoto';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 
 // Matches the `dayOfWeek` string values written/read by the backend
@@ -29,6 +30,7 @@ interface ClassFormState {
   endTime: string;
   location: string;
   trainerId: string;
+  imageUrl: string;
 }
 
 interface ClassPayload {
@@ -41,10 +43,11 @@ interface ClassPayload {
   endTime: string | null;
   location: string | null;
   trainerId: string | null;
+  imageUrl: string | null;
 }
 
 const emptyForm: ClassFormState = {
-  name: '', description: '', capacity: '20', duration: '60', dayOfWeek: '', startTime: '', endTime: '', location: '', trainerId: '',
+  name: '', description: '', capacity: '20', duration: '60', dayOfWeek: '', startTime: '', endTime: '', location: '', trainerId: '', imageUrl: '',
 };
 
 const bookingStatusBadge = (status: string) => {
@@ -117,6 +120,7 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
       endTime: form.endTime || null,
       location: form.location.trim() || null,
       trainerId: form.trainerId || null,
+      imageUrl: form.imageUrl || null,
     };
   };
 
@@ -157,6 +161,7 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
       endTime: cls.endTime || '',
       location: cls.location || '',
       trainerId: cls.trainerId || matchedTrainer?.id || '',
+      imageUrl: cls.imageUrl || '',
     });
     setFormError(null);
   };
@@ -253,6 +258,8 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
               )}
             </div>
 
+            <div className="sm:col-span-2"><PhotoField value={form.imageUrl} onChange={(imageUrl) => setForm((f) => ({ ...f, imageUrl }))} name={form.name} kind="class" gymId={gymId} /></div>
+
             {formError && (
               <div className="sm:col-span-2 bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 p-3 rounded-lg text-sm border border-red-200 dark:border-red-500/20">
                 {formError}
@@ -336,7 +343,7 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
                     return (
                       <Fragment key={cls.id}>
                         <tr className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td data-label="Class" className="px-6 py-4 font-semibold dark:text-white">{cls.name}</td>
+                          <td data-label="Class" className="px-6 py-4 font-semibold dark:text-white"><span className="flex items-center gap-3"><ItemPhoto src={cls.imageUrl} name={cls.name} kind="class" className="h-12 w-16" />{cls.name}</span></td>
                           <td data-label="Schedule" className="px-6 py-4 text-[var(--color-muted)]">
                             {cls.dayOfWeek || cls.startTime ? (
                               <div className="flex flex-col gap-0.5">

@@ -6,6 +6,7 @@ import { DAY_MS } from './membership.service';
 import { createNotification, notifyGymOwner } from './notification.service';
 import { listRefunds } from './refund.service';
 import { availableForPayout, listPayouts, MIN_PAYOUT_PAISE } from './payout.service';
+import { formatDay } from '../utils/time';
 
 const isUniqueViolation = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
@@ -175,7 +176,7 @@ export const settleMarketplaceOrder = async (order: Order, paymentId: string, am
   }
 
   if (activated) {
-    const until = activated.membership.endDate.toLocaleDateString('en-IN');
+    const until = formatDay(activated.membership.endDate);
     const { name } = order.planSnapshot as { name: string };
     await createNotification({
       userId: order.memberUserId,

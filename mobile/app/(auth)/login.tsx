@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
+import { PhotoHero, photos } from '@/components/PhotoHero';
 import { Screen } from '@/components/Screen';
 import { FormError } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -13,7 +14,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 
 const schema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
+  email: z.string().trim().min(1, 'Enter your email or username'),
   password: z.string().min(1, 'Enter your password'),
 });
 
@@ -39,22 +40,23 @@ export default function Login() {
   });
 
   return (
-    <Screen title="Sign in" subtitle="Welcome back." edges={['bottom']}>
+    <Screen title="Sign in" subtitle="Members, trainers, staff and gym owners all sign in here." edges={['bottom']}>
+      <PhotoHero photo={photos.trainer} eyebrow="Welcome back" headline="Train. Guide. Inspire." style={{ minHeight: 170 }} />
       <FormError error={error} />
       <Controller
         control={control}
         name="email"
         render={({ field, fieldState }) => (
           <Field
-            label="Email"
+            label="Email or username"
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             error={fieldState.error?.message}
             keyboardType="email-address"
             autoCapitalize="none"
-            autoComplete="email"
-            textContentType="emailAddress"
+            autoComplete="username"
+            textContentType="username"
             returnKeyType="next"
             onSubmitEditing={() => passwordRef.current?.focus()}
           />

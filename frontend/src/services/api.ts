@@ -64,6 +64,13 @@ export const refreshAccessToken = (): Promise<string | null> => {
 api.interceptors.response.use(
   (res) => res,
   async (err) => {
+    // Downloads ask for a blob, so their error message arrives as one too.
+    if (err.response?.data instanceof Blob) {
+      err.response.data = await err.response.data.text().then(JSON.parse).catch(() => null);
+    }
+    // Plan checks answer { error: { code, message } }; every screen reads error as text.
+    const failure = err.response?.data?.error;
+    if (failure && typeof failure === 'object') Object.assign(err.response.data, { code: failure.code, error: failure.message });
     const original = err.config;
     const isAuthCall = original?.url?.includes('/auth/');
 
@@ -84,7 +91,11 @@ api.interceptors.response.use(
     } else {
       const isSilentAuthCheck = original?.url?.includes('/auth/refresh') || original?.url?.includes('/auth/me');
       // Do not pop up error notifications for expected 401s during background session checks
-      if (!(err.response?.status === 401 && isSilentAuthCheck)) {
+      // A member who has not joined a gym has no profile there; the dashboard handles it.
+      const noGymYet = err.response?.status === 404 && original?.url === '/members/my-profile';
+      // The sign-in form asks for the second step itself.
+      const secondStep = err.response?.data?.code === 'TWO_FACTOR_REQUIRED';
+      if (!noGymYet && !secondStep && !(err.response?.status === 401 && isSilentAuthCheck)) {
         // No HTTP response means a network-level failure (backend down, CORS, offline).
         const message = isDbDown(err)
           ? DB_DOWN_MESSAGE
@@ -110,6 +121,28 @@ export const downloadFile = async (url: string, fallbackName: string) => {
   a.click();
   a.remove();
   URL.revokeObjectURL(objectUrl);
+};
+
+// Opens the browser's print dialog on a PDF. Phones can't print a hidden frame, so they get the file.
+export const printFile = async (url: string, fallbackName: string) => {
+  if (window.matchMedia('(pointer: coarse)').matches) return downloadFile(url, fallbackName);
+  const res = await api.get(url, { responseType: 'blob' });
+  const objectUrl = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+  document.getElementById('print-frame')?.remove();
+  const frame = document.createElement('iframe');
+  frame.id = 'print-frame';
+  frame.title = 'Print';
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  frame.src = objectUrl;
+  frame.onload = () => {
+    try {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+    } catch {
+      window.open(objectUrl, '_blank');
+    }
+  };
+  document.body.appendChild(frame);
 };
 
 export default api;

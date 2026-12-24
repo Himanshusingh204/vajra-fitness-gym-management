@@ -1,0 +1,49 @@
+name: Desktop
+
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            mobile/package-lock.json
+      - run: npm ci
+      # The app's screens are built from the phone app.
+      - run: npm ci
+        working-directory: mobile
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kavach-Fitness-Setup
+          path: desktop/dist/Kavach-Fitness-Setup.exe
+          if-no-files-found: error
+      # One release holds the newest file of each app, so the links on /download never change.
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view apps > /dev/null 2>&1 || gh release create apps --title "Kavach Fitness apps" --notes "The latest Windows and Android apps."
+          gh release upload apps dist/Kavach-Fitness-Setup.exe --clobber

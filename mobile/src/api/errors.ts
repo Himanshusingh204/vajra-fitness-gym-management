@@ -15,6 +15,10 @@ export class ApiError extends Error {
 // status 0 means the request never got a response (offline, DNS, timeout).
 export const networkError = () => new ApiError(0, 'Network request failed', 'NETWORK');
 
+// The server or its database could not be reached, as opposed to it saying no.
+export const isUnreachable = (error: unknown): boolean =>
+  error instanceof ApiError && (error.code === 'NETWORK' || error.code === 'DB_UNREACHABLE' || error.status === 502 || error.status === 504);
+
 // The API answers errors in two shapes: { error: 'text', code? } from most
 // controllers, and { success: false, error: { code, message } } from the
 // subscription middleware.

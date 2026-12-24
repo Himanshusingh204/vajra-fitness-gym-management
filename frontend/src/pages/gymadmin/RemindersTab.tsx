@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, CalendarClock, Mail, Send } from 'lucide-react';
 import { cancelReminder, createReminder, getReminders, type ReminderAudience } from '../../api/reminder.api';
@@ -19,7 +20,7 @@ const TEMPLATES = [
   { label: 'Gym closed', audience: 'ALL', title: 'Gym closed tomorrow', message: 'The gym will stay closed tomorrow. Regular timings resume the day after.' },
 ] as const;
 
-const EMPTY = { title: '', message: '', audience: 'ALL' as ReminderAudience, memberIds: [] as string[], sendEmail: true, sendAt: '' };
+const EMPTY = { title: '', message: '', audience: 'ALL' as ReminderAudience, memberIds: [] as string[], sendEmail: true, sendWhatsApp: false, sendAt: '' };
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const label = 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5';
 
@@ -28,7 +29,10 @@ type Member = { id: string; status: string; user: { username: string; email: str
 export default function RemindersTab({ gymId }: { gymId: string }) {
   const queryClient = useQueryClient();
   const addNotification = useNotificationStore((s) => s.addNotification);
-  const [form, setForm] = useState(EMPTY);
+  // "Message" on the members list opens this with that member picked.
+  const [params] = useSearchParams();
+  const to = params.get('to');
+  const [form, setForm] = useState(to ? { ...EMPTY, audience: 'SELECTED' as ReminderAudience, memberIds: [to] } : EMPTY);
   const [search, setSearch] = useState('');
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -50,6 +54,7 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
       message: form.message.trim(),
       audience: form.audience,
       sendEmail: form.sendEmail,
+      sendWhatsApp: form.sendWhatsApp,
       ...(form.audience === 'SELECTED' ? { memberIds: form.memberIds } : {}),
       ...(form.sendAt ? { sendAt: new Date(form.sendAt).toISOString() } : {}),
     }),
@@ -63,7 +68,9 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
   const cancel = useMutation({ mutationFn: cancelReminder, onSettled: refresh });
 
   const term = search.trim().toLowerCase();
-  const matches = members.filter((m) => m.status === 'ACTIVE' && `${m.user.username} ${m.user.email}`.toLowerCase().includes(term));
+  const matches = members
+    .filter((m) => m.status === 'ACTIVE' && `${m.user.username} ${m.user.email}`.toLowerCase().includes(term))
+    .sort((a, b) => Number(b.id === to) - Number(a.id === to));
   const toggle = (id: string) =>
     setForm((f) => ({ ...f, memberIds: f.memberIds.includes(id) ? f.memberIds.filter((m) => m !== id) : [...f.memberIds, id] }));
 
@@ -155,6 +162,12 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
             <input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={form.sendEmail} onChange={(e) => setForm({ ...form, sendEmail: e.target.checked })} />
             Send by email too
           </label>
+          {data?.whatsapp && (
+            <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold dark:text-white">
+              <input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={form.sendWhatsApp} onChange={(e) => setForm({ ...form, sendWhatsApp: e.target.checked })} />
+              Send on WhatsApp too
+            </label>
+          )}
         </div>
 
         <button type="submit" className="btn-primary w-full justify-center sm:w-auto" disabled={send.isPending || !data || blocked}>
@@ -187,6 +200,7 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
                   <span>{when(r.sentAt ?? r.sendAt)}</span>
                   <span>{r.status === 'SENT' ? `${r.recipientCount} member${r.recipientCount === 1 ? '' : 's'}` : AUDIENCES.find((a) => a.id === r.audience)?.label}</span>
                   {r.sendEmail && <span className="inline-flex items-center gap-1"><Mail className="h-3 w-3" aria-hidden="true" /> Email</span>}
+                  {r.sendWhatsApp && <span>WhatsApp</span>}
                   {r.status === 'SCHEDULED' && (
                     <button type="button" className="font-semibold text-red-600 hover:underline" disabled={cancel.isPending} onClick={() => cancel.mutate(r.id)}>Cancel</button>
                   )}

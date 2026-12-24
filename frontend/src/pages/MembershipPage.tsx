@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { ROUTES } from '../utils/routes';
 import { MapPin, CreditCard, ShieldCheck, CalendarCheck, ArrowRight, Dumbbell, CheckCircle2 } from 'lucide-react';
 import { GymDirectory } from '../components/GymDirectory';
+import { MembershipPlans } from '../components/MembershipPlans';
 import { Reveal } from '../components/Reveal';
 import { usePageMeta } from '../hooks/usePageMeta';
 
@@ -37,9 +38,9 @@ const MembershipPage = () => {
     '/membership',
   );
   return (
-    <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-hidden">
+    <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-clip">
       {/* HERO */}
-      <section className="under-nav relative pt-36 pb-20 md:pt-44 md:pb-28 overflow-hidden">
+      <section className="under-nav relative pt-32 pb-16 md:pt-40 md:pb-20 overflow-hidden">
         <div className="absolute inset-0 z-0">
           <img
             src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=2070&auto=format&fit=crop"
@@ -57,19 +58,19 @@ const MembershipPage = () => {
             </span>
           </Reveal>
           <Reveal delay={100}>
-            <h1 className="display mt-8 text-5xl sm:text-6xl md:text-8xl leading-[0.95]">
+            <h1 className="display mt-5 text-5xl sm:text-6xl md:text-7xl leading-[0.95]">
               Get Fit, <span className="text-gradient animate-gradient-x">Anywhere</span>
             </h1>
           </Reveal>
           <Reveal delay={220}>
-            <p className="mt-7 text-lg md:text-2xl text-[var(--color-muted)] max-w-3xl mx-auto leading-relaxed">
+            <p className="mt-5 text-lg md:text-xl text-[var(--color-muted)] max-w-3xl mx-auto leading-relaxed">
               Browse the best gyms in your city, compare membership plans, and join in minutes.
               Your membership lives in your dashboard — always.
             </p>
           </Reveal>
-          <Reveal delay={320} className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a href="#gyms" className="btn-primary px-8! py-4! text-lg w-full sm:w-auto">
-              Browse Gyms <ArrowRight className="w-5 h-5" />
+          <Reveal delay={320} className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <a href="#plans" className="btn-primary px-8! py-4! text-lg w-full sm:w-auto">
+              See memberships <ArrowRight className="w-5 h-5" />
             </a>
             <Link to={ROUTES.memberRegister} className="btn-ghost px-8! py-4! text-lg w-full sm:w-auto">
               <ShieldCheck className="w-5 h-5" /> Create Member Account
@@ -89,6 +90,17 @@ const MembershipPage = () => {
               </p>
             </Reveal>
           ))}
+        </div>
+      </section>
+
+      <section id="plans" className="section-pad scroll-mt-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Reveal className="max-w-3xl mx-auto text-center mb-10">
+            <span className="eyebrow">Memberships</span>
+            <h2 className="section-title mt-4">Compare every membership</h2>
+            <p className="section-lead">Real plans and prices from our partner gyms. Pick one to send a join request.</p>
+          </Reveal>
+          <MembershipPlans />
         </div>
       </section>
 

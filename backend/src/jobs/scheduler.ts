@@ -5,6 +5,7 @@ import { processExpiredSubscriptions } from '../services/subscription.service';
 import { backgroundJobsRun, backgroundJobsErrors } from '../utils/metrics';
 import { sendMembershipExpiryEmail } from '../utils/email';
 import { logger } from '../utils/logger';
+import { formatDay } from '../utils/time';
 import { purgeFinishedJobs, runJobs } from './queue';
 import { scheduleMoneyJobs } from '../services/payout.service';
 
@@ -36,7 +37,7 @@ export const runExpiryReminders = async () => {
   for (const membership of memberships) {
     const daysLeft = Math.max(1, Math.ceil((membership.endDate.getTime() - Date.now()) / DAY_MS));
     const planName = membership.plan?.name ?? 'membership';
-    const expiryDateStr = membership.endDate.toLocaleDateString('en-IN');
+    const expiryDateStr = formatDay(membership.endDate);
     await createNotification({
       userId: membership.member.userId,
       type: 'WARNING',
@@ -85,7 +86,7 @@ export const runFeeReminders = async () => {
       userId: fee.member.userId,
       type: 'WARNING',
       title: overdue ? 'Payment overdue' : 'Payment due soon',
-      message: `A payment of ₹${fee.amount.toNumber().toLocaleString('en-IN')} for ${fee.gym.name} ${overdue ? 'was' : 'is'} due on ${fee.dueDate.toLocaleDateString('en-IN')}. Please clear it to continue uninterrupted.`,
+      message: `A payment of ₹${fee.amount.toNumber().toLocaleString('en-IN')} for ${fee.gym.name} ${overdue ? 'was' : 'is'} due on ${formatDay(fee.dueDate)}. Please clear it to continue uninterrupted.`,
       link: '/dashboard',
     });
     await prisma.fee.update({

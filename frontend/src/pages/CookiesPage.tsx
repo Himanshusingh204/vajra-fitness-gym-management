@@ -1,3 +1,4 @@
+import SupportLink from '../components/SupportLink';
 import React from 'react';
 import { Link } from 'react-router';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -17,7 +18,7 @@ const CookiesPage = () => {
   );
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">
         <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-3">Cookie Policy</h1>
         <p className="text-gray-500 dark:text-gray-400 mb-12 text-sm">Last updated: August 2026</p>
 
@@ -58,7 +59,7 @@ const CookiesPage = () => {
         <Section title="5. Contact">
           <p>
             Questions about cookies? Write to us at{' '}
-            <a href="mailto:privacy@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">privacy@kavachfitness.in</a>.
+            <SupportLink />.
           </p>
         </Section>
       </div>

@@ -1,6 +1,7 @@
 import { Job, Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { sendMail } from '../utils/email';
+import { sendWhatsApp } from '../utils/whatsapp';
 import { logger } from '../utils/logger';
 import { deliverReminder } from '../services/reminder.service';
 import { runPayouts, runReconciliation } from '../services/payout.service';
@@ -10,6 +11,7 @@ import { runPayouts, runReconciliation } from '../services/payout.service';
 // Don't put one-time tokens in a payload: payloads are stored in plain text.
 const handlers: Record<string, (payload: any) => Promise<unknown>> = {
   EMAIL: (p: { to: string; subject: string; html: string }) => sendMail(p.to, p.subject, p.html),
+  WHATSAPP: (p: { to: string; parts: string[] }) => sendWhatsApp(p.to, p.parts),
   REMINDER: (p: { reminderId: string }) => deliverReminder(p.reminderId),
   PAYOUTS: () => runPayouts(),
   RECONCILE: () => runReconciliation(),

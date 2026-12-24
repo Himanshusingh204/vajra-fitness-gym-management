@@ -5,7 +5,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 export default function NotFoundPage() {
   usePageMeta('Page not found', 'Find your way back to Kavach Fitness.');
   return (
-    <section className="bg-[var(--color-base)] px-6 pb-24 pt-36 sm:pt-44">
+    <section className="bg-[var(--color-base)] px-6 pb-24 pt-12 sm:pt-16">
       <div className="mx-auto grid min-h-[55vh] max-w-6xl items-center gap-12 md:grid-cols-[0.8fr_1fr] md:gap-20">
         <div aria-hidden="true" className="border-y border-[var(--color-border)] py-6 md:py-10">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">Kavach Fitness / 404</p>

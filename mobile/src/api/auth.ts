@@ -3,6 +3,7 @@ import type { AuthResponse, Me } from './types';
 
 export type MemberSignup = {
   username: string;
+  handle: string;
   email: string;
   password: string;
   phone?: string;
@@ -11,6 +12,7 @@ export type MemberSignup = {
 
 export type TrainerSignup = {
   username: string;
+  handle: string;
   email: string;
   password: string;
   phone: string;
@@ -39,6 +41,8 @@ export const forgotPassword = (email: string) =>
   api.post<{ message: string }>('/auth/forgot-password', { email }, false);
 
 export const getMe = () => api.get<Me>('/auth/me');
+// Fails without internet, so it tells whether the server is back.
+export const getMeLive = () => api.request<Me>('GET', '/auth/me', { copy: false });
 
 export const updateProfile = (body: { username?: string; phone?: string | null }) =>
   api.put<unknown>('/auth/profile', body);

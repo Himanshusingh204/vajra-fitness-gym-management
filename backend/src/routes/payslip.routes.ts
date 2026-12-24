@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { gymIdParams, idParams, payslipCreateSchema, payslipStatusSchema } from '../utils/validators';
-import { getPayslips, createPayslip, updatePayslipStatus, deletePayslip, getPayslipSummary, getMyPayslips } from '../controllers/payslip.controller';
+import { getPayslips, createPayslip, updatePayslipStatus, deletePayslip, getPayslipSummary, getMyPayslips, getPayslipPDF } from '../controllers/payslip.controller';
 
 // =====================================================================
 // PAYSLIP ROUTES (Payroll for staff & trainers)
@@ -20,5 +20,6 @@ router.post('/gym/:gymId', authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(gym
 router.put('/:id', authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(idParams, ['params']), validate(payslipStatusSchema), updatePayslipStatus);
 router.delete('/:id', authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(idParams, ['params']), deletePayslip);
 router.get('/my', getMyPayslips);
+router.get('/:id/pdf', validate(idParams, ['params']), getPayslipPDF);
 
 export default router;

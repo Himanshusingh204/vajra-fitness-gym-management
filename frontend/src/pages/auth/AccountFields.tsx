@@ -1,9 +1,9 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import type * as z from 'zod';
-import { Mail, Phone, User } from 'lucide-react';
+import { AtSign, Mail, Phone, User } from 'lucide-react';
 import PasswordInput from './PasswordInput';
 import { Field, TermsLabel } from './formParts';
-import { a11y, errorInput } from './authForm';
+import { HANDLE_HINT, a11y, errorInput } from './authForm';
 import type { accountFields } from './authForm';
 
 type AccountValues = z.input<typeof accountFields>;
@@ -13,12 +13,21 @@ const iconClass = 'pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -transl
 // Name, email, phone and password, shared by every sign-up form.
 export const AccountFields = ({ register, errors }: { register: UseFormRegister<any>; errors: FieldErrors<AccountValues> }) => (
   <>
+    <div className="grid gap-5 sm:grid-cols-2">
     <Field id="reg-name" label="Full name" error={errors.username}>
       <div className="relative">
         <User className={iconClass} />
         <input {...a11y('reg-name', errors.username)} autoComplete="name" {...register('username')} className={`input-field pl-10 ${errors.username ? errorInput : ''}`} placeholder="Your name" />
       </div>
     </Field>
+    <Field id="reg-handle" label="Username" error={errors.handle}>
+      <div className="relative">
+        <AtSign className={iconClass} />
+        <input {...a11y('reg-handle', errors.handle)} aria-describedby={errors.handle ? 'reg-handle-error reg-handle-help' : 'reg-handle-help'} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} {...register('handle')} className={`input-field pl-10 ${errors.handle ? errorInput : ''}`} placeholder="asha_rao" />
+      </div>
+      <p id="reg-handle-help" className="mt-1.5 text-xs text-[var(--color-muted)]">{HANDLE_HINT}</p>
+    </Field>
+    </div>
     <div className="grid gap-5 sm:grid-cols-2">
       <Field id="reg-email" label="Email address" error={errors.email}>
         <div className="relative">

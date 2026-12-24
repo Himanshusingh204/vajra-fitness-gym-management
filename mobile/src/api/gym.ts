@@ -43,6 +43,9 @@ export const getMyProfile = () => api.get<MemberProfile>('/members/my-profile');
 export const getMyGyms = () => api.get<MyGym[]>('/members/my-gyms');
 export const getMyMemberships = () => api.get<Membership[]>('/memberships/my');
 export const getMyAttendance = () => api.get<MyAttendance>('/attendance/my');
+export const checkOutMyself = () => api.post<AttendanceRecord>('/attendance/my/check-out');
+export const checkOutVisit = (id: string) => api.post<AttendanceRecord>(`/attendance/${id}/check-out`);
+export const checkInMyself = () => api.post<AttendanceRecord>('/attendance/my/check-in');
 export const getMemberFees = (memberId: string) => api.get<Fee[]>(`/fees/member/${memberId}`);
 export const joinGym = (gymId: string) => api.post<{ message: string }>('/members/enroll', { gymId });
 export const getMemberWorkouts = (memberId: string) => api.get<WorkoutSlip[]>(`/workouts/member/${memberId}`);
@@ -55,8 +58,6 @@ export const getGymFees = (gymId: string) => api.get<Fee[]>(`/fees/gym/${gymId}`
 export const getEnquiries = (gymId: string) => api.get<Enquiry[]>(`/enquiries/gym/${gymId}`);
 export const getGymAttendance = (gymId: string, date: string) =>
   api.get<GymAttendance>(`/attendance/gym/${gymId}`, { date, limit: 100 });
-export const markAttendance = (gymId: string, memberId: string) =>
-  api.post<AttendanceRecord>(`/attendance/gym/${gymId}`, { memberId });
 
 // Trainer
 export const getTrainerBookings = () => api.get<Booking[]>('/bookings/trainer/my');

@@ -1,14 +1,14 @@
 import { useState, useMemo } from 'react';
-import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
+import { Link, Navigate, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Users, CreditCard, Dumbbell, ClipboardList, Diamond, Plus, Pencil, Trash2, CheckCircle, XCircle, ClipboardCheck, Download, FileDown, Calendar, CalendarDays, Gift, TrendingUp, TrendingDown, Activity, ArrowUpRight, ArrowDownRight, PieChart, Award, RotateCcw } from 'lucide-react';
-import api, { downloadFile } from '../services/api';
+import { Users, CreditCard, Dumbbell, ClipboardList, Diamond, Plus, Pencil, Trash2, CheckCircle, XCircle, ClipboardCheck, Download, Printer, Calendar, CalendarDays, Gift, TrendingUp, TrendingDown, Activity, ArrowUpRight, ArrowDownRight, PieChart, Award, RotateCcw, IndianRupee } from 'lucide-react';
+import api, { downloadFile, printFile } from '../services/api';
 import { getGymBookings, updateBookingStatus, getGymMemberships, createMembership, renewMembership } from '../api/booking.api';
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notification.api';
 import { getGymNotices, createNotice, updateNotice, deleteNotice } from '../api/notice.api';
 import { getActivationLink } from '../api/member.api';
 import { useNotificationStore } from '../store/useNotificationStore';
-import { getEquipment, addEquipment, deleteEquipment } from '../api/equipment.api';
+import { getEquipment, addEquipment, updateEquipment, deleteEquipment } from '../api/equipment.api';
 import { getBranches, createBranch, deleteBranch, type GymBranch } from '../api/branch.api';
 import { getReferrals, createReferral, updateReferralStatus, getReferralStats } from '../api/referral.api';
 import TrainerInvites from '../components/gym-admin/TrainerInvites';
@@ -25,6 +25,8 @@ import ExpensesTab from './gymadmin/ExpensesTab';
 import ClassesTab from './gymadmin/ClassesTab';
 import PayrollTab from './gymadmin/PayrollTab';
 import EmptyState from '../components/ui/EmptyState';
+import { PageLoader } from '../components/PageLoader';
+import StatTile from '../components/ui/StatTile';
 import WebsiteRequestCard from './gymadmin/WebsiteRequestCard';
 import GymProfileEditor from '../components/gym-admin/GymProfileEditor';
 import SupportTab from './gymadmin/SupportTab';
@@ -33,14 +35,35 @@ import RemindersTab from './gymadmin/RemindersTab';
 import ReviewsTab from './gymadmin/ReviewsTab';
 import ImportMembers from './gymadmin/ImportMembers';
 import AccountingExport from './gymadmin/AccountingExport';
+import ReportDownloads from './gymadmin/ReportDownloads';
+import DietPlans from '../components/DietPlans';
+import { useListFilter } from '../components/ui/useListFilter';
+import Avatar from '../components/ui/Avatar';
+import ItemPhoto, { PhotoField } from '../components/ui/ItemPhoto';
+import MemberPanel from './gymadmin/MemberPanel';
+import PhotoBanner from '../components/ui/PhotoBanner';
+import BusinessTab from './gymadmin/BusinessTab';
+import WhatsAppLink from '../components/WhatsAppLink';
+import { checkOut } from '../api/staff.api';
+import { freezeMembership, unfreezeMembership } from '../api/booking.api';
+import { errorText } from '../utils/errorText';
+import StaffEditor, { type EditableStaff } from './gymadmin/StaffEditor';
+import StopPlan from './gymadmin/StopPlan';
+import EquipmentService from './gymadmin/EquipmentService';
+import ExportButtons from '../components/ExportButtons';
+import PlanLock from '../components/PlanLock';
 import AccountSettings from './AccountSettings';
 
 type Plan = { id: string; name: string; description: string | null; duration: number; price: number; isActive: boolean };
 type Member = { id: string; status: string; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; membershipPlan: Plan | null; branch?: { id: string; name: string } | null };
 type WorkoutSlip = { id: string; title: string | null; exercises: string; assignedDate: string; validUntil: string | null; member: { id: string; user: { username: string; email: string } }; trainer: { id: string; user: { username: string } } | null };
-type StaffEntry = { id: string; role: string; specialization: string | null; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; branch?: { id: string; name: string } | null };
-type AttendanceRecord = { id: string; checkIn: string; status: string; member: { user: { username: string } } | null; staff: { user: { username: string } } | null };
+type StaffEntry = { id: string; role: string; specialization: string | null; salary?: number | null; hourlyRate?: number | null; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; branch?: { id: string; name: string } | null };
+type AttendanceRecord = { id: string; checkIn: string; checkOut: string | null; status: string; member: { user: { username: string } } | null; staff: { user: { username: string } } | null };
 type GymStats = { totalMembers: number; activeMembers: number; pendingMembers: number; trainers: number; staff: number; totalRevenue: number; revenueThisMonth: number; pendingFees: number; attendanceToday: number; plans: number; notices: number };
+
+const EQUIPMENT_CONDITION: Record<string, string> = { OPERATIONAL: 'Working', MAINTENANCE: 'Being serviced', DAMAGED: 'Damaged', RETIRED: 'Retired' };
+
+const EMPTY_EQUIPMENT = { name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'OPERATIONAL', notes: '', imageUrl: '' };
 
 const statusBadge = (status: string) => {
   const map: Record<string, string> = {
@@ -61,8 +84,12 @@ const GymAdminDashboard = () => {
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; confirmLabel?: string; onConfirm: () => void } | null>(null);
   const qc = useQueryClient();
   const today = localDateString();
+  const [attendanceDate, setAttendanceDate] = useState(today);
+  // The member whose panel is open; Ctrl+K links here too.
+  const [params, setParams] = useSearchParams();
+  const openMember = params.get('open');
 
-  const { data: branch } = useQuery({
+  const { data: branch, isLoading: branchLoading } = useQuery({
     queryKey: ['my-branch'],
     queryFn: () => api.get('/gym/my-branch').then((r) => r.data),
     refetchInterval: 60000,
@@ -123,8 +150,8 @@ const GymAdminDashboard = () => {
   });
 
   const { data: attendance = [], isLoading: attendanceLoading } = useQuery<AttendanceRecord[]>({
-    queryKey: ['attendance', branch?.id, branchFilter],
-    queryFn: () => api.get(`/attendance/gym/${branch?.id}`, { params: { date: today, ...(branchFilter ? { branchId: branchFilter } : {}) } }).then((r) => r.data.records),
+    queryKey: ['attendance', branch?.id, branchFilter, attendanceDate],
+    queryFn: () => api.get(`/attendance/gym/${branch?.id}`, { params: { date: attendanceDate, limit: 100, ...(branchFilter ? { branchId: branchFilter } : {}) } }).then((r) => r.data.records),
     enabled: !!branch?.id && activeTab === 'attendance',
     refetchInterval: 30000,
   });
@@ -165,27 +192,29 @@ const GymAdminDashboard = () => {
     refetchInterval: 30000,
   });
 
+  // ---------- My SaaS Subscription ----------
+  const { data: subscription, isLoading: subscriptionLoading } = useQuery({
+    queryKey: ['my-gym-subscription'],
+    queryFn: getMyGymSubscription,
+  });
+  // Without a plan the console is read-only but everything can still be viewed, same as the server.
+  const hasFeature = (feature: string) => !!subscription && (!subscription.hasSubscription || subscription.features.includes(feature));
+
   // ---------- Analytics ----------
   const { data: analytics, isLoading: analyticsLoading } = useQuery({
     queryKey: ['gymAnalytics', branch?.id],
     queryFn: () => getGymAnalytics(branch?.id),
-    enabled: !!branch?.id && activeTab === 'analytics',
+    enabled: !!branch?.id && hasFeature('advanced-reports') && ['analytics', 'overview'].includes(activeTab),
     refetchInterval: 60000,
   });
 
   const { data: trainerPerformance = [], isLoading: trainerPerformanceLoading } = useQuery<TrainerPerformance[]>({
     queryKey: ['trainerPerformance', branch?.id],
     queryFn: () => getTrainerPerformance(branch?.id),
-    enabled: !!branch?.id && activeTab === 'analytics',
+    enabled: !!branch?.id && hasFeature('advanced-reports') && activeTab === 'analytics',
     refetchInterval: 60000,
   });
 
-  // ---------- My SaaS Subscription ----------
-  const { data: subscription, isLoading: subscriptionLoading } = useQuery({
-    queryKey: ['my-gym-subscription'],
-    queryFn: getMyGymSubscription,
-    enabled: activeTab === 'subscription',
-  });
   const { data: subscriptionInvoices = [], isLoading: invoicesLoading } = useQuery({
     queryKey: ['my-saas-invoices'],
     queryFn: getInvoices,
@@ -232,7 +261,6 @@ const GymAdminDashboard = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['adminNotifications'] }),
   });
 
-  const [memberSearch, setMemberSearch] = useState('');
 
   // ---------- Memberships ----------
   const [membershipForm, setMembershipForm] = useState({ memberId: '', planId: '', startDate: '', discount: 0, paymentStatus: 'PENDING', paymentMethod: '', transactionId: '', notes: '' });
@@ -348,14 +376,18 @@ const GymAdminDashboard = () => {
   });
 
   const pendingMembers = useMemo(() => members.filter((m) => m.status === 'PENDING').length, [members]);
-  const filteredMembers = useMemo(() => {
-    const q = memberSearch.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter((m) => (m.user?.username || '').toLowerCase().includes(q) || (m.user?.email || '').toLowerCase().includes(q));
-  }, [members, memberSearch]);
+  const memberList = useListFilter(members, { name: 'members', text: (m) => `${m.user?.username} ${m.user?.email} ${m.user?.phone ?? ''}`, group: (m) => m.status });
+  const membershipList = useListFilter<any>(memberships, { name: 'memberships', text: (m) => `${m.member?.user?.username} ${m.plan?.name ?? ''}`, group: (m) => m.lifecycleStatus });
+  const bookingList = useListFilter<any>(bookings, { name: 'bookings', text: (b) => `${b.user?.username} ${b.trainer?.username} ${b.date}`, group: (b) => b.status });
+  const enquiryList = useListFilter<any>(enquiries, { name: 'enquiries', text: (e) => `${e.name} ${e.phone} ${e.email ?? ''}`, group: (e) => e.status });
+  const attendanceList = useListFilter(attendance, { name: 'check-ins', text: (a) => a.member?.user?.username || a.staff?.user?.username || '', group: (a) => (a.checkOut ? 'Left' : 'Inside') });
+  const slipList = useListFilter(workouts, { name: 'workout slips', text: (w) => `${w.member?.user?.username} ${w.title ?? ''} ${w.trainer?.user?.username ?? ''}` });
+  const teamList = useListFilter<StaffEntry>(teamRole === 'TRAINER' ? staffData?.trainers : staffData?.staff, { name: teamRole === 'TRAINER' ? 'trainers' : 'staff', text: (s) => `${s.user.username} ${s.user.email}` });
+  const notifList = useListFilter<any>(notifs?.notifications, { name: 'notifications', text: (n) => `${n.title} ${n.message}`, group: (n) => (n.isRead ? 'Read' : 'Unread') });
 
   // ---------- Fees ----------
   const [feeForm, setFeeForm] = useState({ memberId: '', amount: 999, dueDate: '', status: 'PENDING', notes: '' });
+  const [feeSearch, setFeeSearch] = useState('');
   const [feeStatusFilter, setFeeStatusFilter] = useState('ALL');
   const [markPaidTarget, setMarkPaidTarget] = useState<any>(null);
   const [markPaidForm, setMarkPaidForm] = useState({ paymentMethod: 'CASH', transactionId: '', notes: '' });
@@ -437,7 +469,26 @@ const GymAdminDashboard = () => {
     },
   });
 
+  const checkOutMut = useMutation({
+    mutationFn: checkOut,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance', branch?.id] }),
+  });
+
+  // ---------- Freeze ----------
+  const [freezeTarget, setFreezeTarget] = useState<any>(null);
+  const [freezeReason, setFreezeReason] = useState('');
+  const freezeMut = useMutation({
+    mutationFn: ({ id, freeze }: { id: string; freeze: boolean }) => (freeze ? freezeMembership(id, freezeReason.trim()) : unfreezeMembership(id)),
+    onSuccess: () => {
+      setFreezeTarget(null);
+      setFreezeReason('');
+      qc.invalidateQueries({ queryKey: ['gymMemberships', branch?.id] });
+      qc.invalidateQueries({ queryKey: ['members', branch?.id] });
+    },
+  });
+
   // ---------- Staff ----------
+  const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [staffForm, setStaffForm] = useState({ username: '', email: '', phone: '', roleType: 'STAFF', roleSpecifics: '', branchId: '' });
   const addStaff = useMutation({
     mutationFn: (data: typeof staffForm) => api.post(`/staff/gym/${branch?.id}`, { ...data, branchId: data.branchId || undefined }),
@@ -467,10 +518,14 @@ const GymAdminDashboard = () => {
     queryFn: () => getEquipment(branch?.id),
     enabled: !!branch?.id && activeTab === 'equipment',
   });
-  const [equipForm, setEquipForm] = useState({ name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'GOOD', notes: '' });
-  const addEquipMut = useMutation({
-    mutationFn: (data: typeof equipForm) => addEquipment(branch?.id, { ...data, purchaseCost: Number(data.purchaseCost) || undefined }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipment', branch?.id] }); setEquipForm({ name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'GOOD', notes: '' }); },
+  const [equipForm, setEquipForm] = useState(EMPTY_EQUIPMENT);
+  const [editingEquipId, setEditingEquipId] = useState<string | null>(null);
+  const saveEquipMut = useMutation({
+    mutationFn: (data: typeof equipForm) => {
+      const body = { ...data, purchaseCost: Number(data.purchaseCost) || null, imageUrl: data.imageUrl || null };
+      return editingEquipId ? updateEquipment(editingEquipId, body) : addEquipment(branch?.id, body);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipment', branch?.id] }); setEquipForm(EMPTY_EQUIPMENT); setEditingEquipId(null); },
   });
   const deleteEquipMut = useMutation({
     mutationFn: (id: string) => deleteEquipment(id),
@@ -483,6 +538,8 @@ const GymAdminDashboard = () => {
     queryFn: () => getReferrals(branch?.id),
     enabled: !!branch?.id && activeTab === 'referrals',
   });
+  const equipmentList = useListFilter<any>(equipment, { name: 'equipment', text: (e) => `${e.name} ${e.serialNumber ?? ''} ${e.location ?? ''}`, group: (e) => e.condition, groupName: 'condition', label: (c) => EQUIPMENT_CONDITION[c] ?? c });
+  const referralList = useListFilter<any>(referrals, { name: 'referrals', text: (r) => r.referralCode, group: (r) => r.status });
   const { data: referralStats } = useQuery({
     queryKey: ['referralStats', branch?.id],
     queryFn: () => getReferralStats(branch?.id),
@@ -499,9 +556,6 @@ const GymAdminDashboard = () => {
   });
 
   // ---------- Reports ----------
-  const exportCsv = (kind: string) => downloadFile(`/exports/gym/${branch?.id}/${kind}.csv`, `${kind}.csv`);
-  const exportFees = () => exportCsv('payments');
-  const exportMembers = () => exportCsv('members');
 
   const monthlyRows = useMemo(() => {
     const monthly: Record<string, { collected: number; outstanding: number; count: number }> = {};
@@ -538,8 +592,8 @@ const GymAdminDashboard = () => {
     );
   }, [fees]);
   const filteredFees = useMemo(
-    () => (feeStatusFilter === 'ALL' ? fees : fees.filter((f: any) => f.status === feeStatusFilter)),
-    [fees, feeStatusFilter]
+    () => fees.filter((f: any) => (feeStatusFilter === 'ALL' || f.status === feeStatusFilter) && (f.member?.user?.username ?? '').toLowerCase().includes(feeSearch.trim().toLowerCase())),
+    [fees, feeStatusFilter, feeSearch]
   );
 
   const renderStaffTable = (list: StaffEntry[], type: 'trainers' | 'staff') => (
@@ -549,12 +603,23 @@ const GymAdminDashboard = () => {
         <p className="text-sm text-gray-400 py-3">No {type} yet.</p>
       ) : (
         <div className="divide-y divide-gray-100 dark:divide-white/5">
-          {list.map((s) => (
+          {list.map((s) => editingStaffId === s.id ? (
+            <StaffEditor
+              key={s.id}
+              person={s as EditableStaff}
+              trainer={type === 'trainers'}
+              branches={approvedBranches}
+              onDone={(saved) => { setEditingStaffId(null); if (saved) qc.invalidateQueries({ queryKey: ['staff', branch?.id] }); }}
+            />
+          ) : (
             <div key={s.id} className="py-3 flex items-center justify-between gap-3">
-              <div>
+              <Avatar name={s.user.username} />
+              <div className="min-w-0 flex-1">
                 <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">{s.user.username}</p>
                 <p className="text-xs text-gray-500">{s.user.email} · {type === 'trainers' ? (s.specialization || 'Trainer') : s.role}{s.branch?.name ? ` · ${s.branch.name}` : ''}</p>
               </div>
+              <div className="flex shrink-0 items-center gap-4">
+              <button onClick={() => setEditingStaffId(s.id)} aria-label={`Edit ${s.user.username}`} className="text-xs font-semibold text-[var(--color-primary)] hover:underline">Edit</button>
               <button
                 onClick={() => setConfirmAction({
                   title: 'Remove staff member',
@@ -565,6 +630,7 @@ const GymAdminDashboard = () => {
               >
                 Remove
               </button>
+              </div>
             </div>
           ))}
         </div>
@@ -586,37 +652,76 @@ const GymAdminDashboard = () => {
   );
 
   if (!activeTab) return <Navigate to="/owner" replace />;
+  // Every form below posts to this gym, so none can show before it is known.
+  if (branchLoading) return <PageLoader />;
 
   return (
     <>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
         {/* Overview */}
         {activeTab === 'overview' && (
-          <div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 stagger">
+          <div className="space-y-6">
+            <PhotoBanner
+              photo={branch?.imageUrl || '/images/auth-owner.webp'}
+              text={stats?.attendanceToday ? `${stats.attendanceToday} ${stats.attendanceToday === 1 ? 'person has' : 'people have'} come to ${branch?.name} today.` : `Nobody has checked in at ${branch?.name ?? 'your gym'} yet today.`}
+              changeTo="/owner/profile"
+              actions={
+                <>
+                  <Link to="/owner/attendance" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-white/15 px-4 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/25"><ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Mark attendance</Link>
+                  <Link to="/owner/members" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[#5c0018] transition-transform hover:-translate-y-0.5"><Plus className="h-4 w-4" aria-hidden="true" /> Add member</Link>
+                </>
+              }
+            />
+            <div className="grid grid-cols-2 gap-3 stagger sm:gap-4 lg:grid-cols-4">
               {statsLoading ? (
-                [...Array(8)].map((_, i) => <div key={i} className="h-28 bg-gray-100 dark:bg-white/5 rounded-lg animate-pulse" />)
+                [...Array(4)].map((_, i) => <div key={i} className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-white/5" />)
               ) : (
                 <>
-                  {[
-                    { label: 'Total Members', value: stats?.totalMembers ?? 0, color: 'text-[var(--color-primary)]' },
-                    { label: 'Active Members', value: stats?.activeMembers ?? 0, color: 'text-green-600' },
-                    { label: 'Pending Requests', value: stats?.pendingMembers ?? 0, color: 'text-amber-500' },
-                    { label: 'Revenue This Month', value: `₹${(stats?.revenueThisMonth ?? 0).toLocaleString('en-IN')}`, color: 'text-green-600' },
-                    { label: 'Total Revenue', value: `₹${(stats?.totalRevenue ?? 0).toLocaleString('en-IN')}`, color: 'text-emerald-600' },
-                    { label: 'Check-ins Today', value: stats?.attendanceToday ?? 0, color: 'text-blue-500' },
-                    { label: 'Pending Fees', value: stats?.pendingFees ?? 0, color: 'text-red-500' },
-                    { label: 'Open Enquiries', value: enquiries.filter((e: any) => !['CONVERTED', 'LOST', 'CLOSED'].includes(e.status)).length, color: 'text-purple-500' },
-                  ].map(({ label, value, color }) => (
-                    <div key={label} className="bg-[var(--color-surface)] rounded-lg p-6 border border-[var(--color-border)]">
-                      <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">{label}</p>
-                      <p className={`text-3xl font-extrabold tabular-nums ${color}`}>{value}</p>
-                    </div>
-                  ))}
+                  <StatTile label="Active members" value={stats?.activeMembers ?? 0} hint={`${stats?.totalMembers ?? 0} in total`} icon={Users} tone="primary" to="/owner/members" />
+                  <StatTile label="Collected this month" value={stats?.revenueThisMonth ?? 0} prefix="₹" hint={`₹${(stats?.totalRevenue ?? 0).toLocaleString('en-IN')} so far`} icon={IndianRupee} tone="good" to="/owner/fees" />
+                  <StatTile label="Check-ins today" value={stats?.attendanceToday ?? 0} hint="Members who came in" icon={ClipboardCheck} to="/owner/attendance" />
+                  <StatTile label="Unpaid fees" value={stats?.pendingFees ?? 0} hint="Pending or overdue" icon={CreditCard} tone="warn" to="/owner/fees" />
                 </>
               )}
             </div>
-            <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] mb-4 overflow-hidden">
+
+            <div className="grid gap-6 lg:grid-cols-3">
+              <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 lg:col-span-2">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h3 className="font-bold text-[var(--color-deepgray)]">Fees collected, last 6 months</h3>
+                  <Link to="/owner/analytics" className="text-sm font-semibold text-[var(--color-primary)] hover:underline">Analytics</Link>
+                </div>
+                {analytics ? (
+                  <LineChart series={[{ name: 'Fees collected', data: analytics.monthlyRevenueTrend.map((d) => ({ label: d.month, value: d.total })) }]} config={{ height: 240, showArea: true }} />
+                ) : subscription && !hasFeature('advanced-reports') ? (
+                  <p className="py-10 text-center text-sm text-[var(--color-muted)]">Charts come with plans that include analytics. Your fee totals are under <Link to="/owner/reports" className="font-semibold text-[var(--color-primary)] underline">Reports</Link>.</p>
+                ) : (
+                  <div className={`h-60 rounded-lg bg-gray-100 dark:bg-white/5 ${analyticsLoading ? 'animate-pulse' : ''}`} />
+                )}
+              </section>
+              <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+                <h3 className="font-bold text-[var(--color-deepgray)]">Needs your attention</h3>
+                <ul className="mt-2 divide-y divide-[var(--color-border)]">
+                  {[
+                    { to: '/owner/members', label: 'Join requests', count: stats?.pendingMembers ?? 0 },
+                    { to: '/owner/bookings', label: 'Sessions to confirm', count: bookings.filter((b: any) => b.status === 'PENDING').length },
+                    { to: '/owner/fees', label: 'Unpaid fees', count: stats?.pendingFees ?? 0 },
+                    { to: '/owner/enquiries', label: 'Open enquiries', count: enquiries.filter((e: any) => !['CONVERTED', 'LOST', 'CLOSED'].includes(e.status)).length },
+                  ].map(({ to, label, count }) => (
+                    <li key={to}>
+                      <Link to={to} className="group flex min-h-12 items-center justify-between gap-3 text-sm font-semibold text-[var(--color-charcoal)] hover:text-[var(--color-primary)]">
+                        <span className="transition-transform duration-200 group-hover:translate-x-1">{label}</span>
+                        <span className={`min-w-7 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums ${count ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]' : 'text-[var(--color-muted)]'}`}>{count || 'None'}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-muted)]">
+                  {stats?.trainers ?? 0} trainers, {stats?.staff ?? 0} staff and {stats?.plans ?? 0} plans at your gym
+                </p>
+              </section>
+            </div>
+            <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border)]">
                 <h3 className="font-bold text-[var(--color-deepgray)] dark:text-white">Recent bookings</h3>
                 <button onClick={() => navigate('/owner/bookings')} className="text-sm font-semibold text-[var(--color-primary)] hover:underline">All bookings</button>
@@ -649,20 +754,12 @@ const GymAdminDashboard = () => {
                 );
               })()}
             </div>
-            <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6">
-              <h3 className="font-bold text-[var(--color-deepgray)] dark:text-white mb-3">At a glance</h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Trainers</p><p className="font-bold dark:text-white">{stats?.trainers ?? 0}</p></div>
-                <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Staff</p><p className="font-bold dark:text-white">{stats?.staff ?? 0}</p></div>
-                <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Membership Plans</p><p className="font-bold dark:text-white">{stats?.plans ?? 0}</p></div>
-                <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Notices</p><p className="font-bold dark:text-white">{stats?.notices ?? 0}</p></div>
-              </div>
-            </div>
           </div>
         )}
 
         {/* Analytics */}
-        {activeTab === 'analytics' && (
+        {activeTab === 'analytics' && !!subscription && !hasFeature('advanced-reports') && <PlanLock feature="analytics" note="Fee totals and every report download are still under Reports." />}
+        {activeTab === 'analytics' && hasFeature('advanced-reports') && (
           <div className="space-y-8">
             {analyticsLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -984,21 +1081,18 @@ const GymAdminDashboard = () => {
           </div>
         )}
 
+        {activeTab === 'members' && openMember && branch?.id && <MemberPanel key={openMember} id={openMember} gymId={branch.id} onClose={() => setParams({}, { replace: true })} />}
         {/* Members */}
         {activeTab === 'members' && (
           <div className="space-y-6">
             <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
               <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                 <h2 className="font-bold text-lg dark:text-white">Members ({members.length})</h2>
-                <div className="flex items-center gap-3">
-                  <input
-                    className="input-field sm:w-64 py-2! text-sm"
-                    placeholder="Search by name or email…"
-                    value={memberSearch}
-                    onChange={(e) => setMemberSearch(e.target.value)}
-                  />
+                <div className="flex flex-wrap items-center gap-3">
+                  {memberList.controls}
                   {branches.length > 0 && branchFilterSelect}
                   <span className="text-xs font-semibold text-amber-500">{pendingMembers} pending approval</span>
+                  <ExportButtons path={`/exports/gym/${branch?.id}/members`} name="members" />
                 </div>
               </div>
               {membersLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
@@ -1006,18 +1100,25 @@ const GymAdminDashboard = () => {
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
-                        {['Name', 'Email', 'Plan', 'Branch', 'Joined', 'Status', 'Action'].map((h) => (
+                        {['Member', 'Plan', 'Branch', 'Joined', 'Status', 'Action'].map((h) => (
                           <th scope="col" key={h} className="text-left px-6 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                      {filteredMembers.length === 0 ? (
-                        <tr><td colSpan={7}>{memberSearch ? <EmptyState title="No members match your search" hint="Check the spelling or clear the search box." actionLabel="Clear search" onAction={() => setMemberSearch('')} /> : <EmptyState icon={<Users className="h-8 w-8" />} title="No members yet" hint="Add your first member with the form below, or share your gym page so people can join." />}</td></tr>
-                      ) : filteredMembers.map((m) => (
+                      {memberList.rows.length === 0 ? (
+                        <tr><td colSpan={6}>{memberList.noMatch || <EmptyState icon={<Users className="h-8 w-8" />} title="No members yet" hint="Add your first member with the form below, or share your gym page so people can join." />}</td></tr>
+                      ) : memberList.rows.map((m) => (
                         <tr key={m.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td data-label="Name" className="px-6 py-4 font-semibold dark:text-white">{m.user?.username}</td>
-                          <td data-label="Email" className="px-6 py-4 text-gray-500">{m.user?.email}</td>
+                          <td data-label="Member" className="px-6 py-4">
+                            <button type="button" onClick={() => setParams({ open: m.id })} className="group/name flex min-w-0 items-center gap-3 text-left">
+                              <Avatar name={m.user?.username ?? '?'} />
+                              <span className="min-w-0">
+                                <span className="block font-semibold group-hover/name:text-[var(--color-primary)] dark:text-white">{m.user?.username}</span>
+                                <span className="block break-all text-xs text-[var(--color-muted)]">{m.user?.email}</span>
+                              </span>
+                            </button>
+                          </td>
                           <td data-label="Plan" className="px-6 py-4 text-gray-500">{m.membershipPlan?.name || '—'}</td>
                           <td data-label="Branch" className="px-6 py-4">
                             {approvedBranches.length > 0 ? (
@@ -1073,6 +1174,7 @@ const GymAdminDashboard = () => {
                               </div>
                             ) : (
                               <div className="flex flex-wrap items-center gap-3">
+                                {m.status === 'ACTIVE' && <Link to={`/owner/reminders?to=${m.id}`} aria-label={`Message ${m.user?.username}`} className="text-sm font-semibold text-[var(--color-primary)] hover:underline">Message</Link>}
                                 <button
                                   onClick={() => copyActivationLink.mutate(m.id)}
                                   disabled={copyActivationLink.isPending}
@@ -1328,14 +1430,17 @@ const GymAdminDashboard = () => {
               </div>
 
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-                <div className="px-6 py-4 border-b border-[var(--color-border)]">
+                <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-bold text-lg dark:text-white">Memberships ({memberships.length})</h2>
+                  <ExportButtons path={`/exports/gym/${branch?.id}/memberships`} name="memberships" />
+                  <div className="w-full">{membershipList.controls}</div>
                 </div>
+                {membershipList.noMatch}
                 {membershipsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : memberships.length === 0 ? (
                   <EmptyState icon={<ClipboardList className="h-8 w-8" />} title="No memberships yet" hint="Memberships link a member to a plan. Add a member first, then start their membership here." actionLabel="Add a member" onAction={() => navigate('/owner/members')} />
                 ) : (
                   <div className="divide-y divide-gray-100 dark:divide-white/5 max-h-[600px] overflow-y-auto">
-                    {memberships.map((m: any) => (
+                    {membershipList.rows.map((m) => (
                       <div key={m.id} className="px-6 py-4">
                         <div className="flex items-center justify-between gap-3">
                           <div>
@@ -1356,13 +1461,19 @@ const GymAdminDashboard = () => {
                             {m.isRenewal && <div><span className="text-[10px] font-bold text-blue-500">RENEWAL</span></div>}
                           </div>
                         </div>
-                        <div className="mt-2 flex justify-end">
-                          <button
+                        <div className="mt-2 flex items-center justify-end gap-4">
+                          {m.status === 'FROZEN' ? (
+                            <button onClick={() => freezeMut.mutate({ id: m.id, freeze: false })} disabled={freezeMut.isPending} className="text-xs font-bold text-[var(--color-primary)] hover:underline">Resume</button>
+                          ) : m.status === 'ACTIVE' && new Date(m.startDate).getTime() <= nowMs && new Date(m.endDate).getTime() > nowMs && (
+                            <button onClick={() => { freezeMut.reset(); setFreezeTarget(m); }} className="text-xs font-bold text-[var(--color-muted)] hover:underline">Freeze</button>
+                          )}
+                          <WhatsAppLink phone={m.member?.user?.phone} name={m.member?.user?.username || 'member'} text={`Hi ${m.member?.user?.username ?? ''}, your ${m.plan?.name ?? 'membership'} at ${branch?.name ?? 'the gym'} ends on ${new Date(m.endDate).toLocaleDateString('en-IN')}. Would you like to renew it?`} />
+                          {m.status !== 'FROZEN' && <button
                             onClick={() => { setRenewTarget(m); setRenewPlanId(m.planId || ''); setRenewDiscount(0); }}
                             className="text-xs font-bold text-[var(--color-primary)] hover:underline"
                           >
                             Renew
-                          </button>
+                          </button>}
                         </div>
                       </div>
                     ))}
@@ -1370,6 +1481,23 @@ const GymAdminDashboard = () => {
                 )}
               </div>
             </div>
+
+            {freezeTarget && (
+              <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setFreezeTarget(null)}>
+                <form role="dialog" aria-modal="true" aria-labelledby="freeze-title" className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6 w-full max-w-md space-y-4" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); freezeMut.mutate({ id: freezeTarget.id, freeze: true }); }}>
+                  <h3 id="freeze-title" className="font-bold text-lg dark:text-white">Freeze {freezeTarget.member?.user?.username}'s membership?</h3>
+                  <p className="text-sm text-[var(--color-muted)]">They can't check in or book while it is frozen. When you resume it, the paused days are added to the end date.</p>
+                  <label className="block text-sm font-semibold">Reason (optional)
+                    <input autoFocus className="input-field mt-1.5" maxLength={200} placeholder="Travelling, injury" value={freezeReason} onChange={(e) => setFreezeReason(e.target.value)} />
+                  </label>
+                  {freezeMut.isError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorText(freezeMut.error)}</p>}
+                  <div className="flex gap-2">
+                    <button type="submit" className="btn-primary flex-1 justify-center" disabled={freezeMut.isPending}>{freezeMut.isPending ? 'Freezing…' : 'Freeze'}</button>
+                    <button type="button" className="btn-outline px-5" onClick={() => setFreezeTarget(null)}>Cancel</button>
+                  </div>
+                </form>
+              </div>
+            )}
 
             {renewTarget && (
               <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setRenewTarget(null)}>
@@ -1411,17 +1539,22 @@ const GymAdminDashboard = () => {
         )}
 
         {/* PT Bookings */}
+        {activeTab === 'bookings' && !!subscription && !hasFeature('pt-bookings') && (
+          <div className="mb-6"><PlanLock feature="personal training bookings" note="Members can't book new sessions. You can still finish or cancel the ones below." /></div>
+        )}
         {activeTab === 'bookings' && (
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-bold text-lg dark:text-white">PT Bookings ({bookings.length})</h2>
-              <button onClick={() => exportCsv('bookings')} className="btn-outline text-sm px-3 py-1.5"><Download className="w-3.5 h-3.5" /> CSV</button>
+              <ExportButtons path={`/exports/gym/${branch?.id}/bookings`} name="bookings" />
+              <div className="w-full">{bookingList.controls}</div>
             </div>
+            {bookingList.noMatch}
             {bookingsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : bookings.length === 0 ? (
               <EmptyState icon={<CalendarDays className="h-8 w-8" />} title="No PT bookings yet" hint="Sessions booked by members with your trainers will show up here." />
             ) : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {bookings.map((b: any) => (
+                {bookingList.rows.map((b) => (
                   <div key={b.id} className="px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div>
                       <p className="font-bold dark:text-white">{b.user?.username}</p>
@@ -1471,7 +1604,9 @@ const GymAdminDashboard = () => {
             </div>
             {notifsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
-                {(notifs?.notifications || []).map((n: any) => (
+                {notifList.controls && <div className="px-6 py-3">{notifList.controls}</div>}
+                {notifList.noMatch}
+                {notifList.rows.map((n) => (
                   <button key={n.id} onClick={() => markRead.mutate(n.id)} className={`w-full text-left px-6 py-4 flex items-start justify-between gap-3 ${n.isRead ? '' : 'bg-[var(--color-primary)]/5'}`}>
                     <div>
                       <p className="font-bold dark:text-white flex items-center gap-2">
@@ -1553,6 +1688,7 @@ const GymAdminDashboard = () => {
                 <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap justify-between items-center gap-3">
                   <h2 className="font-bold text-lg dark:text-white">Fee Records ({filteredFees.length})</h2>
                   <div className="flex flex-wrap items-center gap-2">
+                    <input type="search" className="input-field w-full! py-2! text-sm sm:w-48!" placeholder="Search member" aria-label="Search fees by member" value={feeSearch} onChange={(e) => setFeeSearch(e.target.value)} />
                     <div className="flex rounded-lg border border-[var(--color-border)] overflow-hidden">
                       {['ALL', 'PENDING', 'PAID', 'OVERDUE'].map((s) => (
                         <button
@@ -1568,7 +1704,7 @@ const GymAdminDashboard = () => {
                         </button>
                       ))}
                     </div>
-                    <button onClick={exportFees} className="btn-outline text-sm px-3 py-1.5"><Download className="w-3.5 h-3.5" /> CSV</button>
+                    <ExportButtons path={`/exports/gym/${branch?.id}/payments`} name="payments" />
                   </div>
                 </div>
                 {refundFee.isError && (
@@ -1606,11 +1742,19 @@ const GymAdminDashboard = () => {
                                     <CheckCircle className="w-3.5 h-3.5" /> Mark Paid
                                   </button>
                                 )}
+                                {f.status !== 'PAID' && <WhatsAppLink phone={f.member?.user?.phone} name={f.member?.user?.username || 'member'} text={`Hi ${f.member?.user?.username ?? ''}, a fee of ₹${f.amount.toLocaleString('en-IN')} at ${branch?.name ?? 'the gym'} is due on ${new Date(f.dueDate).toLocaleDateString('en-IN')}. You can pay at the desk or from your Kavach account.`} />}
                                 <button
                                   onClick={() => downloadFile(`/fees/${f.id}/receipt`, `receipt-${f.id.slice(0, 8)}.pdf`)}
                                   className="inline-flex items-center gap-1 text-[var(--color-primary)] font-semibold text-xs hover:underline"
                                 >
                                   <Download className="w-3.5 h-3.5" /> Receipt
+                                </button>
+                                <button
+                                  onClick={() => printFile(`/fees/${f.id}/receipt`, `receipt-${f.id.slice(0, 8)}.pdf`)}
+                                  aria-label={`Print receipt for ${f.member?.user?.username || 'member'}`}
+                                  className="inline-flex items-center gap-1 text-[var(--color-primary)] font-semibold text-xs hover:underline"
+                                >
+                                  <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Print
                                 </button>
                                 {f.status === 'PAID' && f.paymentMethod === 'ONLINE' && (
                                   <button
@@ -1754,6 +1898,7 @@ const GymAdminDashboard = () => {
                           ))}
                         </div>
                       )}
+                      <StopPlan subscription={subscription} />
                     </div>
                   );
                 })()}
@@ -1800,7 +1945,7 @@ const GymAdminDashboard = () => {
                       <table className="table-stack w-full text-sm">
                         <thead className="bg-gray-50 dark:bg-white/5">
                           <tr>
-                            {['Invoice #', 'Plan', 'Period', 'Total', 'Status', 'Issued'].map((h) => (
+                            {['Invoice #', 'Plan', 'Period', 'Total', 'Status', 'Issued', 'Invoice'].map((h) => (
                               <th scope="col" key={h} className="text-left px-6 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">{h}</th>
                             ))}
                           </tr>
@@ -1816,6 +1961,7 @@ const GymAdminDashboard = () => {
                                 <span className={`text-xs font-bold px-2 py-1 rounded-full ${inv.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{inv.status}</span>
                               </td>
                               <td data-label="Issued" className="px-6 py-3 text-gray-500">{new Date(inv.issueDate).toLocaleDateString('en-IN')}</td>
+                              <td data-label="Invoice" className="px-6 py-3"><ExportButtons path={`/saas/invoices/${inv.id}`} name={inv.invoiceNumber} pdfOnly /></td>
                             </tr>
                           ))}
                         </tbody>
@@ -1831,6 +1977,7 @@ const GymAdminDashboard = () => {
         {/* Workouts */}
         {activeTab === 'workouts' && (
           <div className="space-y-6">
+            {!!subscription && !hasFeature('workout-slips') && <PlanLock feature="workout slips" note="Slips you already gave out stay here to view and print." />}
             <div className="grid lg:grid-cols-2 gap-6 items-start">
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6">
                 <h3 className="font-bold text-lg dark:text-white mb-4">Assign a Workout Slip</h3>
@@ -1874,21 +2021,23 @@ const GymAdminDashboard = () => {
                     <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Exercises</label>
                     <ExercisePlanEditor value={slipExercises} onChange={setSlipExercises} />
                   </div>
-                  <button type="submit" className="btn-primary justify-center" disabled={createSlip.isPending || !branch?.id}>
+                  <button type="submit" className="btn-primary justify-center" disabled={createSlip.isPending || !branch?.id || !hasFeature('workout-slips')}>
                     <Plus className="w-4 h-4" /> Assign Slip
                   </button>
                 </form>
               </div>
 
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-                <div className="px-6 py-4 border-b border-[var(--color-border)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-6 py-4">
                   <h2 className="font-bold text-lg dark:text-white">Workout Slips ({workouts.length})</h2>
+                  {slipList.controls}
                 </div>
+                {slipList.noMatch}
                 {workoutsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : workouts.length === 0 ? (
                   <EmptyState icon={<Dumbbell className="h-8 w-8" />} title="No workout slips yet" hint="Use the form on this page to assign a workout plan to a member." />
                 ) : (
                   <div className="divide-y divide-gray-100 dark:divide-white/5 max-h-[560px] overflow-y-auto">
-                    {workouts.map((slip) => (
+                    {slipList.rows.map((slip) => (
                       <div key={slip.id} className="px-6 py-4">
                         <div className="flex items-center justify-between gap-3 mb-2">
                           <div>
@@ -1898,6 +2047,12 @@ const GymAdminDashboard = () => {
                               {slip.validUntil ? ` · valid till ${new Date(slip.validUntil).toLocaleDateString('en-IN')}` : ''}
                             </p>
                           </div>
+                          <button
+                            onClick={() => printFile(`/workouts/${slip.id}/pdf`, `workout-${slip.id.slice(0, 8)}.pdf`)}
+                            className="ml-auto inline-flex items-center gap-1.5 text-[var(--color-primary)] font-semibold text-sm hover:underline shrink-0"
+                          >
+                            <Printer className="w-4 h-4" aria-hidden="true" /> Print
+                          </button>
                           <button
                             onClick={() => downloadFile(`/workouts/${slip.id}/pdf`, `workout-${slip.id.slice(0, 8)}.pdf`)}
                             className="inline-flex items-center gap-1.5 text-[var(--color-primary)] font-semibold text-sm hover:underline shrink-0"
@@ -1953,27 +2108,32 @@ const GymAdminDashboard = () => {
               </div>
 
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-                <div className="px-6 py-4 border-b border-[var(--color-border)] flex justify-between items-center gap-3">
-                  <h2 className="font-bold text-lg dark:text-white">Today's Attendance ({attendance.length})</h2>
-                  <div className="flex items-center gap-3">
+                <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap justify-between items-center gap-3">
+                  <h2 className="font-bold text-lg dark:text-white">{attendanceDate === today ? "Today's Attendance" : 'Attendance'} ({attendance.length})</h2>
+                  <div className="flex flex-wrap items-center gap-3">
                     {branches.length > 0 && branchFilterSelect}
-                    <span className="text-xs font-semibold text-blue-500">{stats?.attendanceToday ?? 0} check-ins</span>
-                    <button onClick={() => exportCsv('attendance')} className="btn-outline text-sm px-3 py-1.5"><Download className="w-3.5 h-3.5" /> CSV</button>
+                    <input type="date" aria-label="Show attendance for" className="input-field w-auto! py-2! text-sm" max={today} value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value || today)} />
+                    <ExportButtons path={`/exports/gym/${branch?.id}/attendance`} name="attendance" />
                   </div>
+                  <div className="w-full">{attendanceList.controls}</div>
                 </div>
+                {attendanceList.noMatch}
                 {attendanceLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : attendance.length === 0 ? (
-                  <div className="p-8 text-center text-gray-400">No check-ins yet today.</div>
+                  <div className="p-8 text-center text-gray-400">{attendanceDate === today ? 'No check-ins yet today.' : 'Nobody checked in that day.'}</div>
                 ) : (
                   <div className="divide-y divide-gray-100 dark:divide-white/5 max-h-[420px] overflow-y-auto">
-                    {attendance.map((a) => (
-                      <div key={a.id} className="px-6 py-3 flex items-center justify-between">
-                        <div>
+                    {attendanceList.rows.map((a) => (
+                      <div key={a.id} className="px-6 py-3 flex items-center justify-between gap-3">
+                        <Avatar name={a.member?.user?.username || a.staff?.user?.username || '?'} />
+                        <div className="min-w-0 flex-1">
                           <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">
                             {a.member?.user?.username || a.staff?.user?.username || 'Unknown'}
                           </p>
-                          <p className="text-xs text-gray-500">{a.member ? 'Member' : 'Staff'} · {new Date(a.checkIn).toLocaleString('en-IN')}</p>
+                          <p className="text-xs text-gray-500">{a.member ? 'Member' : 'Staff'} · {new Date(a.checkIn).toLocaleString('en-IN')}{a.checkOut ? ` to ${new Date(a.checkOut).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}</p>
                         </div>
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700">{a.status}</span>
+                        {a.checkOut
+                          ? <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300">Left</span>
+                          : <button onClick={() => checkOutMut.mutate(a.id)} disabled={checkOutMut.isPending} aria-label={`Check out ${a.member?.user?.username || a.staff?.user?.username || 'this person'}`} className="btn-outline px-3 py-1.5 text-xs">Check out</button>}
                       </div>
                     ))}
                   </div>
@@ -2045,10 +2205,10 @@ const GymAdminDashboard = () => {
                   </h2>
                   {branches.length > 0 && branchFilterSelect}
                 </div>
+                {teamList.controls}
+                {teamList.noMatch}
                 {staffLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
-                  teamRole === 'TRAINER'
-                    ? renderStaffTable(staffData?.trainers || [], 'trainers')
-                    : renderStaffTable(staffData?.staff || [], 'staff')
+                  !teamList.noMatch && renderStaffTable(teamList.rows, teamRole === 'TRAINER' ? 'trainers' : 'staff')
                 )}
               </div>
             </div>
@@ -2060,9 +2220,12 @@ const GymAdminDashboard = () => {
         {/* Enquiries */}
         {activeTab === 'enquiries' && (
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--color-border)]">
+            <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-bold text-lg dark:text-white">Enquiries / Leads</h2>
+              <ExportButtons path={`/exports/gym/${branch?.id}/enquiries`} name="enquiries" />
+              <div className="w-full">{enquiryList.controls}</div>
             </div>
+            {enquiryList.noMatch}
             {enquiriesLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
               <div className="overflow-x-auto">
                 <table className="table-stack w-full text-sm">
@@ -2076,7 +2239,7 @@ const GymAdminDashboard = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                     {enquiries.length === 0 ? (
                       <tr><td colSpan={6}><EmptyState icon={<Users className="h-8 w-8" />} title="No enquiries yet" hint="Leads from your public gym page and the contact form will land here." /></td></tr>
-                    ) : enquiries.map((e: any) => (
+                    ) : enquiryList.rows.map((e) => (
                       <tr key={e.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
                         <td data-label="Name" className="px-6 py-4 font-semibold dark:text-white">
                           {e.name}
@@ -2094,6 +2257,7 @@ const GymAdminDashboard = () => {
                         </td>
                         <td data-label="Actions" className="px-6 py-4">
                           <div className="flex items-center gap-2">
+                            <WhatsAppLink phone={e.phone} name={e.name} text={`Hi ${e.name}, thanks for asking about ${branch?.name ?? 'our gym'}. When would you like to visit?`} />
                             {e.status !== 'CONVERTED' && (
                               <button
                                 onClick={() => updateEnquiry.mutate({ id: e.id, status: 'CONVERTED' })}
@@ -2339,7 +2503,10 @@ const GymAdminDashboard = () => {
         {activeTab === 'equipment' && (
           <div className="space-y-6">
             <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-8">
-              <h2 className="font-bold text-lg dark:text-white mb-4">Equipment</h2>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-bold text-lg dark:text-white">Equipment</h2>
+                <ExportButtons path={`/exports/gym/${branch?.id}/equipment`} name="equipment" />
+              </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Total Equipment</p>
@@ -2347,32 +2514,38 @@ const GymAdminDashboard = () => {
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Good Condition</p>
-                  <p className="text-2xl font-extrabold text-green-600">{equipment.filter((e: any) => e.condition === 'EXCELLENT' || e.condition === 'GOOD').length}</p>
+                  <p className="text-2xl font-extrabold text-green-600">{equipment.filter((e: any) => e.condition === 'OPERATIONAL').length}</p>
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Needs Repair</p>
-                  <p className="text-2xl font-extrabold text-amber-500">{equipment.filter((e: any) => e.condition === 'FAIR' || e.condition === 'POOR').length}</p>
+                  <p className="text-2xl font-extrabold text-amber-500">{equipment.filter((e: any) => e.condition === 'MAINTENANCE' || e.condition === 'DAMAGED').length}</p>
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Total Value</p>
                   <p className="text-2xl font-extrabold text-blue-500">₹{equipment.reduce((s: number, e: any) => s + (e.purchaseCost || 0), 0).toLocaleString('en-IN')}</p>
                 </div>
               </div>
-              <form onSubmit={(e) => { e.preventDefault(); addEquipMut.mutate(equipForm); }} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <input className="input-field" placeholder="Equipment Name" value={equipForm.name} onChange={(e) => setEquipForm((p) => ({ ...p, name: e.target.value }))} required />
-                <input className="input-field" placeholder="Serial Number" value={equipForm.serialNumber} onChange={(e) => setEquipForm((p) => ({ ...p, serialNumber: e.target.value }))} />
-                <input className="input-field" type="number" placeholder="Purchase Cost" value={equipForm.purchaseCost || ''} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseCost: Number(e.target.value) }))} />
-                <input className="input-field" type="date" placeholder="Purchase Date" value={equipForm.purchaseDate} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseDate: e.target.value }))} />
-                <input className="input-field" placeholder="Location" value={equipForm.location} onChange={(e) => setEquipForm((p) => ({ ...p, location: e.target.value }))} />
-                <select className="input-field" value={equipForm.condition} onChange={(e) => setEquipForm((p) => ({ ...p, condition: e.target.value }))}>
-                  {['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'OUT_OF_SERVICE'].map((c) => <option key={c} value={c}>{c.replace('_', ' ')}</option>)}
+              <form onSubmit={(e) => { e.preventDefault(); saveEquipMut.mutate(equipForm); }} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <input id="equipment-name" className="input-field" aria-label="Equipment name" placeholder="Equipment Name" value={equipForm.name} onChange={(e) => setEquipForm((p) => ({ ...p, name: e.target.value }))} required />
+                <input className="input-field" aria-label="Serial number" placeholder="Serial Number" value={equipForm.serialNumber} onChange={(e) => setEquipForm((p) => ({ ...p, serialNumber: e.target.value }))} />
+                <input className="input-field" aria-label="Purchase cost" type="number" min={0} placeholder="Purchase Cost" value={equipForm.purchaseCost || ''} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseCost: Number(e.target.value) }))} />
+                <input className="input-field" aria-label="Purchase date" type="date" value={equipForm.purchaseDate} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseDate: e.target.value }))} />
+                <input className="input-field" aria-label="Location" placeholder="Location" value={equipForm.location} onChange={(e) => setEquipForm((p) => ({ ...p, location: e.target.value }))} />
+                <select className="input-field" aria-label="Condition" value={equipForm.condition} onChange={(e) => setEquipForm((p) => ({ ...p, condition: e.target.value }))}>
+                  {Object.entries(EQUIPMENT_CONDITION).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
-                <button type="submit" disabled={addEquipMut.isPending} className="btn-primary py-2">{addEquipMut.isPending ? 'Adding…' : 'Add Equipment'}</button>
+                <div className="sm:col-span-2 md:col-span-4">{branch?.id && <PhotoField value={equipForm.imageUrl} onChange={(imageUrl) => setEquipForm((p) => ({ ...p, imageUrl }))} name={equipForm.name} kind="equipment" gymId={branch.id} />}</div>
+                <button type="submit" disabled={saveEquipMut.isPending} className="btn-primary py-2">{saveEquipMut.isPending ? 'Saving…' : editingEquipId ? 'Save Changes' : 'Add Equipment'}</button>
+                {editingEquipId && <button type="button" onClick={() => { setEditingEquipId(null); setEquipForm(EMPTY_EQUIPMENT); }} className="btn-outline py-2">Cancel</button>}
               </form>
               {equipmentLoading ? (
                 <div className="h-32 bg-gray-100 dark:bg-white/5 rounded-lg animate-pulse" />
+              ) : equipment.length === 0 ? (
+                <EmptyState icon={<Dumbbell className="h-8 w-8" />} title="No equipment yet" hint="Add your machines and weights above to track their value, condition and servicing." />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="space-y-3 overflow-x-auto">
+                  {equipmentList.controls}
+                  {equipmentList.noMatch}
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
@@ -2382,15 +2555,40 @@ const GymAdminDashboard = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                      {equipment.map((eq: any) => (
+                      {equipmentList.rows.map((eq) => (
                         <tr key={eq.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
-                          <td data-label="Name" className="px-6 py-3 font-semibold dark:text-white">{eq.name}</td>
+                          <td data-label="Name" className="px-6 py-3 font-semibold dark:text-white"><span className="flex items-center gap-3"><ItemPhoto src={eq.imageUrl} name={eq.name} kind="equipment" className="h-12 w-16" />{eq.name}</span></td>
                           <td data-label="Serial" className="px-6 py-3 text-gray-500">{eq.serialNumber || '—'}</td>
-                          <td data-label="Condition" className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${eq.condition === 'EXCELLENT' || eq.condition === 'GOOD' ? 'bg-green-100 text-green-700' : eq.condition === 'FAIR' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{eq.condition}</span></td>
+                          <td data-label="Condition" className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${eq.condition === 'OPERATIONAL' ? 'bg-green-100 text-green-700' : eq.condition === 'MAINTENANCE' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{EQUIPMENT_CONDITION[eq.condition] ?? eq.condition}</span></td>
                           <td data-label="Location" className="px-6 py-3 text-gray-500">{eq.location || '—'}</td>
                           <td data-label="Value" className="px-6 py-3 font-semibold dark:text-white">₹{(eq.purchaseCost || 0).toLocaleString('en-IN')}</td>
                           <td data-label="Actions" className="px-6 py-3">
-                            <button onClick={() => deleteEquipMut.mutate(eq.id)} className="text-red-500 hover:text-red-700" aria-label={`Delete ${eq.name}`}><Trash2 className="w-4 h-4" /></button>
+                            <div className="flex gap-3">
+                              <button
+                                onClick={() => {
+                                  setEditingEquipId(eq.id);
+                                  setEquipForm({
+                                    name: eq.name, serialNumber: eq.serialNumber ?? '', purchaseDate: eq.purchaseDate?.slice(0, 10) ?? '', purchaseCost: eq.purchaseCost ?? 0,
+                                    warrantyExpiry: eq.warrantyExpiry?.slice(0, 10) ?? '', location: eq.location ?? '', condition: eq.condition, notes: eq.notes ?? '', imageUrl: eq.imageUrl ?? '',
+                                  });
+                                  document.getElementById('equipment-name')?.focus();
+                                }}
+                                className="text-[var(--color-primary)]"
+                                aria-label={`Edit ${eq.name}`}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setConfirmAction({
+                                  title: 'Delete equipment', message: `Delete ${eq.name} and its service history? This can't be undone.`, confirmLabel: 'Delete',
+                                  onConfirm: () => { deleteEquipMut.mutate(eq.id); setConfirmAction(null); },
+                                })}
+                                className="text-red-500 hover:text-red-700"
+                                aria-label={`Delete ${eq.name}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -2400,6 +2598,10 @@ const GymAdminDashboard = () => {
               )}
             </div>
           </div>
+        )}
+
+        {activeTab === 'equipment' && branch?.id && equipment.length > 0 && (
+          <div className="mt-6"><EquipmentService gymId={branch.id} equipment={equipment} /></div>
         )}
 
         {/* Referrals Tab */}
@@ -2451,7 +2653,9 @@ const GymAdminDashboard = () => {
               ) : referrals.length === 0 ? (
                 <EmptyState icon={<Gift className="h-8 w-8" />} title="No referrals yet" hint="Pick the member who brought a friend and the friend who joined above, set a reward, and create the first one." />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="space-y-3 overflow-x-auto">
+                  {referralList.controls}
+                  {referralList.noMatch}
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
@@ -2461,7 +2665,7 @@ const GymAdminDashboard = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                      {referrals.map((ref: any) => (
+                      {referralList.rows.map((ref) => (
                         <tr key={ref.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
                           <td data-label="Code" className="px-6 py-3 font-mono text-sm dark:text-white">{ref.referralCode}</td>
                           <td data-label="Reward Type" className="px-6 py-3 text-gray-500">{ref.rewardType}</td>
@@ -2489,10 +2693,6 @@ const GymAdminDashboard = () => {
             <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-8">
               <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
                 <h2 className="font-bold text-lg dark:text-white">Revenue & Growth Reports</h2>
-                <div className="flex gap-2">
-                  <button onClick={exportMembers} className="btn-outline px-4 py-2 text-sm"><FileDown className="w-4 h-4" /> Members CSV</button>
-                  <button onClick={exportFees} className="btn-outline px-4 py-2 text-sm"><FileDown className="w-4 h-4" /> Fees CSV</button>
-                </div>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
@@ -2542,12 +2742,15 @@ const GymAdminDashboard = () => {
                 </div>
               )}
             </div>
+            {branch?.id && <ReportDownloads gymId={branch.id} />}
             {branch?.id && <AccountingExport gymId={branch.id} />}
           </div>
         )}
 
         {/* Business Ops: ERP modules */}
+        {activeTab === 'workouts' && branch?.id && hasFeature('workout-slips') && <div className="mt-6"><DietPlans gymId={branch.id} members={members} /></div>}
         {activeTab === 'inventory' && branch?.id && <InventoryTab gymId={branch.id} />}
+        {activeTab === 'business' && branch?.id && <BusinessTab gymId={branch.id} />}
         {activeTab === 'expenses' && branch?.id && <ExpensesTab gymId={branch.id} />}
         {activeTab === 'classes' && branch?.id && <ClassesTab gymId={branch.id} />}
         {activeTab === 'payroll' && branch?.id && <PayrollTab gymId={branch.id} />}

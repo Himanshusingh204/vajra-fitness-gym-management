@@ -12,15 +12,15 @@
 
 ## Pages
 
-- Home: https://kavachfitness.in/
-- Find a Gym: https://kavachfitness.in/gyms
-- Membership: https://kavachfitness.in/membership
-- About: https://kavachfitness.in/about
-- Contact: https://kavachfitness.in/contact
-- Help Center: https://kavachfitness.in/help
-- Terms & Conditions: https://kavachfitness.in/terms
-- Privacy Policy: https://kavachfitness.in/privacy
-- Refund Policy: https://kavachfitness.in/refund
+- Home: https://vajra-fitness-gym-management.vercel.app/
+- Find a Gym: https://vajra-fitness-gym-management.vercel.app/gyms
+- Membership: https://vajra-fitness-gym-management.vercel.app/membership
+- About: https://vajra-fitness-gym-management.vercel.app/about
+- Contact: https://vajra-fitness-gym-management.vercel.app/contact
+- Help Center: https://vajra-fitness-gym-management.vercel.app/help
+- Terms & Conditions: https://vajra-fitness-gym-management.vercel.app/terms
+- Privacy Policy: https://vajra-fitness-gym-management.vercel.app/privacy
+- Refund Policy: https://vajra-fitness-gym-management.vercel.app/refund
 
 ## Legal
 

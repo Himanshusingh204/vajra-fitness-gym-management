@@ -9,7 +9,9 @@ import api from '../services/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { Reveal } from '../components/Reveal';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, WORKING_HOURS } from '../utils/constants';
+import { useSupport } from '../hooks/useSiteContent';
+import SupportLink from '../components/SupportLink';
+import TicketThread, { type TicketMessage } from '../components/TicketThread';
 
 type Faq = { id: string; question: string; answer: string };
 type Ticket = {
@@ -19,6 +21,7 @@ type Ticket = {
   status: string;
   priority: string;
   createdAt: string;
+  messages: TicketMessage[];
 };
 
 const STATUS_STYLES: Record<string, string> = {
@@ -77,25 +80,26 @@ const HelpCenterPage = () => {
     setTicketForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  const support = useSupport();
   const contactDetails = [
-    { icon: Mail, label: 'Email', value: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
-    ...(import.meta.env.VITE_SUPPORT_PHONE ? [{ icon: Phone, label: 'Phone', value: SUPPORT_PHONE_DISPLAY, href: `tel:${SUPPORT_PHONE}` }] : []),
-    { icon: Clock, label: 'Working Hours', value: WORKING_HOURS },
+    ...(support.email ? [{ icon: Mail, label: 'Email', value: support.email, href: `mailto:${support.email}` }] : []),
+    ...(support.phone ? [{ icon: Phone, label: 'Phone', value: support.phone, href: support.phoneHref }] : []),
+    { icon: Clock, label: 'Working Hours', value: support.hours },
   ];
 
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-hidden">
-      <div className="relative pt-32 pb-20 md:pt-40 overflow-hidden">
+      <div className="relative pt-8 pb-20 md:pt-12 overflow-hidden">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-[var(--color-primary)]/10 rounded-full blur-3xl animate-blob" />
         <div className="absolute top-1/3 -left-24 w-80 h-80 bg-[var(--color-accent)]/10 rounded-full blur-3xl animate-blob [animation-delay:-7s]" />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
+          <div className="text-center mb-10">
             <Reveal>
               <span className="eyebrow">Help Center</span>
             </Reveal>
             <Reveal delay={100}>
-              <h1 className="display mt-5 text-5xl md:text-7xl leading-[0.95]">
+              <h1 className="display mt-4 text-5xl md:text-6xl leading-[0.95]">
                 How Can We <span className="text-gradient">Help?</span>
               </h1>
             </Reveal>
@@ -292,7 +296,8 @@ const HelpCenterPage = () => {
                 )}
 
                 {tickets.map((t) => (
-                  <div key={t.id} className="glass-strong rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+                  <details key={t.id} className="glass-strong rounded-2xl p-5">
+                  <summary className="flex cursor-pointer list-none flex-col sm:flex-row sm:items-center gap-3 justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <h3 className="font-semibold text-[var(--color-charcoal)] dark:text-white">{t.subject}</h3>
@@ -304,8 +309,11 @@ const HelpCenterPage = () => {
                     <div className="flex items-center gap-2 text-xs text-[var(--color-muted)] shrink-0">
                       <Clock className="w-3.5 h-3.5" />
                       {new Date(t.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      <span className="font-semibold text-[var(--color-primary)]">{t.messages?.length ? `${t.messages.length} ${t.messages.length === 1 ? 'reply' : 'replies'}` : 'Open'}</span>
                     </div>
-                  </div>
+                  </summary>
+                  <div className="mt-4 border-t border-[var(--color-border)] pt-4"><TicketThread ticket={t} /></div>
+                  </details>
                 ))}
               </div>
             </div>
@@ -317,8 +325,7 @@ const HelpCenterPage = () => {
                 <div className="glass-strong rounded-2xl p-6 inline-flex flex-col sm:flex-row items-center gap-3">
                   <CheckCircle className="w-6 h-6 text-green-500 shrink-0" />
                   <p className="text-sm text-[var(--color-muted)]">
-                    Still stuck? Send an email to{' '}
-                    <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[var(--color-primary)] font-semibold hover:underline">{SUPPORT_EMAIL}</a>
+                    Still stuck? Write to us through <SupportLink className="text-[var(--color-primary)] font-semibold hover:underline" />
                   </p>
                 </div>
               </Reveal>

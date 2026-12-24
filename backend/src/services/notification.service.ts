@@ -1,3 +1,4 @@
+import { announce } from '../utils/live';
 import { prisma } from '../utils/prisma';
 import { sendPush } from './push.service';
 
@@ -20,6 +21,7 @@ export const createNotification = async (params: {
         link: params.link ?? null,
       },
     });
+    await announce({ userId: params.userId });
     await sendPush([params.userId], { title: params.title, body: params.message, link: params.link ?? null });
     return notification;
   } catch {

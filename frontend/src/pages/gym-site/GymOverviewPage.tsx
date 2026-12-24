@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import GymLogo from '../../components/GymLogo';
 import { Link } from 'react-router';
 import { BadgeCheck, Clock, Images, MapPin, Navigation, Phone } from 'lucide-react';
 import { RatingBadge } from '../../components/Stars';
@@ -59,7 +60,7 @@ export default function GymOverviewPage() {
       <div className="mt-8 grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
         <header className="min-w-0">
           <div className="flex items-start gap-4">
-            {gym.logoUrl && <img src={gym.logoUrl} alt="" className="h-14 w-14 shrink-0 rounded-xl border border-[var(--color-border)] bg-white object-contain p-1" />}
+            <GymLogo gym={gym} />
             <div className="min-w-0">
               <h1 className="break-words text-3xl font-extrabold leading-tight tracking-tight text-[var(--color-deepgray)] sm:text-5xl">{gym.name}</h1>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

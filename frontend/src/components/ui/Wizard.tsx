@@ -104,14 +104,14 @@ export default function Wizard({
                 >
                   {done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : i + 1}
                 </span>
-                <span className={`sr-only text-sm lg:not-sr-only lg:truncate ${i === current ? 'font-bold text-[var(--color-deepgray)]' : 'text-[var(--color-muted)]'}`}>
+                <span className={i === current ? 'whitespace-nowrap text-sm font-bold text-[var(--color-deepgray)]' : 'sr-only'}>
                   {s.label}
                 </span>
                 {done && <span className="sr-only">(done)</span>}
               </>
             );
             return (
-              <li key={s.id} className="flex min-w-0 flex-1 items-center gap-2" aria-current={i === current ? 'step' : undefined}>
+              <li key={s.id} className={`flex items-center gap-2 ${i < steps.length - 1 ? 'flex-1' : ''}`} aria-current={i === current ? 'step' : undefined}>
                 {canJump ? (
                   <button type="button" onClick={() => onStepClick(i)} title={s.label} className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg hover:opacity-80">
                     {content}

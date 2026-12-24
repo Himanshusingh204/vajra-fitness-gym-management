@@ -78,17 +78,17 @@ const MemberRegisterPage = () => {
     const problem = gymProblem();
     if (problem) return setError(problem);
     try {
-      const { username, email, phone, password } = values;
+      const { username, handle, email, phone, password } = values;
       const payload = gymId
-        ? { username, email, phone, password, gymId, planId, preferredPaymentMethod: paymentMethod, referralCode: searchParams.get('ref') || undefined }
-        : { username, email, phone, password };
+        ? { username, handle, email, phone, password, gymId, planId, preferredPaymentMethod: paymentMethod, referralCode: searchParams.get('ref') || undefined }
+        : { username, handle, email, phone, password };
       const { token, user: newUser, message } = (await api.post('/auth/register/member', payload)).data;
       setAuth(newUser, token);
       addNotification('success', message || 'Account created.');
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
       const issues: Array<{ path?: string; message?: string }> = err.response?.data?.issues ?? [];
-      const mapped = applyServerFieldIssues(issues, { username: 'reg-name', email: 'reg-email', phone: 'reg-phone', password: 'reg-password' }, setFieldError);
+      const mapped = applyServerFieldIssues(issues, { username: 'reg-name', handle: 'reg-handle', email: 'reg-email', phone: 'reg-phone', password: 'reg-password' }, setFieldError);
       if (!mapped) setError(issues[0]?.message || err.response?.data?.error || 'Something went wrong. Please try again.');
     }
   };

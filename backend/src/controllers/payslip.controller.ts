@@ -3,6 +3,7 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
 import { logAudit } from '../utils/audit';
+import { buildPayslip, sendPdf } from '../utils/pdf';
 
 // =====================================================================
 // PAYSLIP CONTROLLER (Staff & Trainer Payroll)
@@ -79,6 +80,7 @@ export const createPayslip = async (req: AuthRequest, res: Response) => {
     }
 
     const netPay = basicSalary + (bonuses || 0) - (deductions || 0);
+    if (netPay < 0) return res.status(400).json({ error: 'Deductions are more than the salary and bonuses' });
 
     const payslip = await prisma.payslip.create({
       data: {
@@ -128,7 +130,7 @@ export const updatePayslipStatus = async (req: AuthRequest, res: Response) => {
     // NOTE: the Prisma field is `paidAt` (see schema.prisma Payslip model).
     const data: any = { status };
     if (paymentMethod) data.paymentMethod = paymentMethod;
-    if (status === 'PAID') data.paidAt = new Date();
+    data.paidAt = status === 'PAID' ? new Date() : null;
 
     const payslip = await prisma.payslip.update({
       where: { id },
@@ -222,6 +224,32 @@ export const getPayslipSummary = async (req: AuthRequest, res: Response) => {
     console.error('Get payslip summary error:', error);
     res.status(500).json({ error: 'Failed to fetch payslip summary' });
   }
+};
+
+// GET /api/payslips/:id/pdf: for the gym's owner and the employee it belongs to.
+export const getPayslipPDF = async (req: AuthRequest, res: Response) => {
+  const payslip = await prisma.payslip.findUnique({
+    where: { id: req.params.id as string },
+    include: { gym: { select: { name: true, address: true } }, user: { select: { username: true, email: true, role: true } } },
+  });
+  const allowed = payslip && (payslip.userId === req.user?.userId || (await canAccessGym(req.user, payslip.gymId)));
+  if (!payslip || !allowed) return res.status(404).json({ error: 'Payslip not found' });
+
+  sendPdf(res, `payslip-${payslip.year}-${String(payslip.month).padStart(2, '0')}.pdf`, (doc) =>
+    buildPayslip(doc, {
+      ...payslip,
+      payslipId: payslip.id,
+      gymName: payslip.gym.name,
+      gymAddress: payslip.gym.address,
+      employeeName: payslip.user.username,
+      employeeEmail: payslip.user.email,
+      role: payslip.user.role,
+      basicSalary: payslip.basicSalary.toNumber(),
+      bonuses: payslip.bonuses.toNumber(),
+      deductions: payslip.deductions.toNumber(),
+      netPay: payslip.netPay.toNumber(),
+    }),
+  );
 };
 
 // GET /api/payslips/my — employee self-view of their own payslips (staff/trainer/member-adjacent users).

@@ -52,16 +52,16 @@ const TrainerRegisterPage = () => {
     shouldFocusError: false,
   });
 
-  const onSubmit = async ({ username, email, phone, password, gymId, specialization }: z.output<typeof schema>) => {
+  const onSubmit = async ({ username, handle, email, phone, password, gymId, specialization }: z.output<typeof schema>) => {
     setError('');
     try {
-      const { token, user, message } = (await api.post('/auth/register/trainer', { username, email, phone, password, gymId, specialization })).data;
+      const { token, user, message } = (await api.post('/auth/register/trainer', { username, handle, email, phone, password, gymId, specialization })).data;
       setAuth(user, token);
       addNotification('success', message || 'Application sent. The gym will review it soon.');
       navigate('/trainer', { replace: true });
     } catch (err: any) {
       const issues: Array<{ path?: string; message?: string }> = err.response?.data?.issues ?? [];
-      const mapped = applyServerFieldIssues(issues, { username: 'reg-name', email: 'reg-email', phone: 'reg-phone', password: 'reg-password', gymId: 'trainer-gym', specialization: 'trainer-specialization' }, setFieldError);
+      const mapped = applyServerFieldIssues(issues, { username: 'reg-name', handle: 'reg-handle', email: 'reg-email', phone: 'reg-phone', password: 'reg-password', gymId: 'trainer-gym', specialization: 'trainer-specialization' }, setFieldError);
       if (!mapped) setError(issues[0]?.message || err.response?.data?.error || 'Something went wrong. Please try again.');
     }
   };

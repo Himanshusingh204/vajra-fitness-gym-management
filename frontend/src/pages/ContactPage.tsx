@@ -3,7 +3,7 @@ import { MapPin, Phone, Mail, Clock, Send, CheckCircle, MessageCircle } from 'lu
 import api from '../services/api';
 import { Reveal } from '../components/Reveal';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, WORKING_HOURS } from '../utils/constants';
+import { useSupport } from '../hooks/useSiteContent';
 
 const ContactPage = () => {
   usePageMeta(
@@ -58,24 +58,25 @@ const ContactPage = () => {
     }
   };
 
+  const support = useSupport();
   const contactDetails = [
     { icon: MapPin, label: 'Address', value: 'Kavach Fitness HQ, India' },
-    ...(import.meta.env.VITE_SUPPORT_PHONE ? [{ icon: Phone, label: 'Phone', value: SUPPORT_PHONE_DISPLAY, href: `tel:${SUPPORT_PHONE}` }] : []),
-    { icon: Mail, label: 'Email', value: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
-    { icon: Clock, label: 'Working Hours', value: WORKING_HOURS },
+    ...(support.phone ? [{ icon: Phone, label: 'Phone', value: support.phone, href: support.phoneHref }] : []),
+    ...(support.email ? [{ icon: Mail, label: 'Email', value: support.email, href: `mailto:${support.email}` }] : []),
+    { icon: Clock, label: 'Working Hours', value: support.hours },
   ];
 
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-hidden">
-      <div className="relative pt-32 pb-20 md:pt-40 overflow-hidden">
+      <div className="relative pt-8 pb-20 md:pt-12 overflow-hidden">
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
+          <div className="text-center mb-10">
             <Reveal>
               <span className="eyebrow">Contact</span>
             </Reveal>
             <Reveal delay={100}>
-              <h1 className="display mt-5 text-5xl md:text-7xl leading-[0.95]">
+              <h1 className="display mt-4 text-5xl md:text-6xl leading-[0.95]">
                 Get In <span className="text-gradient">Touch</span>
               </h1>
             </Reveal>
@@ -108,9 +109,9 @@ const ContactPage = () => {
                 </Reveal>
               ))}
 
-              {import.meta.env.VITE_SUPPORT_WHATSAPP && <Reveal delay={320}>
+              {support.whatsapp && <Reveal delay={320}>
                 <a
-                  href={`https://wa.me/${String(import.meta.env.VITE_SUPPORT_WHATSAPP).replace(/\D/g, '')}`}
+                  href={`https://wa.me/${support.whatsapp}`}
                   target="_blank"
                   rel="noreferrer"
                   className="card-hover flex items-center gap-4 p-5! group"

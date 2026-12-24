@@ -1,8 +1,9 @@
 import { prisma } from '../utils/prisma';
 import { createNotification } from './notification.service';
 import { logAudit } from '../utils/audit';
+import { APP_TIMEZONE, formatDay } from '../utils/time';
 import { clearSubscriptionCache } from '../middlewares/subscription.middleware';
-import { DAY_MS, GRACE_PERIOD_DAYS, getGraceEnd } from './entitlements.service';
+import { DAY_MS, GRACE_PERIOD_DAYS, getGraceEnd, loadSubscriptionInfo } from './entitlements.service';
 
 export { DAY_MS, GRACE_PERIOD_DAYS };
 export const TRIAL_DAYS = 14;
@@ -41,7 +42,7 @@ export const activateSubscription = async (subscriptionId: string) => {
     userId: sub.gym.ownerId,
     type: 'SUCCESS',
     title: 'Subscription activated',
-    message: `Your ${sub.plan.name} subscription is now active until ${sub.endDate.toLocaleDateString('en-IN')}.`,
+    message: `Your ${sub.plan.name} subscription is now active until ${formatDay(sub.endDate)}.`,
     link: '/admin/gym',
   });
 
@@ -158,7 +159,7 @@ export const processExpiredSubscriptions = async () => {
   ]);
 
   const expiringTrials = await prisma.gymSubscription.findMany({
-    where: { status: 'TRIAL', trialEndsAt: { gte: now, lte: new Date(now.getTime() + 2 * DAY_MS) } },
+    where: { status: 'TRIAL', cancelAtPeriodEnd: false, trialEndsAt: { gte: now, lte: new Date(now.getTime() + 2 * DAY_MS) } },
     include: { plan: { select: { name: true } }, gym: { select: { ownerId: true } } },
   });
 
@@ -174,7 +175,7 @@ export const processExpiredSubscriptions = async () => {
   }
 
   const inGrace = await prisma.gymSubscription.findMany({
-    where: { status: 'GRACE_PERIOD' },
+    where: { status: 'GRACE_PERIOD', cancelAtPeriodEnd: false },
     include: { gym: { select: { ownerId: true } } },
   });
 
@@ -215,7 +216,7 @@ export const extendSubscription = async (subscriptionId: string, days: number, a
     userId: sub.gym.ownerId,
     type: 'SUCCESS',
     title: 'Subscription extended',
-    message: `Your ${sub.plan.name} subscription has been extended by ${days} days until ${newEnd.toLocaleDateString('en-IN')}.`,
+    message: `Your ${sub.plan.name} subscription has been extended by ${days} days until ${formatDay(newEnd)}.`,
     link: '/admin/gym',
   });
 
@@ -268,6 +269,28 @@ export const cancelSubscription = async (subscriptionId: string, reason: string,
   return updated;
 };
 
+// A gym that changes plan gets at least 30 days, and never loses time it already had.
+const nextPeriodEnd = (start: Date, currentEnd?: Date) => {
+  const month = new Date(start.getTime() + 30 * DAY_MS);
+  return currentEnd && currentEnd > month ? currentEnd : month;
+};
+
+// Nothing renews by itself, so stopping means the plan runs out on its end date
+// and the owner gets no renewal reminders. They can change their mind until then.
+export const setCancelAtPeriodEnd = async (gymId: string, stop: boolean, reason: string | null, userId: string) => {
+  const info = await loadSubscriptionInfo(gymId);
+  if (!info || !['ACTIVE', 'TRIAL'].includes(info.status)) throw new Error('NO_RUNNING_PLAN');
+  await prisma.gymSubscription.update({ where: { id: info.subscriptionId }, data: { cancelAtPeriodEnd: stop, cancellationReason: stop ? reason : null } });
+  await logAudit({
+    action: stop ? 'SUBSCRIPTION_CANCEL_REQUESTED' : 'SUBSCRIPTION_CANCEL_UNDONE',
+    entity: 'GymSubscription',
+    entityId: info.subscriptionId,
+    details: JSON.stringify({ gymId, reason }),
+    userId,
+  });
+  clearSubscriptionCache(gymId);
+};
+
 // upgradeSubscription — upgrades gym to new SaaS plan, cancels current, creates new ACTIVE subscription
 export const upgradeSubscription = async (gymId: string, newPlanId: string, userId: string) => {
   const gym = await prisma.gym.findUnique({ where: { id: gymId } });
@@ -292,8 +315,7 @@ export const upgradeSubscription = async (gymId: string, newPlanId: string, user
 
   // Create new subscription
   const start = new Date();
-  const months = 1; // Default to monthly
-  const end = new Date(start.getTime() + months * 30 * DAY_MS);
+  const end = nextPeriodEnd(start, currentSub?.endDate);
 
   const subscription = await prisma.gymSubscription.create({
     data: {
@@ -350,7 +372,7 @@ export const downgradeSubscription = async (gymId: string, newPlanId: string, us
   }
 
   const start = new Date();
-  const end = new Date(start.getTime() + 30 * DAY_MS);
+  const end = nextPeriodEnd(start, currentSub?.endDate);
 
   const subscription = await prisma.gymSubscription.create({
     data: {
@@ -385,7 +407,7 @@ export const downgradeSubscription = async (gymId: string, newPlanId: string, us
   return subscription;
 };
 
-// generateSaaSInvoice — creates SubscriptionInvoice with GST breakdown (CGST, SGST, IGST) and unique invoice number
+// One invoice per subscription. The plan price already includes GST, so the total is what the gym was charged.
 export const generateSaaSInvoice = async (subscriptionId: string) => {
   const sub = await prisma.gymSubscription.findUnique({
     where: { id: subscriptionId },
@@ -395,6 +417,16 @@ export const generateSaaSInvoice = async (subscriptionId: string) => {
     },
   });
   if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
+  const status = sub.status === 'ACTIVE' || sub.paidAt ? 'PAID' : 'PENDING';
+
+  const existing = await prisma.subscriptionInvoice.findFirst({ where: { subscriptionId } });
+  if (existing) {
+    if (existing.status !== 'PENDING' || status !== 'PAID') return existing;
+    return prisma.subscriptionInvoice.update({
+      where: { id: existing.id },
+      data: { status, paidAt: sub.paidAt, paymentMethod: sub.paymentMethod, transactionId: sub.razorpayPaymentId },
+    });
+  }
 
   const gymOwner = await prisma.user.findUnique({
     where: { id: sub.gym.ownerId },
@@ -405,16 +437,15 @@ export const generateSaaSInvoice = async (subscriptionId: string) => {
   const timestamp = Date.now().toString(36).toUpperCase();
   const invoiceNumber = `INV-${sub.gymId.slice(0, 4).toUpperCase()}-${timestamp}`;
 
-  const subtotal = sub.amount.toNumber();
-  const taxRate = Number(process.env.GST_RATE) || 18;
-  const isInterstate = false; // Simplified: assume intrastate
-  const taxAmount = (subtotal * taxRate) / 100;
-  const cgst = isInterstate ? 0 : taxAmount / 2;
-  const sgst = isInterstate ? 0 : taxAmount / 2;
-  const igst = isInterstate ? taxAmount : 0;
-  const total = subtotal + taxAmount;
+  // shortcut: always CGST + SGST; use IGST once the platform's own GST state is known.
+  const taxRate = process.env.GST_RATE ? Number(process.env.GST_RATE) : 18;
+  const total = sub.amount;
+  const subtotal = total.div(1 + taxRate / 100).toDecimalPlaces(2);
+  const taxAmount = total.minus(subtotal);
+  const cgst = taxAmount.div(2).toDecimalPlaces(2);
+  const sgst = taxAmount.minus(cgst);
 
-  const billingPeriod = `${sub.startDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`;
+  const billingPeriod = `${sub.startDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: APP_TIMEZONE })}`;
 
   const invoice = await prisma.subscriptionInvoice.create({
     data: {
@@ -430,10 +461,10 @@ export const generateSaaSInvoice = async (subscriptionId: string) => {
       taxAmount,
       cgst,
       sgst,
-      igst,
       discount: 0,
       total,
-      status: sub.status === 'ACTIVE' ? 'PAID' : 'PENDING',
+      status,
+      paidAt: sub.paidAt,
       paymentMethod: sub.paymentMethod,
       transactionId: sub.razorpayPaymentId,
       dueDate: sub.endDate,

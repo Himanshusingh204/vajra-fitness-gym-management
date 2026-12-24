@@ -2,10 +2,14 @@ import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../utils/prisma';
 import { logAudit } from '../utils/audit';
+import { createNotification } from '../services/notification.service';
+import { formatDay } from '../utils/time';
 import { canAccessGym, findMemberProfile, requestedGymId } from '../utils/tenant';
 import {
   createMembership,
+  freezeMembership,
   renewMembership,
+  unfreezeMembership,
   syncExpiredMemberships,
   withDerivedStatus,
 } from '../services/membership.service';
@@ -125,6 +129,7 @@ export const renewMembershipHandler = async (req: AuthRequest, res: Response) =>
     if (message.includes('NOT_FOUND')) {
       return res.status(404).json({ error: message.replace('_NOT_FOUND', ' not found') });
     }
+    if (message === 'MEMBERSHIP_FROZEN') return res.status(400).json({ error: 'Resume this membership before renewing it' });
     res.status(500).json({ error: 'Failed to renew membership' });
   }
 };
@@ -154,3 +159,35 @@ export const getMembership = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ error: 'Failed to fetch membership' });
   }
 };
+
+const pauseErrors: Record<string, string> = {
+  MEMBERSHIP_NOT_RUNNING: 'Only a membership that is running can be frozen',
+  MEMBERSHIP_NOT_FROZEN: 'This membership is not frozen',
+};
+
+const setFrozen = (freeze: boolean) => async (req: AuthRequest, res: Response) => {
+  const id = req.params.id as string;
+  const found = await prisma.membership.findUnique({ where: { id }, select: { gymId: true } });
+  if (!found || !(await canAccessGym(req.user, found.gymId))) return res.status(404).json({ error: 'Membership not found' });
+  try {
+    const membership = freeze ? await freezeMembership(id, req.body?.reason || null) : await unfreezeMembership(id);
+    await createNotification({
+      userId: membership.member.userId,
+      type: 'INFO',
+      title: freeze ? 'Membership paused' : 'Membership resumed',
+      message: freeze
+        ? 'Your membership is paused. The days you have left are added back when your gym resumes it.'
+        : `Welcome back. Your membership now runs until ${formatDay(membership.endDate)}.`,
+      link: '/dashboard',
+    });
+    await logAudit({ action: freeze ? 'MEMBERSHIP_FROZEN' : 'MEMBERSHIP_UNFROZEN', entity: 'Membership', entityId: id, userId: req.user?.userId ?? null });
+    res.json(membership);
+  } catch (error: any) {
+    const known = pauseErrors[error?.message ?? ''];
+    if (!known) throw error;
+    res.status(409).json({ error: known });
+  }
+};
+
+export const freezeMembershipHandler = setFrozen(true);
+export const unfreezeMembershipHandler = setFrozen(false);

@@ -45,7 +45,7 @@ const dark: Palette = {
 
 export const palettes = { light, dark };
 
-export const radius = { control: 10, card: 14, pill: 999 };
+export const radius = { control: 10, card: 14, hero: 22, pill: 999 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 
@@ -54,11 +54,17 @@ export const fonts = {
   medium: 'Outfit_500Medium',
   semibold: 'Outfit_600SemiBold',
   bold: 'Outfit_700Bold',
+  extrabold: 'Outfit_800ExtraBold',
+  display: 'BebasNeue_400Regular',
 };
 
+// Text and layers that sit on a photo look the same in both themes.
+export const onPhoto = { text: '#ffffff', soft: '#f3e9ea', shade: 'rgba(12,10,10,0.5)', brand: 'rgba(92,0,24,0.78)' };
+
 export const type = {
-  title: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 32 },
-  heading: { fontFamily: fonts.semibold, fontSize: 19, lineHeight: 25 },
+  display: { fontFamily: fonts.display, fontSize: 38, lineHeight: 38, letterSpacing: 0.6, textTransform: 'uppercase' as const },
+  title: { fontFamily: fonts.extrabold, fontSize: 28, lineHeight: 34, letterSpacing: -0.5 },
+  heading: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 25 },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 23 },
   label: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   small: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
@@ -68,5 +74,6 @@ export const minTouch = 44;
 
 // Content stops growing past this on tablets so lines stay readable.
 export const maxContentWidth = 640;
+export const wideContentWidth = 980;
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'accent';

@@ -35,7 +35,7 @@ export const getEquipment = async (req: AuthRequest, res: Response) => {
 export const addEquipment = async (req: AuthRequest, res: Response) => {
   try {
     const gymId = req.params.gymId as string;
-    const { name, serialNumber, purchaseDate, purchaseCost, warrantyExpiry, location, notes } = req.body;
+    const { name, serialNumber, purchaseDate, purchaseCost, warrantyExpiry, location, condition, notes, imageUrl } = req.body;
 
     const gym = await prisma.gym.findUnique({ where: { id: gymId } });
     if (!gym) return res.status(404).json({ error: 'Gym not found' });
@@ -52,7 +52,9 @@ export const addEquipment = async (req: AuthRequest, res: Response) => {
         purchaseCost: purchaseCost ?? null,
         warrantyExpiry: warrantyExpiry ? new Date(warrantyExpiry) : null,
         location: location ?? null,
+        ...(condition && { condition }),
         notes: notes ?? null,
+        imageUrl: imageUrl ?? null,
       },
     });
 
@@ -82,7 +84,7 @@ export const updateEquipment = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    const { name, serialNumber, purchaseDate, purchaseCost, warrantyExpiry, location, condition, notes } = req.body;
+    const { name, serialNumber, purchaseDate, purchaseCost, warrantyExpiry, location, condition, notes, imageUrl } = req.body;
 
     const updated = await prisma.equipment.update({
       where: { id },
@@ -95,6 +97,7 @@ export const updateEquipment = async (req: AuthRequest, res: Response) => {
         ...(location !== undefined ? { location } : {}),
         ...(condition !== undefined ? { condition } : {}),
         ...(notes !== undefined ? { notes } : {}),
+        ...(imageUrl !== undefined ? { imageUrl } : {}),
       },
     });
 

@@ -17,7 +17,7 @@ import type { LoginRole } from '../../utils/routes';
 import { getApplication } from '../../api/onboarding.api';
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
+  email: z.string().trim().min(1, 'Enter your email or username'),
   password: z.string().min(1, 'Enter your password'),
   rememberMe: z.boolean(),
 });
@@ -38,6 +38,7 @@ interface RoleLoginFormProps {
 const RoleLoginForm = ({ role, allowedRoles, audience, title, subtitle, registerTo, registerLabel = 'Create an account' }: RoleLoginFormProps) => {
   const [error, setError] = useState('');
   const [wrongRoleLink, setWrongRoleLink] = useState('');
+  const [code, setCode] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
@@ -58,7 +59,7 @@ const RoleLoginForm = ({ role, allowedRoles, audience, title, subtitle, register
     setError('');
     setWrongRoleLink('');
     try {
-      const { user, token } = (await api.post('/auth/login', data)).data;
+      const { user, token } = (await api.post('/auth/login', code ? { ...data, code } : data)).data;
 
       if (!allowedRoles.includes(user.role)) {
         // Login already set the refresh cookie on the server; revoke it so no session is left behind.
@@ -82,6 +83,10 @@ const RoleLoginForm = ({ role, allowedRoles, audience, title, subtitle, register
       }
       navigate(destination, { replace: true });
     } catch (err: any) {
+      if (err.response?.data?.code === 'TWO_FACTOR_REQUIRED') {
+        setCode('');
+        return;
+      }
       setError(err.response?.data?.error || 'Could not sign you in. Please try again.');
     }
   };
@@ -111,13 +116,13 @@ const RoleLoginForm = ({ role, allowedRoles, audience, title, subtitle, register
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-        <Field id="email" label="Email address" error={errors.email}>
+        <Field id="email" label="Email or username" error={errors.email}>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
             <input
               {...a11y('email', errors.email)}
-              type="email"
-              autoComplete="email"
+              type="text"
+              autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
               {...register('email')}
@@ -136,6 +141,13 @@ const RoleLoginForm = ({ role, allowedRoles, audience, title, subtitle, register
             placeholder="Your password"
           />
         </Field>
+
+        {code !== null && (
+          <div>
+            <label htmlFor="code" className="mb-1.5 block text-sm font-semibold">Code from your authenticator app</label>
+            <input id="code" autoFocus required autoComplete="one-time-code" className="input-field" placeholder="6 digits, or a recovery code" value={code} onChange={(e) => setCode(e.target.value)} />
+          </div>
+        )}
 
         <div className="flex items-center justify-between gap-3 text-sm">
           <label className="flex cursor-pointer items-center gap-2 text-[var(--color-charcoal)]">

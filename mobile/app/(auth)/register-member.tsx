@@ -5,13 +5,15 @@ import { z } from 'zod';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { GymPicker } from '@/components/GymPicker';
+import { PhotoHero, photos } from '@/components/PhotoHero';
 import { Screen } from '@/components/Screen';
 import { FormError } from '@/components/States';
-import { email, name, optionalPhone, password } from '@/lib/validation';
+import { email, handle, name, optionalPhone, password } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
 
 const schema = z.object({
   username: name,
+  handle,
   email,
   phone: optionalPhone,
   password,
@@ -25,7 +27,7 @@ export default function RegisterMember() {
   const [error, setError] = useState<unknown>(null);
   const { control, handleSubmit, formState } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { username: '', email: '', phone: '', password: '', gymId: null },
+    defaultValues: { username: '', handle: '', email: '', phone: '', password: '', gymId: null },
   });
 
   const onSubmit = handleSubmit(async (v) => {
@@ -39,6 +41,7 @@ export default function RegisterMember() {
 
   return (
     <Screen title="Member account" subtitle="Your gym approves the membership request." edges={['bottom']}>
+      <PhotoHero photo={photos.member} eyebrow="Members" headline="Stronger people. Happier lives." style={{ minHeight: 170 }} />
       <FormError error={error} />
       <Controller
         control={control}
@@ -46,6 +49,15 @@ export default function RegisterMember() {
         render={({ field, fieldState }) => (
           <Field label="Full name" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur}
             error={fieldState.error?.message} autoComplete="name" textContentType="name" />
+        )}
+      />
+      <Controller
+        control={control}
+        name="handle"
+        render={({ field, fieldState }) => (
+          <Field label="Username" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur}
+            error={fieldState.error?.message} hint="You can sign in with this instead of your email"
+            autoCapitalize="none" autoCorrect={false} autoComplete="username-new" textContentType="username" />
         )}
       />
       <Controller

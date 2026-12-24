@@ -2,7 +2,7 @@
 
 Expo (React Native) app for members, trainers, partners (gym owners) and staff. It uses the same REST API as the website, so there is no separate backend to run.
 
-Stack: Expo SDK 58, Expo Router, TypeScript (strict), TanStack Query, react-hook-form with zod, `expo-secure-store` for the refresh token, Outfit font. No analytics or tracking SDKs.
+Stack: Expo SDK 58, Expo Router, TypeScript (strict), TanStack Query, react-hook-form with zod, `expo-secure-store` for the refresh token, Outfit and Bebas Neue fonts. No analytics or tracking SDKs.
 
 This folder is a standalone project. It is not an npm workspace, so install it on its own.
 
@@ -37,6 +37,17 @@ npx eas-cli@latest build --profile development --platform android
 ```
 
 Install the build on the phone, then run `npm start` and open the project from the dev client.
+
+## Android app without the Play Store
+
+People can install the APK from `/download` on the website. GitHub builds it:
+
+1. Once only, add two repository secrets on GitHub (Settings, Secrets and variables, Actions): `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. The key alias is `kavach`.
+2. Push a tag such as `mobile-v1.0.0`. The Android workflow builds and signs the app and replaces the file in the `apps` release.
+
+Keep the keystore and its password backed up. Android refuses an update signed with a different key, so people would have to uninstall first. Installed copies don't update themselves; people download the new file.
+
+There is no equivalent for iPhone. iPhone users add the website to their home screen until the app is on the App Store.
 
 ## Building for the stores
 
@@ -97,11 +108,12 @@ Every request sends `X-Client: mobile`. With that header the API returns the ref
 | Partner reminders, bookings, plans, team, expenses | `/reminders/gym/:gymId`, `/bookings/gym/:gymId`, `/plans/admin/gym/:gymId`, `/staff/gym/:gymId`, `/expenses/gym/:gymId` |
 | Notifications, delete account | `/notifications`, `/notifications/push-token`, `POST /auth/delete-account` |
 | Partner today, members, fees, check-in | `/gym/:gymId/stats`, `/attendance/gym/:gymId`, `/enquiries/gym/:gymId`, `/fees/gym/:gymId`, `/members/gym/:gymId`, `/members/:id` |
+| Partner enquiries, profit and loss, shop, supplier orders | `/enquiries`, `/reports/gym/:gymId/business`, `/inventory/gym/:gymId/products`, `/sales`, `/purchases` |
 | Staff check-in, members | `/members/gym/:gymId`, `GET` and `POST /attendance/gym/:gymId` |
 
 Trainers waiting for approval see an "awaiting approval" screen. An expired gym subscription makes the API read-only; the app shows a plain message when a change is refused.
 
-Online fee payment, plans, staff management and reports stay on the website for now. Gym owners register on the website too (`/partner/register`).
+Online fee payment, editing plans, products and staff, and placing supplier orders stay on the website for now. Gym owners register on the website too (`/partner/register`).
 
 ## Project layout
 

@@ -5,10 +5,12 @@ import {
   createMembershipHandler,
   renewMembershipHandler,
   getMembership,
+  freezeMembershipHandler,
+  unfreezeMembershipHandler,
 } from '../controllers/membership.controller';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { createMembershipSchema, renewMembershipSchema, gymIdParams, idParams } from '../utils/validators';
+import { createMembershipSchema, renewMembershipSchema, freezeSchema, gymIdParams, idParams } from '../utils/validators';
 
 const router = Router();
 
@@ -40,5 +42,9 @@ router.post(
 
 // Single membership (self or owning gym admin / super admin)
 router.get('/:id', authenticate, validate(idParams, ['params']), asyncHandler(getMembership));
+
+const manage = [authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(idParams, ['params'])];
+router.post('/:id/freeze', ...manage, validate(freezeSchema), asyncHandler(freezeMembershipHandler));
+router.post('/:id/unfreeze', ...manage, asyncHandler(unfreezeMembershipHandler));
 
 export default router;

@@ -1,63 +1,68 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://kavachfitness.in/</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/gyms</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/gyms</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/membership</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/membership</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/list-your-gym</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/list-your-gym</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/about</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/subscription</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/subscription</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/contact</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/contact</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/help</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/help</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/terms</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/terms</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/privacy</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/refund</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/refund</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://kavachfitness.in/cookies</loc>
+    <loc>https://vajra-fitness-gym-management.vercel.app/cookies</loc>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
+  </url>
+  <url>
+    <loc>https://vajra-fitness-gym-management.vercel.app/download</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
   </url>
 </urlset>
