@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../providers/ThemeProvider';
 import { radius, space } from '../theme';
+import { PressScale } from './Motion';
 import { Text } from './Text';
 
 export type Action = { label: string; icon: keyof typeof Ionicons.glyphMap; href: Href };
@@ -13,14 +14,14 @@ export function ActionGrid({ actions }: { actions: Action[] }) {
   return (
     <View style={styles.grid}>
       {actions.map((a) => (
-        <Pressable
+        <PressScale
           key={a.label}
           onPress={() => router.push(a.href)}
           accessibilityRole="button"
           accessibilityLabel={a.label}
-          style={({ pressed }) => [
+          style={[
             styles.tile,
-            { backgroundColor: pressed ? colors.surfaceMuted : colors.surface, borderColor: colors.border },
+            { backgroundColor: colors.surface, borderColor: colors.border },
           ]}
         >
           <View style={[styles.icon, { backgroundColor: colors.accentSoft }]}>
@@ -29,7 +30,7 @@ export function ActionGrid({ actions }: { actions: Action[] }) {
           <Text variant="small" style={styles.label} numberOfLines={2}>
             {a.label}
           </Text>
-        </Pressable>
+        </PressScale>
       ))}
     </View>
   );
@@ -48,6 +49,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
   },
-  icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   label: { textAlign: 'center' },
 });

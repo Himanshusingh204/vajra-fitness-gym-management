@@ -20,6 +20,7 @@ export default function Team() {
       keyExtractor={(p) => p.id}
       renderItem={(p) => (
         <ListRow
+          avatar={p.user.username}
           title={p.user.username}
           subtitle={[p.job, p.user.phone].filter(Boolean).join('\n')}
           onPress={p.user.phone ? () => Linking.openURL(`tel:${p.user.phone}`) : undefined}

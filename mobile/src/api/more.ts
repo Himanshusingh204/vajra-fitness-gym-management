@@ -35,6 +35,13 @@ export type GymClass = {
 export const getClasses = (gymId: string) => api.get<GymClass[]>(`/classes/gym/${gymId}`);
 export const bookClass = (id: string) => api.post(`/classes/${id}/book`);
 
+export type ClassBooking = { id: string; classId: string; status: 'BOOKED' | 'WAITLISTED' };
+export const getMyClassBookings = () => api.get<ClassBooking[]>('/classes/my-bookings');
+export const cancelClassBooking = (id: string) => api.del(`/classes/bookings/${id}`);
+
+export const getSavedGyms = () => api.get<{ id: string }[]>('/saved-gyms');
+export const setGymSaved = (id: string, saved: boolean) => (saved ? api.put(`/saved-gyms/${id}`) : api.del(`/saved-gyms/${id}`));
+
 export type Trainer = { id: string; specialization: string | null; user: { id: string; username: string } };
 export type MyBooking = Omit<Booking, 'user'> & { trainer: { username: string } };
 export const getTrainers = (gymId: string) => api.get<Trainer[]>('/bookings/trainers', { gymId });

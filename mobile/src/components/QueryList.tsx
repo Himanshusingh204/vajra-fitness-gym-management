@@ -3,7 +3,8 @@ import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useTheme } from '../providers/ThemeProvider';
 import { maxContentWidth, space } from '../theme';
-import { EmptyState, ErrorState, Loading } from './States';
+import { Rise } from './Motion';
+import { EmptyState, ErrorState, SkeletonRows } from './States';
 import { Text } from './Text';
 
 // Satisfied by both useQuery and useInfiniteQuery results.
@@ -39,7 +40,7 @@ export function QueryList<T>({ query, items, renderItem, keyExtractor, title, su
   );
 
   let fallback: ReactElement | null = null;
-  if (query.isPending) fallback = <Loading />;
+  if (query.isPending) fallback = <SkeletonRows />;
   else if (query.isError && !items?.length) fallback = <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   else fallback = <EmptyState title={empty.title} body={empty.body} />;
 
@@ -48,7 +49,11 @@ export function QueryList<T>({ query, items, renderItem, keyExtractor, title, su
       <FlatList
         data={query.isPending ? [] : (items ?? [])}
         keyExtractor={keyExtractor}
-        renderItem={({ item }) => <View style={styles.item}>{renderItem(item)}</View>}
+        renderItem={({ item, index }) => (
+          <Rise index={index} style={styles.item}>
+            {renderItem(item)}
+          </Rise>
+        )}
         ListHeaderComponent={top}
         ListEmptyComponent={fallback}
         ListFooterComponent={footer}

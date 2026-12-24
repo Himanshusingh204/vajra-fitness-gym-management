@@ -34,6 +34,9 @@ export function formatMoney(value: string | number | null | undefined): string {
   return `₹${text}`;
 }
 
+export const initials = (name: string): string =>
+  name.trim().split(/\s+/).map((w) => w[0] ?? '').filter((_, i, all) => i === 0 || i === all.length - 1).join('').toUpperCase();
+
 // Whole calendar days from today to the given date (negative when past).
 export function daysUntil(value: string | Date, now: Date = new Date()): number {
   const target = new Date(value);

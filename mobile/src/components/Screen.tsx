@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useTheme } from '../providers/ThemeProvider';
 import { maxContentWidth, space } from '../theme';
+import { Rise } from './Motion';
 import { Text } from './Text';
 
 type Props = {
@@ -46,7 +47,12 @@ export function Screen({ children, title, subtitle, action, edges = ['top'], scr
           >
             <View style={styles.column}>
               {header}
-              {children}
+              {/* The key keeps each part in place when the ones around it come and go. */}
+              {Children.toArray(children).map((child, i) => (
+                <Rise key={typeof child === 'object' && 'key' in child ? child.key : i} index={i}>
+                  {child}
+                </Rise>
+              ))}
             </View>
           </ScrollView>
         ) : (

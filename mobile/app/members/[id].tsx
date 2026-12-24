@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { getMember, getMemberFees } from '@/api/gym';
 import { Button } from '@/components/Button';
+import { Avatar } from '@/components/Avatar';
 import { Card, ListRow, StatusPill } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { ErrorState, Loading } from '@/components/States';
@@ -26,6 +27,7 @@ export default function MemberDetail() {
   return (
     <Screen edges={['bottom']} refreshing={member.isRefetching || fees.isRefetching} onRefresh={refresh}>
       <Card>
+        <Avatar name={m.user.username} size={60} />
         <Text variant="heading">{m.user.username}</Text>
         <StatusPill status={m.status} />
         {m.user.email ? <Text muted>{m.user.email}</Text> : null}

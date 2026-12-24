@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
+import { PhotoHero, photos } from '@/components/PhotoHero';
 import { Screen } from '@/components/Screen';
 import { FormError } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -39,7 +40,8 @@ export default function Login() {
   });
 
   return (
-    <Screen title="Sign in" subtitle="Welcome back." edges={['bottom']}>
+    <Screen title="Sign in" subtitle="Members, trainers, staff and gym owners all sign in here." edges={['bottom']}>
+      <PhotoHero photo={photos.trainer} eyebrow="Welcome back" headline="Train. Guide. Inspire." style={{ minHeight: 170 }} />
       <FormError error={error} />
       <Controller
         control={control}

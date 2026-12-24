@@ -25,13 +25,14 @@ export default function MemberAttendance() {
       header={
         records?.length ? (
           <View style={styles.stats}>
-            <Stat label="This month" value={thisMonth} tone="accent" />
-            <Stat label="All visits" value={attendance.data?.total ?? 0} />
+            <Stat label="This month" value={thisMonth} icon="calendar-outline" tone="accent" />
+            <Stat label="All visits" value={attendance.data?.total ?? 0} icon="flame-outline" />
           </View>
         ) : null
       }
       renderItem={(r) => (
         <ListRow
+          icon="checkmark-circle-outline"
           title={formatDate(r.checkIn)}
           subtitle={[`In at ${formatTime(r.checkIn)}`, r.checkOut ? `out at ${formatTime(r.checkOut)}` : null, r.gym?.name]
             .filter(Boolean)

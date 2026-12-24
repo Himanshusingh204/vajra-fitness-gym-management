@@ -4,16 +4,20 @@ import { ApiError } from '@/api/errors';
 import { joinGym, listGyms } from '@/api/gym';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { Rating, Tags } from '@/components/GymCard';
 import { GymPhoto } from '@/components/GymPhoto';
 import { Screen } from '@/components/Screen';
 import { ErrorState, FormError, Loading } from '@/components/States';
+import { SaveGymButton } from '@/components/SaveGymButton';
 import { Text } from '@/components/Text';
 import { useMyGyms } from '@/hooks/useMemberData';
 import { formatMoney } from '@/lib/format';
 import { openCheckout } from '@/lib/checkout';
+import { useTheme } from '@/providers/ThemeProvider';
 
 export default function GymDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors } = useTheme();
   const queryClient = useQueryClient();
   const gyms = useQuery({ queryKey: ['gyms'], queryFn: listGyms, staleTime: 5 * 60_000 });
   const myGyms = useMyGyms();
@@ -35,10 +39,12 @@ export default function GymDetail() {
   const isMember = !!myGyms.data?.some((g) => g.gymId === id);
 
   return (
-    <Screen edges={['bottom']} title={gym.name} subtitle={`${gym.address}, ${gym.city}`}>
-      <GymPhoto uri={gym.imageUrl} height={200} />
+    <Screen edges={['bottom']} title={gym.name} subtitle={`${gym.address}, ${gym.city}`} action={<SaveGymButton gymId={gym.id} name={gym.name} />}>
+      <GymPhoto uri={gym.imageUrl} name={gym.name} height={240} />
+      {gym.ratingCount ? <Rating gym={gym} /> : null}
       {gym.tagline ? <Text muted>{gym.tagline}</Text> : null}
-      {gym.facilities?.length ? <Text muted>{gym.facilities.join(', ')}</Text> : null}
+      {gym.openingHours ? <Text variant="small" muted>Open {gym.openingHours}</Text> : null}
+      {gym.facilities?.length ? <Tags items={gym.facilities} /> : null}
 
       <Text variant="heading">Plans</Text>
       <Text muted>Online purchases continue securely on the website. Sign in there to complete your purchase.</Text>
@@ -47,7 +53,7 @@ export default function GymDetail() {
         gym.membershipPlans.map((plan) => (
           <Card key={plan.id}>
             <Text variant="label">{plan.name}</Text>
-            <Text variant="title">{formatMoney(plan.price)}</Text>
+            <Text variant="title" color={colors.accent}>{formatMoney(plan.price)}</Text>
             <Text muted>
               {plan.duration} {plan.duration === 1 ? 'day' : 'days'}
               {plan.description ? `. ${plan.description}` : ''}

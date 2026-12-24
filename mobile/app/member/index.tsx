@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { joinGym } from '@/api/gym';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { joinGym, searchGyms } from '@/api/gym';
 import { ActionGrid } from '@/components/ActionGrid';
 import { BellButton } from '@/components/BellButton';
 import { Button } from '@/components/Button';
 import { Card, ListRow, StatusPill } from '@/components/Card';
+import { GymCard } from '@/components/GymCard';
 import { GymPicker } from '@/components/GymPicker';
+import { Rise } from '@/components/Motion';
+import { PhotoHero, photos } from '@/components/PhotoHero';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
 import { ErrorState, FormError, Loading } from '@/components/States';
@@ -17,9 +20,11 @@ import { useMemberProfile, useMyFees, useMyGyms, useMyMemberships, useMyWorkouts
 import { daysLeftLabel, daysUntil, formatDate, formatMoney, isOverdue, nextDueFee } from '@/lib/format';
 import { useUser } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
-import { space } from '@/theme';
+import { onPhoto, radius, space } from '@/theme';
 
 function JoinGym() {
+  const router = useRouter();
+  const nearby = useQuery({ queryKey: ['gym-search', 'home'], queryFn: () => searchGyms({ sort: 'relevance', page: 1 }) });
   const queryClient = useQueryClient();
   const [gymId, setGymId] = useState<string | null>(null);
   const join = useMutation({
@@ -28,13 +33,21 @@ function JoinGym() {
   });
 
   return (
-    <Card>
-      <Text variant="heading">Join a gym</Text>
-      <Text muted>Pick your gym and send a membership request. The gym approves it and sets up your plan.</Text>
-      <FormError error={join.error} />
-      <GymPicker value={gymId} onChange={setGymId} />
-      <Button label="Send request" onPress={() => join.mutate()} disabled={!gymId} loading={join.isPending} />
-    </Card>
+    <>
+      <PhotoHero photo={photos.gym} eyebrow="Get started" headline="Find your gym" style={styles.hero}>
+        <Text color={onPhoto.soft}>Compare gyms, prices and facilities, then send a request.</Text>
+        <Button label="Browse gyms" icon="search-outline" onPress={() => router.push('/member/gyms')} />
+      </PhotoHero>
+      <Card>
+        <Text variant="heading">Join a gym</Text>
+        <Text muted>Pick your gym and send a membership request. The gym approves it and sets up your plan.</Text>
+        <FormError error={join.error} />
+        <GymPicker value={gymId} onChange={setGymId} />
+        <Button label="Send request" onPress={() => join.mutate()} disabled={!gymId} loading={join.isPending} />
+      </Card>
+      {nearby.data?.items.length ? <Text variant="heading">Popular gyms</Text> : null}
+      {nearby.data?.items.slice(0, 3).map((g) => <GymCard key={g.id} gym={g} />)}
+    </>
   );
 }
 
@@ -54,8 +67,12 @@ function GymSwitch({ current }: { current: string }) {
   );
 }
 
-// The burgundy brand card, the same in both themes.
-const hero = { bg: '#800020', fg: '#ffffff', soft: '#f3d5dc' };
+// How much of the membership is used up, from 0 to 1.
+const usedShare = (m: { startDate: string; endDate: string }) => {
+  const start = new Date(m.startDate).getTime();
+  const length = new Date(m.endDate).getTime() - start;
+  return length > 0 ? Math.min(Math.max((Date.now() - start) / length, 0), 1) : 1;
+};
 
 export default function MemberHome() {
   const user = useUser();
@@ -82,7 +99,7 @@ export default function MemberHome() {
 
   if (profile.isPending) content = <Loading />;
   else if (profile.isError) content = <ErrorState error={profile.error} onRetry={refresh} />;
-  else if (!profile.data) content = <JoinGym />;
+  else if (!profile.data) content = <Rise><JoinGym /></Rise>;
   else {
     const current = memberships.data?.[0];
     const days = current ? daysUntil(current.endDate) : null;
@@ -90,7 +107,7 @@ export default function MemberHome() {
     const todays = workouts.data?.find((s) => !s.validUntil || daysUntil(s.validUntil) >= 0);
 
     content = (
-      <>
+      <Rise>
         <GymSwitch current={profile.data.gymId} />
         {profile.data.status === 'PENDING' && (
           <Card style={{ backgroundColor: colors.warningSoft, borderColor: colors.warningSoft }}>
@@ -98,10 +115,10 @@ export default function MemberHome() {
           </Card>
         )}
 
-        <Card style={{ backgroundColor: hero.bg, borderColor: hero.bg }}>
+        <PhotoHero photo={photos.member} brand style={styles.hero}>
           <View style={styles.between}>
-            <Text variant="label" color={hero.soft}>
-              Membership
+            <Text variant="label" color={onPhoto.soft}>
+              {current?.plan?.name ?? profile.data.membershipPlan?.name ?? 'Membership'}
             </Text>
             {current && <StatusPill status={current.lifecycleStatus ?? current.status} />}
           </View>
@@ -109,18 +126,20 @@ export default function MemberHome() {
             <Loading />
           ) : current ? (
             <>
-              <Text variant="heading" color={hero.fg}>{current.plan?.name ?? profile.data.membershipPlan?.name ?? 'Membership'}</Text>
-              <Text variant="title" color={hero.fg}>
+              <Text variant="display" color={onPhoto.text} style={styles.days}>
                 {daysLeftLabel(days ?? 0)}
               </Text>
-              <Text color={hero.soft}>
+              <View style={styles.track}>
+                <View style={[styles.bar, { width: `${Math.round(usedShare(current) * 100)}%` }]} />
+              </View>
+              <Text variant="small" color={onPhoto.soft}>
                 {formatDate(current.startDate)} to {formatDate(current.endDate)}
               </Text>
             </>
           ) : (
-            <Text color={hero.soft}>No membership yet. Your gym sets this up once you are approved.</Text>
+            <Text color={onPhoto.soft}>No membership yet. Your gym sets this up once you are approved.</Text>
           )}
-        </Card>
+        </PhotoHero>
 
         <Card>
           <Text variant="label" muted>
@@ -153,7 +172,7 @@ export default function MemberHome() {
         />
 
         <View style={styles.section}>
-          <ListRow title="My gyms" subtitle="Memberships and receipts for every gym" onPress={() => router.push('/my-gyms')} />
+          <ListRow icon="business-outline" title="My gyms" subtitle="Memberships and receipts for every gym" onPress={() => router.push('/my-gyms')} />
         </View>
 
         <View style={styles.section}>
@@ -168,7 +187,7 @@ export default function MemberHome() {
             </Card>
           )}
         </View>
-      </>
+      </Rise>
     );
   }
 
@@ -188,4 +207,8 @@ export default function MemberHome() {
 const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, flexWrap: 'wrap' },
   section: { gap: space.sm },
+  hero: { minHeight: 190 },
+  days: { fontSize: 52, lineHeight: 52 },
+  track: { height: 6, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' },
+  bar: { height: 6, borderRadius: radius.pill, backgroundColor: '#ffffff' },
 });

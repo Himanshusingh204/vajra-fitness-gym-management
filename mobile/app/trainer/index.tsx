@@ -25,6 +25,7 @@ export default function TrainerClients() {
       header={<Field label="Search" placeholder="Member name" value={search} onChangeText={setSearch} />}
       renderItem={(m) => (
         <ListRow
+          avatar={m.user.username}
           title={m.user.username}
           subtitle={m.membershipPlan?.name}
           right={<StatusPill status={m.status} />}

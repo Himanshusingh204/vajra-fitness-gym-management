@@ -33,6 +33,7 @@ export default function CheckInScreen() {
       const who = members.data?.find((m) => m.id === memberId)?.user.username ?? 'Member';
       setNotice(`${who} checked in.`);
       queryClient.invalidateQueries({ queryKey: ['gym', gymId, 'attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['gym', gymId, 'stats'] });
     },
   });
 
@@ -60,6 +61,7 @@ export default function CheckInScreen() {
       }
       renderItem={(m) => (
         <ListRow
+          avatar={m.user.username}
           title={m.user.username}
           subtitle={m.membershipPlan?.name}
           right={

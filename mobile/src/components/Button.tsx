@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../providers/ThemeProvider';
 import { minTouch, radius, space } from '../theme';
+import { PressScale } from './Motion';
 import { Text } from './Text';
 
 type Props = {
@@ -27,17 +28,17 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
   }[variant];
 
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       disabled={inactive}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         compact && styles.compact,
-        { backgroundColor: look.bg, borderColor: look.border, opacity: inactive ? 0.55 : pressed ? 0.85 : 1 },
+        { backgroundColor: look.bg, borderColor: look.border, opacity: inactive ? 0.55 : 1 },
       ]}
     >
       <View style={styles.row}>
@@ -50,7 +51,7 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
           {label}
         </Text>
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 

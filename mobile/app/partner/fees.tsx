@@ -40,6 +40,7 @@ export default function PartnerFees() {
       }
       renderItem={(f) => (
         <ListRow
+          avatar={f.member?.user.username ?? 'Member'}
           title={f.member?.user.username ?? 'Member'}
           subtitle={`${formatMoney(f.amount)}, due ${formatDate(f.dueDate)}`}
           right={<StatusPill status={isOverdue(f) ? 'OVERDUE' : f.status} />}

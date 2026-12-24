@@ -11,4 +11,6 @@ Photos are served from `frontend/public`. The Pexels photos are used under the [
 | `gym/1.webp` | Trainer sign up, gyms without a photo | Sharath G. | [32543165](https://www.pexels.com/photo/close-up-of-dumbbells-in-a-modern-gym-32543165/) |
 | `gym/2.webp` | Member sign up, membership plans | Victor Freitas | [841130](https://www.pexels.com/photo/person-holding-barbell-841130/) |
 
+The phone app ships copies of three of these in `mobile/assets/photos`: `member.webp` (`auth-member`), `trainer.webp` (`auth-trainer`) and `gym.webp` (`auth-owner`).
+
 `gym/hero.webp`, `images/about-team.webp` and `images/auth-atmosphere.webp` were added with the site design and have no recorded source. Confirm where they came from before using them in advertising.

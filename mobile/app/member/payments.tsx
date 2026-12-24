@@ -39,6 +39,7 @@ export default function MemberPayments() {
       }
       renderItem={(f) => (
         <ListRow
+          icon="receipt-outline"
           title={formatMoney(f.amount)}
           subtitle={
             f.status === 'PAID'

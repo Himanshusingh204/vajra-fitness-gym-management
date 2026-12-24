@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { GymPicker } from '@/components/GymPicker';
+import { PhotoHero, photos } from '@/components/PhotoHero';
 import { Screen } from '@/components/Screen';
 import { FormError } from '@/components/States';
 import { email, handle, name, optionalPhone, password } from '@/lib/validation';
@@ -40,6 +41,7 @@ export default function RegisterMember() {
 
   return (
     <Screen title="Member account" subtitle="Your gym approves the membership request." edges={['bottom']}>
+      <PhotoHero photo={photos.member} eyebrow="Members" headline="Stronger people. Happier lives." style={{ minHeight: 170 }} />
       <FormError error={error} />
       <Controller
         control={control}

@@ -21,6 +21,7 @@ export default function Notifications() {
       header={list.data?.unreadCount ? <Button compact variant="secondary" label="Mark all as read" onPress={() => readAll.mutate()} loading={readAll.isPending} /> : null}
       renderItem={(n) => (
         <ListRow
+          icon="notifications-outline"
           title={n.title}
           subtitle={`${n.message}\n${formatDate(n.createdAt)}, ${formatTime(n.createdAt)}`}
           subtitleLines={8}

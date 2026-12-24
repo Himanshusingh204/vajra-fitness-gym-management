@@ -94,6 +94,7 @@ export default function BookTrainer() {
         trainers.data.map((t) => (
           <ListRow
             key={t.id}
+            avatar={t.user.username}
             title={t.user.username}
             subtitle={t.specialization ?? 'Personal trainer'}
             right={trainerId === t.user.id ? <StatusPill status="Selected" tone="accent" /> : undefined}

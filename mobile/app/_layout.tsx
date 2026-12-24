@@ -12,7 +12,9 @@ import {
   Outfit_500Medium,
   Outfit_600SemiBold,
   Outfit_700Bold,
+  Outfit_800ExtraBold,
 } from '@expo-google-fonts/outfit';
+import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue';
 import { queryClient } from '@/lib/queryClient';
 import { NotificationTaps } from '@/components/NotificationTaps';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
@@ -74,7 +76,7 @@ function Navigator() {
 }
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold });
+  const [loaded, error] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold, BebasNeue_400Regular });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => {});

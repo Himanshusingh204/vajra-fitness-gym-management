@@ -2,7 +2,7 @@
 
 Expo (React Native) app for members, trainers, partners (gym owners) and staff. It uses the same REST API as the website, so there is no separate backend to run.
 
-Stack: Expo SDK 58, Expo Router, TypeScript (strict), TanStack Query, react-hook-form with zod, `expo-secure-store` for the refresh token, Outfit font. No analytics or tracking SDKs.
+Stack: Expo SDK 58, Expo Router, TypeScript (strict), TanStack Query, react-hook-form with zod, `expo-secure-store` for the refresh token, Outfit and Bebas Neue fonts. No analytics or tracking SDKs.
 
 This folder is a standalone project. It is not an npm workspace, so install it on its own.
 

@@ -32,6 +32,7 @@ export default function MembersScreen() {
       header={<Field label="Search" placeholder="Name, email or phone" value={search} onChangeText={setSearch} autoCorrect={false} />}
       renderItem={(m) => (
         <ListRow
+          avatar={m.user.username}
           title={m.user.username}
           subtitle={[m.membershipPlan?.name, m.user.phone].filter(Boolean).join(', ') || undefined}
           right={<StatusPill status={m.status} />}

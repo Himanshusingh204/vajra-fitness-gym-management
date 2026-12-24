@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/bebas-neue": "0.4.1",
     "@expo-google-fonts/outfit": "0.4.3",
     "@expo/vector-icons": "15.1.1",
     "@hookform/resolvers": "5.9.2",

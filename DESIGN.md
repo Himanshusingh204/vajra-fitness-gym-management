@@ -54,7 +54,9 @@ In `frontend/public/`: `logo.svg`, `logo-horizontal.svg`, `favicon.svg`, `icon-*
 
 ## Mobile
 
-`mobile/src/theme.ts` reuses the burgundy accent (`#800020`) and the cream and dark surfaces from the web theme. The mobile app uses the Outfit font.
+`mobile/src/theme.ts` reuses the burgundy accent (`#800020`) and the cream and dark surfaces from the web theme. It uses Outfit, with Bebas Neue for headlines on photos.
+
+The pieces that give the app the website's look are in `mobile/src/components/`: `PhotoHero` (photo, dark or burgundy layer, big headline), `GymCard` (photo, brand colour line, rating, facilities, price, heart), `Avatar`, and `Motion` (`Rise` fades content in, `PressScale` gives under the finger, `useCountUp` counts numbers up). All of them respect the phone's reduce motion setting.
 
 ## Accessibility
 
