@@ -58,8 +58,6 @@ export const getGymFees = (gymId: string) => api.get<Fee[]>(`/fees/gym/${gymId}`
 export const getEnquiries = (gymId: string) => api.get<Enquiry[]>(`/enquiries/gym/${gymId}`);
 export const getGymAttendance = (gymId: string, date: string) =>
   api.get<GymAttendance>(`/attendance/gym/${gymId}`, { date, limit: 100 });
-export const markAttendance = (gymId: string, memberId: string) =>
-  api.post<AttendanceRecord>(`/attendance/gym/${gymId}`, { memberId });
 
 // Trainer
 export const getTrainerBookings = () => api.get<Booking[]>('/bookings/trainer/my');

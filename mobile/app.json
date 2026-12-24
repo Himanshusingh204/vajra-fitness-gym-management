@@ -18,7 +18,7 @@
     "android": {
       "package": "in.kavachfitness.app",
       "adaptiveIcon": {
-        "backgroundColor": "#17181a",
+        "backgroundColor": "#800020",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

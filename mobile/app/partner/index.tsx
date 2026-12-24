@@ -1,7 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { getEnquiries, getGymAttendance, getGymFees, getGymStats } from '@/api/gym';
 import { ActionGrid } from '@/components/ActionGrid';
+import { Button } from '@/components/Button';
 import { BellButton } from '@/components/BellButton';
 import { Card, ListRow, Stat, StatusPill } from '@/components/Card';
 import { Rise, useCountUp } from '@/components/Motion';
@@ -10,7 +12,7 @@ import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useWorkGym } from '@/hooks/useWorkGym';
-import { formatDate, formatMoney, formatTime, isOverdue, localDateKey } from '@/lib/format';
+import { formatDate, formatMoney, formatTime, isOpenEnquiry, isOverdue, localDateKey } from '@/lib/format';
 import { useUser } from '@/providers/AuthProvider';
 import { onPhoto, space } from '@/theme';
 
@@ -28,6 +30,7 @@ function Collected({ amount }: { amount: number }) {
 export default function PartnerToday() {
   const gymId = useWorkGym();
   const user = useUser();
+  const router = useRouter();
   const today = localDateKey();
   const on = !!gymId;
   const stats = useQuery({ queryKey: ['gym', gymId, 'stats'], queryFn: () => getGymStats(gymId!), enabled: on });
@@ -47,7 +50,7 @@ export default function PartnerToday() {
     );
   }
 
-  const newEnquiries = (enquiries.data ?? []).filter((e) => e.status === 'NEW').slice(0, 5);
+  const newEnquiries = (enquiries.data ?? []).filter((e) => isOpenEnquiry(e.status)).slice(0, 5);
   const overdue = (fees.data ?? []).filter((f) => isOverdue(f)).slice(0, 5);
   const checkIns = (attendance.data?.records ?? []).slice(0, 8);
 
@@ -69,13 +72,23 @@ export default function PartnerToday() {
         </Rise>
       )}
 
+      <View style={styles.actions}>
+        <Button compact icon="person-add-outline" label="Add a member" onPress={() => router.push('/manage/add-member')} />
+        <Button compact variant="secondary" icon="cash-outline" label="Take a payment" onPress={() => router.navigate('/partner/fees')} />
+        <Button compact variant="secondary" icon="megaphone-outline" label="Send a message" onPress={() => router.push('/manage/reminders')} />
+      </View>
+
       <ActionGrid
         actions={[
+          { label: 'Enquiries', icon: 'chatbubbles-outline', href: '/manage/enquiries' },
           { label: 'Reminders', icon: 'megaphone-outline', href: '/manage/reminders' },
           { label: 'Bookings', icon: 'calendar-outline', href: '/manage/bookings' },
           { label: 'Plans', icon: 'pricetags-outline', href: '/manage/plans' },
           { label: 'Team', icon: 'people-outline', href: '/manage/team' },
           { label: 'Expenses', icon: 'wallet-outline', href: '/manage/expenses' },
+          { label: 'Profit & loss', icon: 'trending-up-outline', href: '/manage/business' },
+          { label: 'Shop', icon: 'cart-outline', href: '/manage/shop' },
+          { label: 'Supplier orders', icon: 'cube-outline', href: '/manage/purchases' },
           { label: 'Reports', icon: 'document-text-outline', href: '/manage/reports' },
         ]}
       />
@@ -86,9 +99,9 @@ export default function PartnerToday() {
         ))}
       </Section>
 
-      <Section title="New enquiries" query={enquiries} empty="No new enquiries.">
+      <Section title="Open enquiries" query={enquiries} empty="No open enquiries.">
         {newEnquiries.map((e) => (
-          <ListRow key={e.id} avatar={e.name} title={e.name} subtitle={`${e.phone}, ${formatDate(e.date)}`} />
+          <ListRow key={e.id} avatar={e.name} title={e.name} subtitle={`${e.phone}, ${formatDate(e.date)}`} onPress={() => router.push('/manage/enquiries')} />
         ))}
       </Section>
 
@@ -100,6 +113,7 @@ export default function PartnerToday() {
             title={f.member?.user.username ?? 'Member'}
             subtitle={`${formatMoney(f.amount)}, due ${formatDate(f.dueDate)}`}
             right={<StatusPill status="OVERDUE" />}
+            onPress={() => router.push({ pathname: '/members/[id]', params: { id: f.memberId } })}
           />
         ))}
       </Section>
@@ -135,6 +149,7 @@ function Section({ title, empty, query, children }: SectionProps) {
 
 const styles = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   section: { gap: space.sm },
   hero: { minHeight: 150 },
   amount: { fontSize: 42, lineHeight: 50 },

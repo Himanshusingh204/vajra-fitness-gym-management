@@ -1,4 +1,5 @@
-import { ApiError, errorFromResponse, networkError } from './errors';
+import type { Copies } from '../lib/copies';
+import { ApiError, errorFromResponse, isUnreachable, networkError } from './errors';
 
 export type TokenStore = {
   getAccess: () => string | null;
@@ -14,6 +15,9 @@ type ClientOptions = {
   onSessionEnded?: () => void;
   // The gym a member with several memberships is looking at, sent as X-Gym-Id.
   getGymId?: () => string | null;
+  // Answers GET requests from the last saved copy when the server can't be reached.
+  copies?: Copies;
+  onReach?: (reached: boolean, copyAt?: number) => void;
   fetchImpl?: typeof fetch;
 };
 
@@ -24,11 +28,13 @@ type RequestOptions = {
   headers?: Record<string, string>;
   // Return the body bytes instead of parsing JSON (receipt PDFs).
   raw?: boolean;
+  // false: only a fresh answer will do.
+  copy?: boolean;
 };
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 
-export function createApiClient({ baseUrl, tokens, onSessionEnded, getGymId, fetchImpl }: ClientOptions) {
+export function createApiClient({ baseUrl, tokens, onSessionEnded, getGymId, copies, onReach, fetchImpl }: ClientOptions) {
   const doFetch = fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
   const root = baseUrl.replace(/\/+$/, '');
 
@@ -103,7 +109,7 @@ export function createApiClient({ baseUrl, tokens, onSessionEnded, getGymId, fet
     return inFlight;
   };
 
-  const request = async <T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> => {
+  const requestLive = async <T>(method: string, path: string, opts: RequestOptions): Promise<T> => {
     const useAuth = opts.auth !== false;
     let res = await send(method, path, opts, useAuth ? tokens.getAccess() : null);
 
@@ -120,6 +126,25 @@ export function createApiClient({ baseUrl, tokens, onSessionEnded, getGymId, fet
     const data = await readJson(res);
     if (!res.ok) throw errorFromResponse(res.status, data);
     return data as T;
+  };
+
+  const request = async <T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> => {
+    // Answers can depend on the chosen gym; the signed-in account does not.
+    const gym = path.startsWith('/auth/') ? '' : (getGymId?.() ?? '');
+    const key = copies && method === 'GET' && !opts.raw && opts.copy !== false ? `${gym} ${buildUrl(path, opts.query)}` : null;
+    const session = copies?.session() ?? 0;
+    try {
+      const data = await requestLive<T>(method, path, opts);
+      onReach?.(true);
+      if (key) copies?.put(key, data, session);
+      return data;
+    } catch (err) {
+      const reached = !isUnreachable(err);
+      const copy = key && !reached ? copies?.get(key) : undefined;
+      onReach?.(reached, copy?.at);
+      if (copy) return copy.data as T;
+      throw err;
+    }
   };
 
   return {

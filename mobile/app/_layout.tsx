@@ -17,6 +17,8 @@ import {
 import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue';
 import { queryClient } from '@/lib/queryClient';
 import { DesktopAlerts } from '@/components/DesktopAlerts';
+import { OfflineBar } from '@/components/OfflineBar';
+import { LiveUpdates } from '@/components/LiveUpdates';
 import { NotificationTaps } from '@/components/NotificationTaps';
 import { Sidebar } from '@/components/Sidebar';
 import { useWide } from '@/hooks/useWide';
@@ -53,11 +55,13 @@ function Navigator() {
   return (
     <>
       {Platform.OS !== 'web' && <NotificationTaps />}
+      {ready && <LiveUpdates key={user.id} />}
       {desktop && ready && <DesktopAlerts key={user.id} user={user} />}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
         {wide && ready && <Sidebar user={user} />}
         <View style={{ flex: 1 }}>
+          {ready && <OfflineBar key={user.id} />}
           <Stack
             screenOptions={{
               headerShown: false,
@@ -81,6 +85,7 @@ function Navigator() {
             <Stack.Screen name="progress" options={{ headerShown: true, title: 'My progress' }} />
             <Stack.Screen name="nutrition" options={{ headerShown: true, title: 'Nutrition' }} />
             <Stack.Screen name="delete-account" options={{ headerShown: true, title: 'Delete account' }} />
+            <Stack.Screen name="outbox" options={{ headerShown: true, title: 'Waiting to be sent' }} />
             <Stack.Screen name="change-password" options={{ headerShown: true, title: 'Change password' }} />
           </Stack>
         </View>

@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import * as auth from '../api/auth';
-import { ApiError } from '../api/errors';
-import { api, getRefreshToken, loadMemberGymId, onSessionEnded } from '../api/session';
+import { isUnreachable } from '../api/errors';
+import { api, copies, getRefreshToken, loadMemberGymId, onSessionEnded } from '../api/session';
 import type { Me } from '../api/types';
+import { outbox } from '../lib/offline';
 import { registerPush, unregisterPush } from '../lib/push';
 import { onAccountStateChanged } from '../lib/queryClient';
 
@@ -33,6 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const endSession = useCallback(() => {
     queryClient.clear();
+    copies.clear();
+    outbox.close();
     setUser(null);
     setStatus('signedOut');
   }, [queryClient]);
@@ -48,11 +51,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const stored = await getRefreshToken();
-        if (!stored || !(await api.refreshAccessToken())) {
-          if (!cancelled) setStatus('signedOut');
+        if (!stored) {
+          if (!cancelled) endSession();
           return;
         }
-        await loadMemberGymId();
+        await Promise.all([loadMemberGymId(), copies.load()]);
+        try {
+          if (!(await api.refreshAccessToken())) {
+            if (!cancelled) endSession();
+            return;
+          }
+        } catch (err) {
+          // No internet: carry on with what was saved here last time.
+          if (!isUnreachable(err)) throw err;
+        }
         const me = await auth.getMe();
         if (!cancelled) {
           setUser(me);
@@ -60,20 +72,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (err) {
         if (cancelled) return;
-        // Offline or the database is down: the session is still good, so offer a retry instead of sign in.
-        const unreachable = err instanceof ApiError && (err.code === 'NETWORK' || err.code === 'DB_UNREACHABLE');
+        // Offline with nothing saved: the session is still good, so offer a retry instead of sign in.
         setError(err);
-        setStatus(unreachable ? 'unreachable' : 'signedOut');
+        setStatus(isUnreachable(err) ? 'unreachable' : 'signedOut');
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, endSession]);
 
   const userId = user?.id;
   useEffect(() => {
-    if (userId) registerPush();
+    if (!userId) return;
+    registerPush();
+    outbox.open(userId);
   }, [userId]);
 
   const loadUser = useCallback(async () => {

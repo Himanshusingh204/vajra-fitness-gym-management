@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getNotifications, markAllRead, markRead } from '@/api/more';
 import { Button } from '@/components/Button';
 import { ListRow, StatusPill } from '@/components/Card';
+import { Chips } from '@/components/Chips';
 import { QueryList } from '@/components/QueryList';
 import { formatDate, formatTime } from '@/lib/format';
 
 export default function Notifications() {
   const queryClient = useQueryClient();
   const list = useQuery({ queryKey: ['notifications'], queryFn: getNotifications });
+  const [filter, setFilter] = useState<string>();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications'] });
   const read = useMutation({ mutationFn: markRead, onSuccess: refresh });
   const readAll = useMutation({ mutationFn: markAllRead, onSuccess: refresh });
@@ -16,9 +19,16 @@ export default function Notifications() {
     <QueryList
       edges={['bottom']}
       query={list}
-      items={list.data?.notifications}
+      items={list.data?.notifications.filter((n) => !filter || !n.isRead)}
       keyExtractor={(n) => n.id}
-      header={list.data?.unreadCount ? <Button compact variant="secondary" label="Mark all as read" onPress={() => readAll.mutate()} loading={readAll.isPending} /> : null}
+      header={
+        list.data?.notifications.length ? (
+          <>
+            <Chips label="Show" options={['Unread']} value={filter} onChange={setFilter} all="All" text={(o) => `${o} ${list.data.unreadCount}`} />
+            {list.data.unreadCount ? <Button compact variant="secondary" label="Mark all as read" onPress={() => readAll.mutate()} loading={readAll.isPending} /> : null}
+          </>
+        ) : null
+      }
       renderItem={(n) => (
         <ListRow
           icon="notifications-outline"
@@ -30,7 +40,7 @@ export default function Notifications() {
           accessibilityHint="Marks it as read"
         />
       )}
-      empty={{ title: 'No notifications', body: 'Reminders and updates from your gym appear here.' }}
+      empty={{ title: filter ? 'Nothing unread' : 'No notifications', body: 'Reminders and updates from your gym appear here.' }}
     />
   );
 }

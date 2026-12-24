@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { bookClass, cancelClassBooking, getClasses, getMyClassBookings } from '@/api/more';
 import { Button } from '@/components/Button';
 import { Card, StatusPill } from '@/components/Card';
+import { ItemPhoto } from '@/components/ItemPhoto';
 import { QueryList } from '@/components/QueryList';
 import { FormError } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -33,6 +34,7 @@ export default function Classes() {
         return (
           <Card>
             <View style={styles.between}>
+              <ItemPhoto src={c.imageUrl} name={c.name} kind="class" />
               <Text variant="heading" style={styles.name}>
                 {c.name}
               </Text>

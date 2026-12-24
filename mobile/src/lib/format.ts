@@ -102,6 +102,18 @@ export function statusTone(status: string | null | undefined): Tone {
   }
 }
 
+// Expense categories and payment methods.
+export const categoryName = (code: string): string => (code === 'UPI' ? code : code === 'MISC' ? 'Other' : statusLabel(code));
+
+// 9876543210 and +91 98765 43210 both become 919876543210.
+export function whatsappLink(phone: string, text: string): string {
+  const digits = phone.replace(/\D/g, '').replace(/^0+/, '');
+  return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}?text=${encodeURIComponent(text)}`;
+}
+
+// Everything that isn't finished still needs an answer.
+export const isOpenEnquiry = (status: string): boolean => !['CONVERTED', 'CLOSED', 'LOST'].includes(status);
+
 export type ExerciseItem = { exercise: string; sets?: string; reps?: string; notes?: string };
 
 // Same rules as the web ExercisePlan: a JSON array from the editor, or legacy

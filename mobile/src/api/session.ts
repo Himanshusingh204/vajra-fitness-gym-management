@@ -1,3 +1,6 @@
+import { reportReach } from '../lib/connection';
+import { createCopies } from '../lib/copies';
+import { disk } from '../lib/disk';
 import { storage } from '../lib/storage';
 import { createApiClient } from './client';
 
@@ -37,9 +40,13 @@ export const loadMemberGymId = async () => {
   memberGymId = await storage.get(GYM_KEY).catch(() => null);
 };
 
+export const copies = createCopies(disk);
+
 export const api = createApiClient({
   baseUrl: API_URL,
   tokens,
+  copies,
+  onReach: reportReach,
   getGymId: () => memberGymId,
   onSessionEnded: () => {
     setMemberGymId(null);
@@ -59,4 +66,4 @@ export const clearSession = async () => {
 };
 
 export const getRefreshToken = tokens.getRefresh;
-export const hasAccessToken = () => accessToken !== null;
+export const getAccessToken = tokens.getAccess;

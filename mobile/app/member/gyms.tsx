@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getGymCities, searchGyms, type GymSearch } from '@/api/gym';
 import { Button } from '@/components/Button';
+import { Chips } from '@/components/Chips';
 import { GymCard } from '@/components/GymCard';
 import { Field } from '@/components/Field';
 import { PressScale, Rise } from '@/components/Motion';
@@ -14,38 +15,6 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { minTouch, radius, space } from '@/theme';
 
 type Filters = Omit<GymSearch, 'page'>;
-
-function Chips({ label, options, value, onChange }: { label: string; options: string[]; value?: string; onChange: (v?: string) => void }) {
-  const { colors } = useTheme();
-  if (!options.length) return null;
-  return (
-    <View style={styles.chipGroup}>
-      <Text variant="label">{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {options.map((opt) => {
-          const selected = opt === value;
-          return (
-            <PressScale
-              key={opt}
-              onPress={() => onChange(selected ? undefined : opt)}
-              accessibilityRole="button"
-              accessibilityLabel={opt}
-              accessibilityState={{ selected }}
-              style={[
-                styles.chip,
-                { backgroundColor: selected ? colors.accent : colors.surface, borderColor: selected ? colors.accent : colors.border },
-              ]}
-            >
-              <Text variant="label" color={selected ? colors.onAccent : colors.text}>
-                {opt}
-              </Text>
-            </PressScale>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
 
 export default function FindGyms() {
   const [showFilters, setShowFilters] = useState(false);
@@ -144,7 +113,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   gym: { marginBottom: space.sm },
   prices: { flexDirection: 'row', gap: space.md },
-  chipGroup: { gap: space.xs },
-  chips: { gap: space.sm },
-  chip: { minHeight: minTouch, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1 },
 });

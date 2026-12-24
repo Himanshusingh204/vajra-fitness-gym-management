@@ -108,11 +108,12 @@ Every request sends `X-Client: mobile`. With that header the API returns the ref
 | Partner reminders, bookings, plans, team, expenses | `/reminders/gym/:gymId`, `/bookings/gym/:gymId`, `/plans/admin/gym/:gymId`, `/staff/gym/:gymId`, `/expenses/gym/:gymId` |
 | Notifications, delete account | `/notifications`, `/notifications/push-token`, `POST /auth/delete-account` |
 | Partner today, members, fees, check-in | `/gym/:gymId/stats`, `/attendance/gym/:gymId`, `/enquiries/gym/:gymId`, `/fees/gym/:gymId`, `/members/gym/:gymId`, `/members/:id` |
+| Partner enquiries, profit and loss, shop, supplier orders | `/enquiries`, `/reports/gym/:gymId/business`, `/inventory/gym/:gymId/products`, `/sales`, `/purchases` |
 | Staff check-in, members | `/members/gym/:gymId`, `GET` and `POST /attendance/gym/:gymId` |
 
 Trainers waiting for approval see an "awaiting approval" screen. An expired gym subscription makes the API read-only; the app shows a plain message when a change is refused.
 
-Online fee payment, plans, staff management and reports stay on the website for now. Gym owners register on the website too (`/partner/register`).
+Online fee payment, editing plans, products and staff, and placing supplier orders stay on the website for now. Gym owners register on the website too (`/partner/register`).
 
 ## Project layout
 

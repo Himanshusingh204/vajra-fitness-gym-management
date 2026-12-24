@@ -67,12 +67,14 @@ type RowProps = {
   // A person's initials, or an icon, in front of the text.
   avatar?: string;
   icon?: keyof typeof Ionicons.glyphMap;
+  photo?: ReactNode;
 };
 
-export function ListRow({ title, subtitle, subtitleLines = 2, right, onPress, accessibilityHint, avatar, icon }: RowProps) {
+export function ListRow({ photo, title, subtitle, subtitleLines = 2, right, onPress, accessibilityHint, avatar, icon }: RowProps) {
   const { colors } = useTheme();
   const body = (
     <>
+      {photo}
       {avatar ? <Avatar name={avatar} /> : null}
       {icon && (
         <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>

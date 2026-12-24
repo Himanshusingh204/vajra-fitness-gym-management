@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { checkOutVisit, getGymAttendance, getGymMembers, markAttendance } from '../api/gym';
+import { checkOutVisit, getGymAttendance, getGymMembers } from '../api/gym';
 import { Button } from '../components/Button';
 import { ListRow, StatusPill } from '../components/Card';
 import { Field } from '../components/Field';
@@ -11,6 +11,7 @@ import { Text } from '../components/Text';
 import { useWorkGym } from '../hooks/useWorkGym';
 import { desktop } from '../lib/desktop';
 import { localDateKey } from '../lib/format';
+import { newId, sendOrKeep, useOutbox } from '../lib/offline';
 import { useTheme } from '../providers/ThemeProvider';
 
 export default function CheckInScreen() {
@@ -20,6 +21,7 @@ export default function CheckInScreen() {
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState('');
   const today = localDateKey();
+  const outbox = useOutbox();
 
   const members = useQuery({ queryKey: ['gym', gymId, 'members'], queryFn: () => getGymMembers(gymId!), enabled: !!gymId });
   const attendance = useQuery({
@@ -27,12 +29,16 @@ export default function CheckInScreen() {
     queryFn: () => getGymAttendance(gymId!, today),
     enabled: !!gymId,
   });
+  const nameOf = (memberId: string) => members.data?.find((m) => m.id === memberId)?.user.username ?? 'Member';
   const checkIn = useMutation({
-    mutationFn: (memberId: string) => markAttendance(gymId!, memberId),
-    onSuccess: (_d, memberId) => {
+    mutationFn: (memberId: string) =>
+      sendOrKeep(
+        { id: newId(), kind: 'checkIn', label: `Check-in: ${nameOf(memberId)}`, path: `/attendance/gym/${gymId}`, body: { memberId } },
+        (checkIn) => ({ checkIn }),
+      ),
+    onSuccess: (result, memberId) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      const who = members.data?.find((m) => m.id === memberId)?.user.username ?? 'Member';
-      setNotice(`${who} checked in.`);
+      setNotice(`${nameOf(memberId)} checked in.${result === 'kept' ? " It will be sent when the internet is back." : ''}`);
       queryClient.invalidateQueries({ queryKey: ['gym', gymId, 'attendance'] });
       queryClient.invalidateQueries({ queryKey: ['gym', gymId, 'stats'] });
     },
@@ -44,7 +50,11 @@ export default function CheckInScreen() {
   });
 
   const visits = new Map((attendance.data?.records ?? []).map((r) => [r.memberId, r]));
-  const inToday = new Set((attendance.data?.records ?? []).map((r) => r.memberId));
+  // Check-ins made without internet count too.
+  const kept = new Set(
+    outbox.filter((i) => i.kind === 'checkIn' && !i.error && localDateKey(new Date(i.at)) === today).map((i) => String(i.body.memberId)),
+  );
+  const inToday = new Set([...(attendance.data?.records ?? []).map((r) => r.memberId), ...kept]);
   const q = search.trim().toLowerCase();
   const items = members.data?.filter((m) => m.status === 'ACTIVE' && m.user.username.toLowerCase().includes(q));
 
@@ -89,6 +99,8 @@ export default function CheckInScreen() {
                 loading={checkOut.isPending && checkOut.variables === visits.get(m.id)?.id}
                 onPress={() => checkOut.mutate(visits.get(m.id)!.id)}
               />
+            ) : kept.has(m.id) ? (
+              <StatusPill status="Waiting to send" tone="warning" />
             ) : (
               <Button
                 compact

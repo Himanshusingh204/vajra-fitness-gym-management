@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createReminder, getReminders, type ReminderAudience } from '@/api/more';
 import { Button } from '@/components/Button';
 import { Card, ListRow, StatusPill } from '@/components/Card';
+import { Chips } from '@/components/Chips';
 import { Field } from '@/components/Field';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
@@ -11,8 +12,15 @@ import { ErrorState, FormError, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useWorkGym } from '@/hooks/useWorkGym';
 import { formatDate, formatTime } from '@/lib/format';
+import { reminderTime, type RemindIn } from '@/lib/taskList';
 import { useTheme } from '@/providers/ThemeProvider';
 import { space } from '@/theme';
+
+const TEMPLATES: Record<string, { audience: ReminderAudience; title: string; message: string }> = {
+  'Fee due': { audience: 'FEES_DUE', title: 'Fee reminder', message: 'Your gym fee is due. You can pay from the Payments page or at the front desk.' },
+  'Plan ending': { audience: 'EXPIRING', title: 'Your plan is ending soon', message: 'Renew before your end date to keep training without a break.' },
+  'Gym closed': { audience: 'ALL', title: 'Gym closed tomorrow', message: 'The gym will stay closed tomorrow. Regular timings resume the day after.' },
+};
 
 export default function Reminders() {
   const gymId = useWorkGym()!;
@@ -22,12 +30,14 @@ export default function Reminders() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [sendEmail, setSendEmail] = useState(true);
+  const [when, setWhen] = useState<RemindIn>('none');
   const reminders = useQuery({ queryKey: ['gym', gymId, 'reminders'], queryFn: () => getReminders(gymId), enabled: !!gymId });
   const send = useMutation({
-    mutationFn: () => createReminder(gymId, { title: title.trim(), message: message.trim(), audience, sendEmail }),
+    mutationFn: () => createReminder(gymId, { title: title.trim(), message: message.trim(), audience, sendEmail, sendAt: reminderTime(when) }),
     onSuccess: () => {
       setTitle('');
       setMessage('');
+      setWhen('none');
       queryClient.invalidateQueries({ queryKey: ['gym', gymId, 'reminders'] });
     },
   });
@@ -38,6 +48,17 @@ export default function Reminders() {
       <Card>
         <Text variant="heading">Send a reminder</Text>
         <FormError error={send.error} />
+        <Chips
+          label="Start from"
+          options={Object.keys(TEMPLATES)}
+          value={Object.keys(TEMPLATES).find((t) => TEMPLATES[t]!.title === title && TEMPLATES[t]!.message === message)}
+          onChange={(t) => {
+            const from = t ? TEMPLATES[t]! : { audience, title: '', message: '' };
+            setAudience(from.audience);
+            setTitle(from.title);
+            setMessage(from.message);
+          }}
+        />
         <Segmented
           label="Who gets it"
           value={audience}
@@ -54,15 +75,29 @@ export default function Reminders() {
           <Text variant="label">Send by email too</Text>
           <Switch value={sendEmail} onValueChange={setSendEmail} trackColor={{ true: colors.accent, false: colors.border }} accessibilityLabel="Send by email too" />
         </View>
-        {send.isSuccess ? <Text color={colors.success} accessibilityLiveRegion="polite">Sent to {send.data.recipientCount} members.</Text> : null}
+        <Segmented<RemindIn>
+          label="When"
+          value={when}
+          onChange={setWhen}
+          options={[
+            { value: 'none', label: 'Now' },
+            { value: 'evening', label: '6 pm' },
+            { value: 'tomorrow', label: 'Tomorrow 9 am' },
+          ]}
+        />
+        {send.isSuccess ? (
+          <Text color={colors.success} accessibilityLiveRegion="polite">
+            {send.data.status === 'SCHEDULED' ? `Will be sent ${formatDate(send.data.sendAt)}, ${formatTime(send.data.sendAt)}.` : `Sent to ${send.data.recipientCount} members.`}
+          </Text>
+        ) : null}
         <Button
-          label={`Send to ${reach} ${reach === 1 ? 'member' : 'members'}`}
+          label={`${when === 'none' ? 'Send' : 'Schedule'} to ${reach} ${reach === 1 ? 'member' : 'members'}`}
           icon="send-outline"
           onPress={() => send.mutate()}
-          disabled={!reach || title.trim().length < 2 || message.trim().length < 2}
+          disabled={(!reach && when === 'none') || title.trim().length < 2 || message.trim().length < 2}
           loading={send.isPending}
         />
-        <Text variant="small" muted>Schedule for later or pick single members on the website.</Text>
+        <Text variant="small" muted>To message one person, open them from Members.</Text>
       </Card>
 
       <Text variant="heading">History</Text>
