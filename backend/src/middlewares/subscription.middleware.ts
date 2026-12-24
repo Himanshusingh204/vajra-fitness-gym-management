@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../utils/prisma';
 import { JWT_SECRET } from '../utils/env';
 import { AuthRequest } from './auth.middleware';
-import { loadSubscriptionInfo, SubscriptionInfo } from '../services/entitlements.service';
+import { loadSubscriptionInfo, PLAN_FEATURES, PlanFeature, SubscriptionInfo } from '../services/entitlements.service';
 import { findMemberProfile, requestedGymId } from '../utils/tenant';
 
 export type { SubscriptionInfo, SubscriptionStatus } from '../services/entitlements.service';
@@ -133,28 +133,12 @@ export const requireWriteAccess = (req: SubscriptionRequest, res: Response, next
   next();
 };
 
-// Middleware: Require a specific feature to be enabled.
-export const requireFeature = (featureCode: string) => {
-  return (req: SubscriptionRequest, res: Response, next: NextFunction) => {
-    if (req.user?.role === 'SUPER_ADMIN') return next();
-
-    // No gym context (public route) → nothing to gate.
-    if (!req.gymId) return next();
-
-    if (!isFeatureEnabled(req.subscription, featureCode)) {
-      return res.status(403).json({
-        success: false,
-        error: {
-          code: 'FEATURE_NOT_ENTITLED',
-          message: `The "${featureCode}" feature is not available in your current plan. Upgrade to access this feature.`,
-        },
-      });
-    }
-
-    next();
-  };
+// For a gym with a plan that leaves this feature out. Read-only gyms are handled
+// by requireWriteAccess, and can still view what they already have.
+export const requireFeature = (feature: PlanFeature) => (req: SubscriptionRequest, res: Response, next: NextFunction) => {
+  if (!req.subscription || req.subscription.features.includes(feature)) return next();
+  res.status(403).json({
+    success: false,
+    error: { code: 'FEATURE_NOT_ENTITLED', message: `This gym's plan does not include ${PLAN_FEATURES[feature]}.` },
+  });
 };
-
-// Helper: Check if a subscription allows a specific feature (for use in controllers).
-export const isFeatureEnabled = (subscription: SubscriptionInfo | null | undefined, featureCode: string): boolean =>
-  !!subscription && !subscription.isReadonly && subscription.features.includes(featureCode);

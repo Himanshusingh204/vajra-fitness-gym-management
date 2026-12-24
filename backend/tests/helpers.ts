@@ -2,7 +2,7 @@ import request from 'supertest';
 import argon2 from 'argon2';
 import app from '../src/app';
 import { prisma } from '../src/utils/prisma';
-import { FEATURE_CODES } from '../src/services/entitlements.service';
+import { PLAN_FEATURES } from '../src/services/entitlements.service';
 
 const agent = request(app);
 
@@ -141,7 +141,7 @@ const seedUnlimitedSubscription = async (gymId: string) => {
       code,
       monthlyPrice: 0,
       maxBranches: 50,
-      features: JSON.stringify(Object.values(FEATURE_CODES)),
+      features: JSON.stringify(Object.keys(PLAN_FEATURES)),
     },
   });
   // Dated in the past so a later seedSubscription row is always the newer one.

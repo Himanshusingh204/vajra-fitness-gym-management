@@ -396,7 +396,7 @@ export const generateSaaSInvoice = async (subscriptionId: string) => {
     },
   });
   if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
-  const status = sub.status === 'ACTIVE' ? 'PAID' : 'PENDING';
+  const status = sub.status === 'ACTIVE' || sub.paidAt ? 'PAID' : 'PENDING';
 
   const existing = await prisma.subscriptionInvoice.findFirst({ where: { subscriptionId } });
   if (existing) {

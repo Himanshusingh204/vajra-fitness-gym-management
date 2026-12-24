@@ -117,24 +117,16 @@ const sanitize = (max: number) =>
     });
 
 // ---- Re-usable schemas ----
-export const nameSchema = username;
-export const emailSchema = email;
-export const phoneSchema = indianPhone();
-export const optionalPhoneSchema = optionalIndianPhone();
 
 // ---- URL param validators (used with validate(schema, ['params'])) ----
 export const idParams = z.object({ id: uuid });
 export const gymIdParams = z.object({ gymId: uuid });
 export const memberIdParams = z.object({ memberId: uuid });
 export const classIdParams = z.object({ classId: uuid });
-export const trainerIdParams = z.object({ trainerId: uuid });
 export const productIdParams = z.object({ id: uuid });
-export const subscriptionIdParams = z.object({ id: uuid });
 export const userIdParams = z.object({ id: uuid });
 export const faqIdParams = z.object({ id: uuid });
 export const testimonialIdParams = z.object({ id: uuid });
-export const branchIdParams = z.object({ id: uuid });
-export const saleIdParams = z.object({ id: uuid });
 
 // ---- Query string validators ----
 export const dateRangeQuery = z
@@ -374,11 +366,6 @@ export const subscriptionPurchaseSchema = z.object({
   billingCycle: z.enum(['MONTHLY', 'YEARLY']).optional(),
   paymentMethod: z.enum(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'OTHER']).optional(),
   gymId: uuid.optional(),
-});
-
-export const startTrialSchema = z.object({
-  planId: uuid,
-  trialDays: z.number().int().positive().max(90).optional(),
 });
 
 export const extendSubscriptionSchema = z.object({

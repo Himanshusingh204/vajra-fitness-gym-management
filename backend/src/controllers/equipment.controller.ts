@@ -35,7 +35,7 @@ export const getEquipment = async (req: AuthRequest, res: Response) => {
 export const addEquipment = async (req: AuthRequest, res: Response) => {
   try {
     const gymId = req.params.gymId as string;
-    const { name, serialNumber, purchaseDate, purchaseCost, warrantyExpiry, location, notes } = req.body;
+    const { name, serialNumber, purchaseDate, purchaseCost, warrantyExpiry, location, condition, notes } = req.body;
 
     const gym = await prisma.gym.findUnique({ where: { id: gymId } });
     if (!gym) return res.status(404).json({ error: 'Gym not found' });
@@ -52,6 +52,7 @@ export const addEquipment = async (req: AuthRequest, res: Response) => {
         purchaseCost: purchaseCost ?? null,
         warrantyExpiry: warrantyExpiry ? new Date(warrantyExpiry) : null,
         location: location ?? null,
+        ...(condition && { condition }),
         notes: notes ?? null,
       },
     });

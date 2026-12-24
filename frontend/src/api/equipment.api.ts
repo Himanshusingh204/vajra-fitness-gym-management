@@ -32,6 +32,11 @@ export const addEquipment = async (gymId: string, data: Partial<Equipment>) => {
   return response.data;
 };
 
+export const updateEquipment = async (id: string, data: Partial<Equipment>) => {
+  const response = await api.put<Equipment>(`/equipment/${id}`, data);
+  return response.data;
+};
+
 export const recordMaintenance = async (id: string, data: { type: string; description: string; cost: number; nextDue: string | null }) => {
   const response = await api.post<MaintenanceLog>(`/equipment/${id}/maintenance`, data);
   return response.data;

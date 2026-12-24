@@ -113,30 +113,13 @@ export const loadSubscriptionInfo = async (gymId: string): Promise<SubscriptionI
   };
 };
 
-// Feature codes used across the platform
-export const FEATURE_CODES = {
-  MEMBER_MANAGEMENT: 'MEMBER_MANAGEMENT',
-  ATTENDANCE: 'ATTENDANCE',
-  MEMBERSHIPS: 'MEMBERSHIPS',
-  PAYMENTS: 'PAYMENTS',
-  BASIC_REPORTS: 'BASIC_REPORTS',
-  WORKOUT_PLANS: 'WORKOUT_PLANS',
-  PT_MANAGEMENT: 'PT_MANAGEMENT',
-  ADVANCED_REPORTS: 'ADVANCED_REPORTS',
-  WHATSAPP_SMS: 'WHATSAPP_SMS',
-  INVENTORY: 'INVENTORY',
-  EXPENSES: 'EXPENSES',
-  CLASSES: 'CLASSES',
-  EQUIPMENT: 'EQUIPMENT',
-  PAYROLL: 'PAYROLL',
-  POS: 'POS',
-  CRM: 'CRM',
-  MULTI_BRANCH: 'MULTI_BRANCH',
-  API_ACCESS: 'API_ACCESS',
-  CUSTOM_BRANDING: 'CUSTOM_BRANDING',
-  WHITE_LABEL: 'WHITE_LABEL',
-  PRIORITY_SUPPORT: 'PRIORITY_SUPPORT',
+// Features a plan has to list before a gym can use them. Everything else comes with every plan.
+export const PLAN_FEATURES = {
+  'pt-bookings': 'personal training bookings',
+  'workout-slips': 'workout slips',
+  'advanced-reports': 'analytics',
 } as const;
+export type PlanFeature = keyof typeof PLAN_FEATURES;
 
 const countUsage = async (gymId: string) => {
   const [members, trainers, staff, branches, classes] = await Promise.all([
@@ -193,24 +176,6 @@ export const assertGymCapacity = async (gymId: string, opts: CapacityRequest = {
   );
   error.name = 'EntitlementError';
   throw error;
-};
-
-// Check if a specific feature is enabled for a gym's current plan.
-export const isFeatureEnabled = async (gymId: string, featureCode: string): Promise<boolean> => {
-  const info = await loadSubscriptionInfo(gymId);
-  return !!info && !info.isReadonly && info.features.includes(featureCode);
-};
-
-// Assert a feature is enabled, or throw.
-export const assertFeatureEnabled = async (gymId: string, featureCode: string) => {
-  const enabled = await isFeatureEnabled(gymId, featureCode);
-  if (!enabled) {
-    const error = new Error(
-      `FEATURE_NOT_ENTITLED:${featureCode}:The "${featureCode}" feature is not available in your current plan. Upgrade to access this feature.`,
-    );
-    error.name = 'EntitlementError';
-    throw error;
-  }
 };
 
 // Subscription summary for the gym admin dashboard. status is 'NONE' when the

@@ -68,6 +68,9 @@ api.interceptors.response.use(
     if (err.response?.data instanceof Blob) {
       err.response.data = await err.response.data.text().then(JSON.parse).catch(() => null);
     }
+    // Plan checks answer { error: { code, message } }; every screen reads error as text.
+    const failure = err.response?.data?.error;
+    if (failure && typeof failure === 'object') Object.assign(err.response.data, { code: failure.code, error: failure.message });
     const original = err.config;
     const isAuthCall = original?.url?.includes('/auth/');
 

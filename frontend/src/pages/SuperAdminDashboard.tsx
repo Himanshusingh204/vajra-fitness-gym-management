@@ -18,6 +18,8 @@ import StatTile from '../components/ui/StatTile';
 import DataTable, { type Column } from '../components/ui/DataTable';
 import StatusBadge from '../components/ui/StatusBadge';
 import { useTableQuery } from '../components/ui/useTableQuery';
+import { errorText } from '../utils/errorText';
+import type { SaaSPlan } from '../api/saas.api';
 
 type AnalyticsData = {
   // Basic metrics
@@ -112,19 +114,17 @@ const deltaNote = ({ last30, prev30 }: OverviewCount) => {
   return `+${last30} this month, ${pct >= 0 ? 'up' : 'down'} ${Math.abs(pct)}%`;
 };
 
-type SaaSPlan = {
-  id: string;
-  name: string;
-  code: string;
-  description: string | null;
-  monthlyPrice: number;
-  maxGyms: number;
-  maxMembers: number | null;
-  maxTrainers: number | null;
-  maxStaff: number | null;
-  advancedReports: boolean;
-  isActive: boolean;
+// Features the server only opens for plans that list them (PLAN_FEATURES in entitlements.service.ts).
+const PLAN_FEATURES: Record<string, string> = {
+  'pt-bookings': 'Personal training bookings',
+  'workout-slips': 'Workout slips',
+  'advanced-reports': 'Analytics',
 };
+const EMPTY_PLAN = {
+  name: '', code: '', description: '', monthlyPrice: 0, quarterlyPrice: 0, halfYearlyPrice: 0, yearlyPrice: 0,
+  maxGyms: 1, maxBranches: 1, maxMembers: '', maxTrainers: '', maxStaff: '', features: '', included: [] as string[],
+};
+
 
 type Subscription = {
   id: string;
@@ -425,19 +425,25 @@ const SuperAdminDashboard = () => {
     queryFn: () => api.get('/saas/subscriptions').then((r) => r.data),
     refetchInterval: 30000,
   });
-  const [planForm, setPlanForm] = useState({ name: '', code: '', description: '', monthlyPrice: 0, maxGyms: 1, maxMembers: '', maxTrainers: '', maxStaff: '', features: '' });
-  const createPlan = useMutation({
-    mutationFn: (data: typeof planForm) => api.post('/saas/plans', {
+  const [planForm, setPlanForm] = useState(EMPTY_PLAN);
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const savePlan = useMutation({
+    mutationFn: ({ features, included, ...data }: typeof planForm) => api.request({ method: editingPlanId ? 'put' : 'post', url: editingPlanId ? `/saas/plans/${editingPlanId}` : '/saas/plans', data: {
       ...data,
       description: data.description || null,
       monthlyPrice: Number(data.monthlyPrice) || 0,
+      quarterlyPrice: Number(data.quarterlyPrice) || 0,
+      halfYearlyPrice: Number(data.halfYearlyPrice) || 0,
+      yearlyPrice: Number(data.yearlyPrice) || 0,
       maxGyms: Number(data.maxGyms) || 1,
+      maxBranches: Number(data.maxBranches) || 1,
       maxMembers: data.maxMembers ? Number(data.maxMembers) : null,
       maxTrainers: data.maxTrainers ? Number(data.maxTrainers) : null,
       maxStaff: data.maxStaff ? Number(data.maxStaff) : null,
-      features: data.features ? data.features.split(',').map((f) => f.trim()).filter(Boolean) : [],
-    }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-plans'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); setPlanForm({ name: '', code: '', description: '', monthlyPrice: 0, maxGyms: 1, maxMembers: '', maxTrainers: '', maxStaff: '', features: '' }); },
+      features: [...features.split(',').map((f) => f.trim()).filter((f) => f && !(f in PLAN_FEATURES)), ...included],
+      advancedReports: included.includes('advanced-reports'),
+    } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-plans'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); setPlanForm(EMPTY_PLAN); setEditingPlanId(null); },
   });
   const togglePlan = useMutation({
     mutationFn: (plan: SaaSPlan) => api.put(`/saas/plans/${plan.id}`, { isActive: !plan.isActive }),
@@ -451,6 +457,13 @@ const SuperAdminDashboard = () => {
   const extendSub = useMutation({
     mutationFn: ({ id, days }: { id: string; days: number }) => api.post(`/saas/subscriptions/${id}/extend`, { days }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); },
+  });
+  // Makes the invoice the first time, then returns the same one.
+  const createInvoice = useMutation({
+    mutationFn: async (subscriptionId: string) => {
+      const { data } = await api.post('/saas/invoices/generate', { subscriptionId });
+      await downloadFile(`/saas/invoices/${data.id}/pdf`, `${data.invoiceNumber}.pdf`);
+    },
   });
   const updateSubStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.patch(`/saas/subscriptions/${id}`, { status }),
@@ -1522,6 +1535,21 @@ const SuperAdminDashboard = () => {
                             <button onClick={() => togglePlan.mutate(p)} disabled={togglePlan.isPending} className="text-[var(--color-primary)] hover:underline font-semibold text-sm disabled:opacity-50">
                               {p.isActive ? 'Deactivate' : 'Activate'}
                             </button>
+                            <button
+                              onClick={() => {
+                                setEditingPlanId(p.id);
+                                setPlanForm({
+                                  name: p.name, code: p.code, description: p.description ?? '', monthlyPrice: p.monthlyPrice, quarterlyPrice: p.quarterlyPrice, halfYearlyPrice: p.halfYearlyPrice, yearlyPrice: p.yearlyPrice,
+                                  maxGyms: p.maxGyms, maxBranches: p.maxBranches, maxMembers: String(p.maxMembers ?? ''), maxTrainers: String(p.maxTrainers ?? ''), maxStaff: String(p.maxStaff ?? ''),
+                                  features: p.features.filter((f) => !(f in PLAN_FEATURES)).join(', '), included: p.features.filter((f) => f in PLAN_FEATURES),
+                                });
+                                document.getElementById('plan-form')?.scrollIntoView({ behavior: 'smooth' });
+                              }}
+                              aria-label={`Edit ${p.name}`}
+                              className="ml-4 text-[var(--color-primary)] hover:underline font-semibold text-sm"
+                            >
+                              Edit
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -1531,24 +1559,44 @@ const SuperAdminDashboard = () => {
               )}
             </Panel>
 
-            <Panel title="Create SaaS Plan">
-              <div className="p-6">
+            <Panel title={editingPlanId ? `Edit ${planForm.name}` : 'Create SaaS Plan'}>
+              <div id="plan-form" className="p-6 scroll-mt-16">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                   <input value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} aria-label="Plan name" placeholder="Plan name" className="input-field py-2! text-sm" />
                   <input value={planForm.code} onChange={(e) => setPlanForm({ ...planForm, code: e.target.value.toUpperCase() })} aria-label="Plan code" placeholder="Code (e.g. GROW)" className="input-field py-2! text-sm" />
-                  <input type="number" value={planForm.monthlyPrice} onChange={(e) => setPlanForm({ ...planForm, monthlyPrice: Number(e.target.value) })} aria-label="Plan price" placeholder="Price (₹/mo)" className="input-field py-2! text-sm" />
-                  <div className="flex items-center text-sm text-gray-400 font-medium">Monthly billing</div>
-                  <input type="number" min={1} value={planForm.maxGyms} onChange={(e) => setPlanForm({ ...planForm, maxGyms: Number(e.target.value) })} aria-label="Max gyms" placeholder="Max gyms" className="input-field py-2! text-sm" />
+                  <label className="text-xs text-[var(--color-muted)]">Price per month (₹)<input type="number" min={0} value={planForm.monthlyPrice} onChange={(e) => setPlanForm({ ...planForm, monthlyPrice: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Price for 3 months (₹)<input type="number" min={0} value={planForm.quarterlyPrice} onChange={(e) => setPlanForm({ ...planForm, quarterlyPrice: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Price for 6 months (₹)<input type="number" min={0} value={planForm.halfYearlyPrice} onChange={(e) => setPlanForm({ ...planForm, halfYearlyPrice: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Price for 12 months (₹)<input type="number" min={0} value={planForm.yearlyPrice} onChange={(e) => setPlanForm({ ...planForm, yearlyPrice: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Max branches<input type="number" min={1} value={planForm.maxBranches} onChange={(e) => setPlanForm({ ...planForm, maxBranches: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
+                  <label className="text-xs text-[var(--color-muted)]">Max gyms<input type="number" min={1} value={planForm.maxGyms} onChange={(e) => setPlanForm({ ...planForm, maxGyms: Number(e.target.value) })} className="input-field mt-1 py-2! text-sm" /></label>
                   <input value={planForm.maxMembers} onChange={(e) => setPlanForm({ ...planForm, maxMembers: e.target.value })} aria-label="Max members" placeholder="Max members (blank = unlimited)" className="input-field py-2! text-sm" />
                   <input value={planForm.maxTrainers} onChange={(e) => setPlanForm({ ...planForm, maxTrainers: e.target.value })} aria-label="Max trainers" placeholder="Max trainers (blank = unlimited)" className="input-field py-2! text-sm" />
                   <input value={planForm.maxStaff} onChange={(e) => setPlanForm({ ...planForm, maxStaff: e.target.value })} aria-label="Max staff" placeholder="Max staff (blank = unlimited)" className="input-field py-2! text-sm" />
-                  <input value={planForm.features} onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} aria-label="Plan features" placeholder="Features (comma separated)" className="input-field py-2! text-sm md:col-span-2" />
+                  <input value={planForm.features} onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} aria-label="Plan features" placeholder="Other points for the pricing page (comma separated)" className="input-field py-2! text-sm md:col-span-2" />
                   <input value={planForm.description} onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })} aria-label="Plan description" placeholder="Description" className="input-field py-2! text-sm md:col-span-2" />
                 </div>
-                {createPlan.isError && <p className="text-red-500 text-sm mt-3">Failed to create plan. Check the backend is running and fields are valid.</p>}
-                <button onClick={() => createPlan.mutate(planForm)} disabled={createPlan.isPending || !planForm.name || !planForm.code} className="mt-4 inline-flex items-center gap-2 bg-[var(--color-primary)] text-white text-sm font-bold px-4 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50">
-                  <Plus className="w-4 h-4" /> {createPlan.isPending ? 'Creating…' : 'Create Plan'}
+                <fieldset className="mt-5">
+                  <legend className="text-sm font-semibold">What this plan opens</legend>
+                  <p className="mt-1 text-xs text-[var(--color-muted)]">Gyms on a plan without these can't use them. A change reaches gyms already on the plan within a minute.</p>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3">
+                    {Object.entries(PLAN_FEATURES).map(([code, label]) => (
+                      <label key={code} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={planForm.included.includes(code)}
+                          onChange={(e) => setPlanForm({ ...planForm, included: e.target.checked ? [...planForm.included, code] : planForm.included.filter((f) => f !== code) })}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                {savePlan.isError && <p role="alert" className="text-red-500 text-sm mt-3">{errorText(savePlan.error)}</p>}
+                <button onClick={() => savePlan.mutate(planForm)} disabled={savePlan.isPending || !planForm.name || !planForm.code} className="mt-4 inline-flex items-center gap-2 bg-[var(--color-primary)] text-white text-sm font-bold px-4 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50">
+                  <Plus className="w-4 h-4" /> {savePlan.isPending ? 'Saving…' : editingPlanId ? 'Save Plan' : 'Create Plan'}
                 </button>
+                {editingPlanId && <button type="button" onClick={() => { setEditingPlanId(null); setPlanForm(EMPTY_PLAN); }} className="btn-outline ml-3">Cancel</button>}
               </div>
             </Panel>
 
@@ -1560,7 +1608,7 @@ const SuperAdminDashboard = () => {
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
-                        {['Gym', 'Plan', 'Amount', 'Period', 'Status', 'Update'].map((h) => (
+                        {['Gym', 'Plan', 'Amount', 'Period', 'Status', 'Update', 'Invoice'].map((h) => (
                           <th scope="col" key={h} className="text-left px-6 py-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{h}</th>
                         ))}
                       </tr>
@@ -1585,6 +1633,18 @@ const SuperAdminDashboard = () => {
                               <option value="" disabled>Extend by…</option>
                               {[7, 14, 30, 90, 365].map((d) => <option key={d} value={d}>{d} days</option>)}
                             </select>
+                          </td>
+                          <td data-label="Invoice" className="px-6 py-4">
+                            {s.amount > 0 ? (
+                              <button
+                                onClick={() => createInvoice.mutate(s.id)}
+                                disabled={createInvoice.isPending}
+                                aria-label={`Invoice for ${s.gym.name}`}
+                                className="btn-outline px-3 py-1.5 text-sm"
+                              >
+                                {createInvoice.isPending && createInvoice.variables === s.id ? 'Preparing…' : 'Get invoice'}
+                              </button>
+                            ) : <span className="text-xs text-[var(--color-muted)]">Free trial</span>}
                           </td>
                         </tr>
                       ))}

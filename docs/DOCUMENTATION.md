@@ -184,6 +184,7 @@ KavachFitness follows a **logical multi-tenancy** model within a shared PostgreS
 2. **Server-Side Identification**: The caller's tenant (`gymId`) is determined exclusively by server-side authentication (`req.user.userId`). Client-provided `gymId` headers or parameters are validated against authenticated ownership or staff records before any query executes.
 3. **Database Scoping**: All tenant-scoped entities (`MemberDetails`, `StaffDetails`, `TrainerDetails`, `Fee`, `Attendance`, `Membership`, `GymClass`, `Product`, `Expense`) carry a foreign key `gymId` with composite indexes for rapid, partitioned lookups.
 4. **Subscription Isolation**: Unpaid or expired gyms are restricted to read-only access via server-side subscription middleware.
+5. **Plan Features**: `PLAN_FEATURES` in `entitlements.service.ts` lists what a plan must name before its gyms can use it: `pt-bookings`, `workout-slips` and `advanced-reports`. Routes check this with `requireFeature`, which answers 403 `FEATURE_NOT_ENTITLED`. Everything else comes with every plan. Super Admins set features, prices and limits under Subscriptions. Old bookings and slips stay visible after a downgrade.
 
 ### Request Execution Pipeline
 
@@ -553,8 +554,8 @@ npm run build
 Test commands: `npm test` in `backend` runs the Vitest suite and takes about 10 minutes. `npm run test:e2e` in `frontend` runs the Playwright specs, and `npm run audit:a11y` runs the axe accessibility spec.
 
 ### Known Gaps
-- Razorpay keys are not configured, so online payment is off. Marketplace orders and the ledger exist locally only. Activation happens only through the webhook; there is no order verify endpoint yet.
-- SaaS plan prices are not decided.
+- Razorpay keys are not configured, so online payment is off. Orders activate after checkout is verified or when the webhook arrives.
+- SaaS plan prices are not final. Change them under Subscriptions in the admin console.
 - No WhatsApp or SMS sending.
 - The Windows installer is not code-signed, so SmartScreen warns on first run.
 - The Tally file has not been imported into a real Tally company yet.

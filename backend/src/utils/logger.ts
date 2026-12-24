@@ -19,8 +19,6 @@ type LogContext = {
 
 export const requestContext = new AsyncLocalStorage<LogContext>();
 
-export const getCorrelationId = (): string | undefined => requestContext.getStore()?.requestId;
-
 // Values under these keys never reach the logs, at any depth.
 const SECRET_KEY = /password|token|authorization|signature|secret|cookie/i;
 

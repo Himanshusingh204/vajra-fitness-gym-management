@@ -5,7 +5,6 @@ import { DAY_MS, EXPIRING_SOON_DAYS } from './membership.service';
 import { sendPush } from './push.service';
 
 export const REMINDER_AUDIENCES = ['ALL', 'EXPIRING', 'FEES_DUE', 'SELECTED'] as const;
-export type ReminderAudience = (typeof REMINDER_AUDIENCES)[number];
 
 export const audienceWhere = (gymId: string, audience: string, memberIds: string[]): Prisma.MemberDetailsWhereInput => {
   const base = { gymId, user: { isActive: true } };

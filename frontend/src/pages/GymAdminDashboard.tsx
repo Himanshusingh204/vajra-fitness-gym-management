@@ -8,7 +8,7 @@ import { getMyNotifications, markAllNotificationsRead, markNotificationRead } fr
 import { getGymNotices, createNotice, updateNotice, deleteNotice } from '../api/notice.api';
 import { getActivationLink } from '../api/member.api';
 import { useNotificationStore } from '../store/useNotificationStore';
-import { getEquipment, addEquipment, deleteEquipment } from '../api/equipment.api';
+import { getEquipment, addEquipment, updateEquipment, deleteEquipment } from '../api/equipment.api';
 import { getBranches, createBranch, deleteBranch, type GymBranch } from '../api/branch.api';
 import { getReferrals, createReferral, updateReferralStatus, getReferralStats } from '../api/referral.api';
 import TrainerInvites from '../components/gym-admin/TrainerInvites';
@@ -39,6 +39,7 @@ import AccountingExport from './gymadmin/AccountingExport';
 import ReportDownloads from './gymadmin/ReportDownloads';
 import EquipmentService from './gymadmin/EquipmentService';
 import ExportButtons from '../components/ExportButtons';
+import PlanLock from '../components/PlanLock';
 import AccountSettings from './AccountSettings';
 
 type Plan = { id: string; name: string; description: string | null; duration: number; price: number; isActive: boolean };
@@ -49,6 +50,8 @@ type AttendanceRecord = { id: string; checkIn: string; status: string; member: {
 type GymStats = { totalMembers: number; activeMembers: number; pendingMembers: number; trainers: number; staff: number; totalRevenue: number; revenueThisMonth: number; pendingFees: number; attendanceToday: number; plans: number; notices: number };
 
 const EQUIPMENT_CONDITION: Record<string, string> = { OPERATIONAL: 'Working', MAINTENANCE: 'Being serviced', DAMAGED: 'Damaged', RETIRED: 'Retired' };
+
+const EMPTY_EQUIPMENT = { name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'OPERATIONAL', notes: '' };
 
 const statusBadge = (status: string) => {
   const map: Record<string, string> = {
@@ -173,27 +176,29 @@ const GymAdminDashboard = () => {
     refetchInterval: 30000,
   });
 
+  // ---------- My SaaS Subscription ----------
+  const { data: subscription, isLoading: subscriptionLoading } = useQuery({
+    queryKey: ['my-gym-subscription'],
+    queryFn: getMyGymSubscription,
+  });
+  // Without a plan the console is read-only but everything can still be viewed, same as the server.
+  const hasFeature = (feature: string) => !!subscription && (!subscription.hasSubscription || subscription.features.includes(feature));
+
   // ---------- Analytics ----------
   const { data: analytics, isLoading: analyticsLoading } = useQuery({
     queryKey: ['gymAnalytics', branch?.id],
     queryFn: () => getGymAnalytics(branch?.id),
-    enabled: !!branch?.id && ['analytics', 'overview'].includes(activeTab),
+    enabled: !!branch?.id && hasFeature('advanced-reports') && ['analytics', 'overview'].includes(activeTab),
     refetchInterval: 60000,
   });
 
   const { data: trainerPerformance = [], isLoading: trainerPerformanceLoading } = useQuery<TrainerPerformance[]>({
     queryKey: ['trainerPerformance', branch?.id],
     queryFn: () => getTrainerPerformance(branch?.id),
-    enabled: !!branch?.id && activeTab === 'analytics',
+    enabled: !!branch?.id && hasFeature('advanced-reports') && activeTab === 'analytics',
     refetchInterval: 60000,
   });
 
-  // ---------- My SaaS Subscription ----------
-  const { data: subscription, isLoading: subscriptionLoading } = useQuery({
-    queryKey: ['my-gym-subscription'],
-    queryFn: getMyGymSubscription,
-    enabled: activeTab === 'subscription',
-  });
   const { data: subscriptionInvoices = [], isLoading: invoicesLoading } = useQuery({
     queryKey: ['my-saas-invoices'],
     queryFn: getInvoices,
@@ -475,10 +480,14 @@ const GymAdminDashboard = () => {
     queryFn: () => getEquipment(branch?.id),
     enabled: !!branch?.id && activeTab === 'equipment',
   });
-  const [equipForm, setEquipForm] = useState({ name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'OPERATIONAL', notes: '' });
-  const addEquipMut = useMutation({
-    mutationFn: (data: typeof equipForm) => addEquipment(branch?.id, { ...data, purchaseCost: Number(data.purchaseCost) || undefined }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipment', branch?.id] }); setEquipForm({ name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'OPERATIONAL', notes: '' }); },
+  const [equipForm, setEquipForm] = useState(EMPTY_EQUIPMENT);
+  const [editingEquipId, setEditingEquipId] = useState<string | null>(null);
+  const saveEquipMut = useMutation({
+    mutationFn: (data: typeof equipForm) => {
+      const body = { ...data, purchaseCost: Number(data.purchaseCost) || null };
+      return editingEquipId ? updateEquipment(editingEquipId, body) : addEquipment(branch?.id, body);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipment', branch?.id] }); setEquipForm(EMPTY_EQUIPMENT); setEditingEquipId(null); },
   });
   const deleteEquipMut = useMutation({
     mutationFn: (id: string) => deleteEquipment(id),
@@ -631,6 +640,8 @@ const GymAdminDashboard = () => {
                 </div>
                 {analytics ? (
                   <LineChart series={[{ name: 'Fees collected', data: analytics.monthlyRevenueTrend.map((d) => ({ label: d.month, value: d.total })) }]} config={{ height: 240, showArea: true }} />
+                ) : subscription && !hasFeature('advanced-reports') ? (
+                  <p className="py-10 text-center text-sm text-[var(--color-muted)]">Charts come with plans that include analytics. Your fee totals are under <Link to="/owner/reports" className="font-semibold text-[var(--color-primary)] underline">Reports</Link>.</p>
                 ) : (
                   <div className={`h-60 rounded-lg bg-gray-100 dark:bg-white/5 ${analyticsLoading ? 'animate-pulse' : ''}`} />
                 )}
@@ -694,7 +705,8 @@ const GymAdminDashboard = () => {
         )}
 
         {/* Analytics */}
-        {activeTab === 'analytics' && (
+        {activeTab === 'analytics' && !!subscription && !hasFeature('advanced-reports') && <PlanLock feature="analytics" note="Fee totals and every report download are still under Reports." />}
+        {activeTab === 'analytics' && hasFeature('advanced-reports') && (
           <div className="space-y-8">
             {analyticsLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -1445,6 +1457,9 @@ const GymAdminDashboard = () => {
         )}
 
         {/* PT Bookings */}
+        {activeTab === 'bookings' && !!subscription && !hasFeature('pt-bookings') && (
+          <div className="mb-6"><PlanLock feature="personal training bookings" note="Members can't book new sessions. You can still finish or cancel the ones below." /></div>
+        )}
         {activeTab === 'bookings' && (
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-3">
@@ -1873,6 +1888,7 @@ const GymAdminDashboard = () => {
         {/* Workouts */}
         {activeTab === 'workouts' && (
           <div className="space-y-6">
+            {!!subscription && !hasFeature('workout-slips') && <PlanLock feature="workout slips" note="Slips you already gave out stay here to view and print." />}
             <div className="grid lg:grid-cols-2 gap-6 items-start">
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6">
                 <h3 className="font-bold text-lg dark:text-white mb-4">Assign a Workout Slip</h3>
@@ -1916,7 +1932,7 @@ const GymAdminDashboard = () => {
                     <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Exercises</label>
                     <ExercisePlanEditor value={slipExercises} onChange={setSlipExercises} />
                   </div>
-                  <button type="submit" className="btn-primary justify-center" disabled={createSlip.isPending || !branch?.id}>
+                  <button type="submit" className="btn-primary justify-center" disabled={createSlip.isPending || !branch?.id || !hasFeature('workout-slips')}>
                     <Plus className="w-4 h-4" /> Assign Slip
                   </button>
                 </form>
@@ -2410,16 +2426,17 @@ const GymAdminDashboard = () => {
                   <p className="text-2xl font-extrabold text-blue-500">₹{equipment.reduce((s: number, e: any) => s + (e.purchaseCost || 0), 0).toLocaleString('en-IN')}</p>
                 </div>
               </div>
-              <form onSubmit={(e) => { e.preventDefault(); addEquipMut.mutate(equipForm); }} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <input className="input-field" placeholder="Equipment Name" value={equipForm.name} onChange={(e) => setEquipForm((p) => ({ ...p, name: e.target.value }))} required />
-                <input className="input-field" placeholder="Serial Number" value={equipForm.serialNumber} onChange={(e) => setEquipForm((p) => ({ ...p, serialNumber: e.target.value }))} />
-                <input className="input-field" type="number" placeholder="Purchase Cost" value={equipForm.purchaseCost || ''} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseCost: Number(e.target.value) }))} />
-                <input className="input-field" type="date" placeholder="Purchase Date" value={equipForm.purchaseDate} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseDate: e.target.value }))} />
-                <input className="input-field" placeholder="Location" value={equipForm.location} onChange={(e) => setEquipForm((p) => ({ ...p, location: e.target.value }))} />
-                <select className="input-field" value={equipForm.condition} onChange={(e) => setEquipForm((p) => ({ ...p, condition: e.target.value }))}>
+              <form onSubmit={(e) => { e.preventDefault(); saveEquipMut.mutate(equipForm); }} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <input id="equipment-name" className="input-field" aria-label="Equipment name" placeholder="Equipment Name" value={equipForm.name} onChange={(e) => setEquipForm((p) => ({ ...p, name: e.target.value }))} required />
+                <input className="input-field" aria-label="Serial number" placeholder="Serial Number" value={equipForm.serialNumber} onChange={(e) => setEquipForm((p) => ({ ...p, serialNumber: e.target.value }))} />
+                <input className="input-field" aria-label="Purchase cost" type="number" min={0} placeholder="Purchase Cost" value={equipForm.purchaseCost || ''} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseCost: Number(e.target.value) }))} />
+                <input className="input-field" aria-label="Purchase date" type="date" value={equipForm.purchaseDate} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseDate: e.target.value }))} />
+                <input className="input-field" aria-label="Location" placeholder="Location" value={equipForm.location} onChange={(e) => setEquipForm((p) => ({ ...p, location: e.target.value }))} />
+                <select className="input-field" aria-label="Condition" value={equipForm.condition} onChange={(e) => setEquipForm((p) => ({ ...p, condition: e.target.value }))}>
                   {Object.entries(EQUIPMENT_CONDITION).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
-                <button type="submit" disabled={addEquipMut.isPending} className="btn-primary py-2">{addEquipMut.isPending ? 'Adding…' : 'Add Equipment'}</button>
+                <button type="submit" disabled={saveEquipMut.isPending} className="btn-primary py-2">{saveEquipMut.isPending ? 'Saving…' : editingEquipId ? 'Save Changes' : 'Add Equipment'}</button>
+                {editingEquipId && <button type="button" onClick={() => { setEditingEquipId(null); setEquipForm(EMPTY_EQUIPMENT); }} className="btn-outline py-2">Cancel</button>}
               </form>
               {equipmentLoading ? (
                 <div className="h-32 bg-gray-100 dark:bg-white/5 rounded-lg animate-pulse" />
@@ -2444,7 +2461,32 @@ const GymAdminDashboard = () => {
                           <td data-label="Location" className="px-6 py-3 text-gray-500">{eq.location || '—'}</td>
                           <td data-label="Value" className="px-6 py-3 font-semibold dark:text-white">₹{(eq.purchaseCost || 0).toLocaleString('en-IN')}</td>
                           <td data-label="Actions" className="px-6 py-3">
-                            <button onClick={() => deleteEquipMut.mutate(eq.id)} className="text-red-500 hover:text-red-700" aria-label={`Delete ${eq.name}`}><Trash2 className="w-4 h-4" /></button>
+                            <div className="flex gap-3">
+                              <button
+                                onClick={() => {
+                                  setEditingEquipId(eq.id);
+                                  setEquipForm({
+                                    name: eq.name, serialNumber: eq.serialNumber ?? '', purchaseDate: eq.purchaseDate?.slice(0, 10) ?? '', purchaseCost: eq.purchaseCost ?? 0,
+                                    warrantyExpiry: eq.warrantyExpiry?.slice(0, 10) ?? '', location: eq.location ?? '', condition: eq.condition, notes: eq.notes ?? '',
+                                  });
+                                  document.getElementById('equipment-name')?.focus();
+                                }}
+                                className="text-[var(--color-primary)]"
+                                aria-label={`Edit ${eq.name}`}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setConfirmAction({
+                                  title: 'Delete equipment', message: `Delete ${eq.name} and its service history? This can't be undone.`, confirmLabel: 'Delete',
+                                  onConfirm: () => { deleteEquipMut.mutate(eq.id); setConfirmAction(null); },
+                                })}
+                                className="text-red-500 hover:text-red-700"
+                                aria-label={`Delete ${eq.name}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}

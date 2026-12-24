@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { listTrainers, createBooking, getMyBookings, getTrainerBookings, getGymBookings, updateBookingStatus, getAvailableSlots, rescheduleBooking } from '../controllers/booking.controller';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
+import { requireFeature } from '../middlewares/subscription.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { publicWriteLimiter, readLimiter, userWriteLimiter } from '../middlewares/rateLimit.middleware';
 import { createBookingSchema, updateBookingSchema, rescheduleBookingSchema, slotsQuery, idParams, gymIdParams, dateRangeQuery, statusQuery, z } from '../utils/validators';
@@ -16,7 +17,7 @@ const wrap = (fn: Function) => (req: Request, res: Response, next: NextFunction)
 router.get('/trainers', validate(z.object({ gymId: z.string().uuid('A valid gym id is required') }), ['query']), wrap(listTrainers));
 
 // Member routes
-router.post('/', authenticate, authorize(['MEMBER']), publicWriteLimiter, validate(createBookingSchema), wrap(createBooking));
+router.post('/', authenticate, authorize(['MEMBER']), requireFeature('pt-bookings'), publicWriteLimiter, validate(createBookingSchema), wrap(createBooking));
 router.get('/my', authenticate, authorize(['MEMBER']), wrap(getMyBookings));
 router.get('/slots', authenticate, authorize(['MEMBER']), validate(slotsQuery, ['query']), wrap(getAvailableSlots));
 router.patch('/:id/reschedule', authenticate, authorize(['MEMBER']), userWriteLimiter, validate(idParams, ['params']), validate(rescheduleBookingSchema), wrap(rescheduleBooking));
