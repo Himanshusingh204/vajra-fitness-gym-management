@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'" />
+    <title>Kavach Fitness</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fdfaf6; color: #1f1a17; font: 16px/1.6 'Segoe UI', system-ui, sans-serif; }
+      main { max-width: 26rem; padding: 2rem; }
+      h1 { margin: 1rem 0 .5rem; font-size: 1.6rem; }
+      p { margin: 0 0 1.5rem; color: #6b5f58; }
+      a { display: inline-block; padding: .7rem 1.4rem; border-radius: .5rem; background: #800020; color: #fff; font-weight: 600; text-decoration: none; }
+      a:focus-visible { outline: 3px solid #f57c00; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="logo.svg" alt="" width="64" height="64" />
+      <h1>Can't reach Kavach Fitness</h1>
+      <p>Check your internet connection. This page tries again by itself when you are back online.</p>
+      <a id="retry" href="#">Try again</a>
+    </main>
+    <script src="offline.js"></script>
+  </body>
+</html>

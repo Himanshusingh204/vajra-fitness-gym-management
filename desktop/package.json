@@ -1,0 +1,31 @@
+{
+  "name": "kavach-fitness-desktop",
+  "productName": "Kavach Fitness",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kavach Fitness for Windows",
+  "author": "Kavach Fitness",
+  "main": "main.js",
+  "siteUrl": "https://vajra-fitness-gym-management.vercel.app",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "in.kavachfitness.desktop",
+    "files": ["main.js", "links.js", "offline.html", "offline.js", "logo.svg", "icon.png"],
+    "win": { "icon": "icon.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Kavach-Fitness-Setup.${ext}",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
