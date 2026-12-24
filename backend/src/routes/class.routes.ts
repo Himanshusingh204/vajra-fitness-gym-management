@@ -5,7 +5,7 @@ import {
 } from '../controllers/class.controller';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { gymIdParams, idParams, classIdParams } from '../utils/validators';
+import { gymIdParams, idParams, classIdParams, imageRef } from '../utils/validators';
 import { z } from 'zod';
 
 const router = Router();
@@ -25,6 +25,7 @@ const classSchema = z.object({
   location: z.string().trim().max(200).optional().nullable(),
   trainerId: z.string().uuid().optional().nullable(),
   branchId: z.string().uuid().optional().nullable(),
+  imageUrl: imageRef.optional().nullable(),
 });
 
 // Public: list classes for a gym

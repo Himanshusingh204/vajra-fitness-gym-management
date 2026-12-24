@@ -12,6 +12,8 @@ const asyncHandler = (fn: Function) => (req: Request, res: Response, next: NextF
 };
 
 const recordExpenseSchema = z.object({
+  // Chosen by the app, so sending the same expense twice records it once.
+  id: z.uuid().optional(),
   category: z.enum(['RENT', 'ELECTRICITY', 'INTERNET', 'SALARIES', 'MAINTENANCE', 'EQUIPMENT', 'MARKETING', 'CLEANING', 'SOFTWARE', 'MISC']),
   description: z.string().trim().min(2).max(500),
   amount: z.number().positive().max(1e8),

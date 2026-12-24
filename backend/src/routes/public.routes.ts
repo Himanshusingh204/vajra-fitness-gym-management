@@ -11,6 +11,7 @@ import {
 } from '../controllers/content.controller';
 import { validate } from '../middlewares/validate.middleware';
 import { prisma } from '../utils/prisma';
+import { CDN_CACHE } from '../utils/cache';
 import { gymIdParams } from '../utils/validators';
 
 const router = Router();
@@ -20,7 +21,7 @@ const asyncHandler = (fn: Function) => (req: Request, res: Response, next: NextF
 };
 
 router.use((req, res, next) => {
-  if (req.method === 'GET') res.set('Cache-Control', 'public, max-age=120');
+  if (req.method === 'GET') res.set('Cache-Control', CDN_CACHE);
   next();
 });
 

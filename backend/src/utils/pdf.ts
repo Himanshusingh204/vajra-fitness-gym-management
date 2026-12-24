@@ -225,6 +225,52 @@ export const buildFeeReceipt = (doc: PDFKit.PDFDocument, data: ReceiptData) => {
   note(doc, 'Thank you for training with us. Please keep this receipt for your records.');
 };
 
+type SaleReceipt = {
+  id: string;
+  soldAt: Date;
+  refunded: boolean;
+  gym: { name: string; address: string | null; gstNumber: string | null };
+  items: { name: string; quantity: number; unitPrice: number; total: number }[];
+  discount: number;
+  tax: number;
+  finalAmount: number;
+  paymentMethod: string | null;
+};
+
+export const buildSaleReceipt = (doc: PDFKit.PDFDocument, sale: SaleReceipt) => {
+  drawHeader(doc, sale.gym.name, sale.refunded ? 'Refunded Sale' : 'Sale Receipt');
+  const shop: Field[] = [['Name', sale.gym.name]];
+  if (sale.gym.address) shop.push(['Address', sale.gym.address]);
+  if (sale.gym.gstNumber) shop.push(['GSTIN', sale.gym.gstNumber]);
+  fieldColumns(doc, [
+    { heading: 'Sold by', fields: shop },
+    {
+      heading: 'Receipt details',
+      fields: [
+        ['Receipt No.', sale.id.slice(0, 8).toUpperCase()],
+        ['Date', formatDayTime(sale.soldAt)],
+        ['Paid by', sale.paymentMethod?.replace('_', ' ') ?? '-'],
+        ['Status', sale.refunded ? 'REFUNDED' : 'PAID'],
+      ],
+    },
+  ]);
+  const rows = sale.items.map((i) => [i.name, String(i.quantity), money(i.unitPrice), money(i.total)]);
+  if (sale.discount) rows.push(['Discount', '', '', `- ${money(sale.discount)}`]);
+  if (sale.tax) rows.push(['Tax', '', '', money(sale.tax)]);
+  drawTable(
+    doc,
+    [
+      { label: 'Item', width: 0.46 },
+      { label: 'Qty', width: 0.12, align: 'right' },
+      { label: 'Price', width: 0.2, align: 'right' },
+      { label: 'Amount', width: 0.22, align: 'right' },
+    ],
+    rows,
+    [sale.refunded ? 'Amount returned' : 'Total paid', money(sale.finalAmount)],
+  );
+  note(doc, sale.refunded ? 'The money for this sale was returned and the items went back into stock.' : 'Thank you. Please keep this receipt for returns.');
+};
+
 type SlipData = {
   slipId: string;
   title?: string | null;

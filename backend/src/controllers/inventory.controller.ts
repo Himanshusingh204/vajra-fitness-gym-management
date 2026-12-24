@@ -53,7 +53,7 @@ const assertLinkedToGym = async (gymId: string, categoryId?: string | null, supp
 export const createProduct = async (req: AuthRequest, res: Response) => {
   try {
     const gymId = req.params.gymId as string;
-    const { name, sku, description, purchasePrice, sellingPrice, stock, minimumStock, expiryDate, batchNumber, categoryId, supplierId } = req.body;
+    const { name, sku, description, purchasePrice, sellingPrice, stock, minimumStock, expiryDate, batchNumber, categoryId, supplierId, imageUrl } = req.body;
 
     const gym = await prisma.gym.findUnique({ where: { id: gymId } });
     if (!gym) return res.status(404).json({ error: 'Gym not found' });
@@ -70,6 +70,7 @@ export const createProduct = async (req: AuthRequest, res: Response) => {
         name,
         sku: sku ?? null,
         description: description ?? null,
+        imageUrl: imageUrl ?? null,
         purchasePrice: purchasePrice ?? 0,
         sellingPrice: sellingPrice ?? 0,
         stock: stock ?? 0,
@@ -108,7 +109,7 @@ export const updateProduct = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    const { name, sku, description, purchasePrice, sellingPrice, stock, minimumStock, expiryDate, batchNumber, categoryId, supplierId } = req.body;
+    const { name, sku, description, purchasePrice, sellingPrice, stock, minimumStock, expiryDate, batchNumber, categoryId, supplierId, imageUrl } = req.body;
 
     const linkError = await assertLinkedToGym(product.gymId, categoryId, supplierId);
     if (linkError) return res.status(400).json({ error: linkError });
@@ -119,6 +120,7 @@ export const updateProduct = async (req: AuthRequest, res: Response) => {
         ...(name !== undefined ? { name } : {}),
         ...(sku !== undefined ? { sku } : {}),
         ...(description !== undefined ? { description } : {}),
+        ...(imageUrl !== undefined ? { imageUrl } : {}),
         ...(purchasePrice !== undefined ? { purchasePrice } : {}),
         ...(sellingPrice !== undefined ? { sellingPrice } : {}),
         ...(stock !== undefined ? { stock } : {}),

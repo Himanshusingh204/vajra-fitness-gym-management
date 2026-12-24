@@ -87,7 +87,7 @@ export const httpUrl = z
 
 // Gym photos: an http(s) URL, or a path to an image we ship in frontend/public.
 // Uploaded gallery photos are served from /api/images/<document id>.
-const imageRef = z.union([httpUrl, z.string().trim().regex(/^\/[\w-]+(\/[\w-]+)*\.(jpe?g|png|webp|avif)$/i), z.string().regex(/^\/api\/images\/[0-9a-f-]{36}$/)], {
+export const imageRef = z.union([httpUrl, z.string().trim().regex(/^\/[\w-]+(\/[\w-]+)*\.(jpe?g|png|webp|avif)$/i), z.string().regex(/^\/api\/images\/[0-9a-f-]{36}$/)], {
   message: 'Image must be an http(s) URL',
 });
 
@@ -364,6 +364,8 @@ export const markAttendanceSchema = z
   .object({
     memberId: uuid.optional(),
     staffId: uuid.optional(),
+    // When they came in, for a check-in made without internet and sent later.
+    checkIn: z.iso.datetime().optional(),
   })
   .refine((v) => v.memberId || v.staffId, { message: 'memberId or staffId is required' });
 

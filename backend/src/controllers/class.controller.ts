@@ -52,7 +52,7 @@ export const getClasses = async (req: AuthRequest, res: Response) => {
 export const createClass = async (req: AuthRequest, res: Response) => {
   try {
     const gymId = req.params.gymId as string;
-    const { name, description, capacity, duration, dayOfWeek, startTime, endTime, location, trainerId, branchId } = req.body;
+    const { name, description, capacity, duration, dayOfWeek, startTime, endTime, location, trainerId, branchId, imageUrl } = req.body;
 
     const gym = await prisma.gym.findUnique({ where: { id: gymId } });
     if (!gym) return res.status(404).json({ error: 'Gym not found' });
@@ -93,6 +93,7 @@ export const createClass = async (req: AuthRequest, res: Response) => {
         location: location ?? null,
         trainerId: trainerId ?? null,
         branchId: branchId ?? null,
+        imageUrl: imageUrl ?? null,
       },
       include: {
         trainer: { select: { id: true, user: { select: { id: true, username: true } } } },
@@ -248,7 +249,7 @@ export const updateClass = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    const { name, description, capacity, duration, dayOfWeek, startTime, endTime, location, trainerId, branchId, isActive } = req.body;
+    const { name, description, capacity, duration, dayOfWeek, startTime, endTime, location, trainerId, branchId, isActive, imageUrl } = req.body;
 
     if (trainerId && trainerId !== gymClass.trainerId) {
       const trainer = await prisma.trainerDetails.findFirst({ where: { id: trainerId, gymId: gymClass.gymId, status: 'ACTIVE' } });
@@ -273,6 +274,7 @@ export const updateClass = async (req: AuthRequest, res: Response) => {
         ...(trainerId !== undefined ? { trainerId } : {}),
         ...(branchId !== undefined ? { branchId } : {}),
         ...(isActive !== undefined ? { isActive } : {}),
+        ...(imageUrl !== undefined ? { imageUrl } : {}),
       },
     });
 
