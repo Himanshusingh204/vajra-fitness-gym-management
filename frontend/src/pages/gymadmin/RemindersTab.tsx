@@ -19,7 +19,7 @@ const TEMPLATES = [
   { label: 'Gym closed', audience: 'ALL', title: 'Gym closed tomorrow', message: 'The gym will stay closed tomorrow. Regular timings resume the day after.' },
 ] as const;
 
-const EMPTY = { title: '', message: '', audience: 'ALL' as ReminderAudience, memberIds: [] as string[], sendEmail: true, sendAt: '' };
+const EMPTY = { title: '', message: '', audience: 'ALL' as ReminderAudience, memberIds: [] as string[], sendEmail: true, sendWhatsApp: false, sendAt: '' };
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const label = 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5';
 
@@ -50,6 +50,7 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
       message: form.message.trim(),
       audience: form.audience,
       sendEmail: form.sendEmail,
+      sendWhatsApp: form.sendWhatsApp,
       ...(form.audience === 'SELECTED' ? { memberIds: form.memberIds } : {}),
       ...(form.sendAt ? { sendAt: new Date(form.sendAt).toISOString() } : {}),
     }),
@@ -155,6 +156,12 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
             <input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={form.sendEmail} onChange={(e) => setForm({ ...form, sendEmail: e.target.checked })} />
             Send by email too
           </label>
+          {data?.whatsapp && (
+            <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold dark:text-white">
+              <input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={form.sendWhatsApp} onChange={(e) => setForm({ ...form, sendWhatsApp: e.target.checked })} />
+              Send on WhatsApp too
+            </label>
+          )}
         </div>
 
         <button type="submit" className="btn-primary w-full justify-center sm:w-auto" disabled={send.isPending || !data || blocked}>
@@ -187,6 +194,7 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
                   <span>{when(r.sentAt ?? r.sendAt)}</span>
                   <span>{r.status === 'SENT' ? `${r.recipientCount} member${r.recipientCount === 1 ? '' : 's'}` : AUDIENCES.find((a) => a.id === r.audience)?.label}</span>
                   {r.sendEmail && <span className="inline-flex items-center gap-1"><Mail className="h-3 w-3" aria-hidden="true" /> Email</span>}
+                  {r.sendWhatsApp && <span>WhatsApp</span>}
                   {r.status === 'SCHEDULED' && (
                     <button type="button" className="font-semibold text-red-600 hover:underline" disabled={cancel.isPending} onClick={() => cancel.mutate(r.id)}>Cancel</button>
                   )}

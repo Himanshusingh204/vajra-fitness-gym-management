@@ -24,6 +24,7 @@ export interface SubscriptionInfo {
   endDate: Date;
   trialEndsAt: Date | null;
   gracePeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
   isReadonly: boolean;
 }
 
@@ -109,6 +110,7 @@ export const loadSubscriptionInfo = async (gymId: string): Promise<SubscriptionI
     endDate: sub.endDate,
     trialEndsAt: sub.trialEndsAt,
     gracePeriodEnd: status === 'GRACE_PERIOD' ? getGraceEnd(sub) : sub.gracePeriodEnd,
+    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
     isReadonly: status === 'EXPIRED' || status === 'SUSPENDED',
   };
 };
@@ -218,6 +220,7 @@ export const getGymSubscriptionSummary = async (gymId: string) => {
     endDate: info.endDate,
     trialEndsAt: info.trialEndsAt,
     gracePeriodEnd: info.gracePeriodEnd,
+    cancelAtPeriodEnd: info.cancelAtPeriodEnd,
     hasPendingCheckout: pending > 0,
     isReadonly: info.isReadonly,
   };

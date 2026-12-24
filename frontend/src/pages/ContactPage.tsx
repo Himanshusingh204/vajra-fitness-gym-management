@@ -3,7 +3,7 @@ import { MapPin, Phone, Mail, Clock, Send, CheckCircle, MessageCircle } from 'lu
 import api from '../services/api';
 import { Reveal } from '../components/Reveal';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, WORKING_HOURS } from '../utils/constants';
+import { useSupport } from '../hooks/useSiteContent';
 
 const ContactPage = () => {
   usePageMeta(
@@ -58,11 +58,12 @@ const ContactPage = () => {
     }
   };
 
+  const support = useSupport();
   const contactDetails = [
     { icon: MapPin, label: 'Address', value: 'Kavach Fitness HQ, India' },
-    ...(import.meta.env.VITE_SUPPORT_PHONE ? [{ icon: Phone, label: 'Phone', value: SUPPORT_PHONE_DISPLAY, href: `tel:${SUPPORT_PHONE}` }] : []),
-    { icon: Mail, label: 'Email', value: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
-    { icon: Clock, label: 'Working Hours', value: WORKING_HOURS },
+    ...(support.phone ? [{ icon: Phone, label: 'Phone', value: support.phone, href: support.phoneHref }] : []),
+    ...(support.email ? [{ icon: Mail, label: 'Email', value: support.email, href: `mailto:${support.email}` }] : []),
+    { icon: Clock, label: 'Working Hours', value: support.hours },
   ];
 
   return (
@@ -108,9 +109,9 @@ const ContactPage = () => {
                 </Reveal>
               ))}
 
-              {import.meta.env.VITE_SUPPORT_WHATSAPP && <Reveal delay={320}>
+              {support.whatsapp && <Reveal delay={320}>
                 <a
-                  href={`https://wa.me/${String(import.meta.env.VITE_SUPPORT_WHATSAPP).replace(/\D/g, '')}`}
+                  href={`https://wa.me/${support.whatsapp}`}
                   target="_blank"
                   rel="noreferrer"
                   className="card-hover flex items-center gap-4 p-5! group"

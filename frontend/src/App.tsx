@@ -15,6 +15,7 @@ import { ROUTES, dashboardFor, loginPageFor } from './utils/routes';
 // Route-based code splitting: every non-entry page loads on demand, shrinking
 // the initial bundle and first-paint cost.
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const AcceptInvitePage = lazy(() => import('./pages/AcceptInvitePage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
@@ -135,6 +136,7 @@ function App() {
             <Route path="login" element={<LoginPage />} />
             <Route path="forgot-password" element={<ForgotPasswordPage />} />
             <Route path="reset-password" element={<ResetPasswordPage />} />
+            <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route path="accept-invite" element={<AcceptInvitePage />} />
             <Route path="activate" element={<ActivateAccountPage />} />
             <Route path="register/member" element={<MemberRegisterPage />} />

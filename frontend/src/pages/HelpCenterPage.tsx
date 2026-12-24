@@ -9,7 +9,9 @@ import api from '../services/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { Reveal } from '../components/Reveal';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, WORKING_HOURS } from '../utils/constants';
+import { useSupport } from '../hooks/useSiteContent';
+import SupportLink from '../components/SupportLink';
+import TicketThread, { type TicketMessage } from '../components/TicketThread';
 
 type Faq = { id: string; question: string; answer: string };
 type Ticket = {
@@ -19,6 +21,7 @@ type Ticket = {
   status: string;
   priority: string;
   createdAt: string;
+  messages: TicketMessage[];
 };
 
 const STATUS_STYLES: Record<string, string> = {
@@ -77,10 +80,11 @@ const HelpCenterPage = () => {
     setTicketForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  const support = useSupport();
   const contactDetails = [
-    { icon: Mail, label: 'Email', value: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
-    ...(import.meta.env.VITE_SUPPORT_PHONE ? [{ icon: Phone, label: 'Phone', value: SUPPORT_PHONE_DISPLAY, href: `tel:${SUPPORT_PHONE}` }] : []),
-    { icon: Clock, label: 'Working Hours', value: WORKING_HOURS },
+    ...(support.email ? [{ icon: Mail, label: 'Email', value: support.email, href: `mailto:${support.email}` }] : []),
+    ...(support.phone ? [{ icon: Phone, label: 'Phone', value: support.phone, href: support.phoneHref }] : []),
+    { icon: Clock, label: 'Working Hours', value: support.hours },
   ];
 
   return (
@@ -292,7 +296,8 @@ const HelpCenterPage = () => {
                 )}
 
                 {tickets.map((t) => (
-                  <div key={t.id} className="glass-strong rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+                  <details key={t.id} className="glass-strong rounded-2xl p-5">
+                  <summary className="flex cursor-pointer list-none flex-col sm:flex-row sm:items-center gap-3 justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <h3 className="font-semibold text-[var(--color-charcoal)] dark:text-white">{t.subject}</h3>
@@ -304,8 +309,11 @@ const HelpCenterPage = () => {
                     <div className="flex items-center gap-2 text-xs text-[var(--color-muted)] shrink-0">
                       <Clock className="w-3.5 h-3.5" />
                       {new Date(t.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      <span className="font-semibold text-[var(--color-primary)]">{t.messages?.length ? `${t.messages.length} ${t.messages.length === 1 ? 'reply' : 'replies'}` : 'Open'}</span>
                     </div>
-                  </div>
+                  </summary>
+                  <div className="mt-4 border-t border-[var(--color-border)] pt-4"><TicketThread ticket={t} /></div>
+                  </details>
                 ))}
               </div>
             </div>
@@ -317,8 +325,7 @@ const HelpCenterPage = () => {
                 <div className="glass-strong rounded-2xl p-6 inline-flex flex-col sm:flex-row items-center gap-3">
                   <CheckCircle className="w-6 h-6 text-green-500 shrink-0" />
                   <p className="text-sm text-[var(--color-muted)]">
-                    Still stuck? Send an email to{' '}
-                    <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[var(--color-primary)] font-semibold hover:underline">{SUPPORT_EMAIL}</a>
+                    Still stuck? Write to us through <SupportLink className="text-[var(--color-primary)] font-semibold hover:underline" />
                   </p>
                 </div>
               </Reveal>

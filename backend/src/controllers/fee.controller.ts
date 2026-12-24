@@ -20,7 +20,7 @@ export const getFees = async (req: AuthRequest, res: Response) => {
       where: { gymId },
       include: {
         member: {
-          include: { user: { select: { username: true, email: true } } }
+          include: { user: { select: { username: true, email: true, phone: true } } }
         }
       },
       orderBy: { dueDate: 'desc' }

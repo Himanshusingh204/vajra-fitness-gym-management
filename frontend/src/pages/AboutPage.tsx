@@ -257,9 +257,9 @@ const AboutPage = () => {
                   </div>
                 ))}
               </div>
-              <a href="mailto:careers@kavachfitness.in" className="btn-primary mt-8">
-                View Open Positions <Mail className="w-5 h-5" />
-              </a>
+              <Link to="/contact" className="btn-primary mt-8">
+                Write to us <Mail className="w-5 h-5" />
+              </Link>
             </Reveal>
 
             <Reveal variant="right">

@@ -133,6 +133,30 @@ export const selfCheckIn = async (req: AuthRequest, res: Response) => {
   }
 };
 
+const checkOut = async (where: { id: string } | { memberId: string; gymId: string }) => {
+  const open = await prisma.attendance.findFirst({ where: { ...where, checkIn: { gte: startOfDayIn(new Date()) } }, orderBy: { checkIn: 'desc' } });
+  if (!open) return { status: 404, body: { error: 'No check-in found for today' } };
+  const { count } = await prisma.attendance.updateMany({ where: { id: open.id, checkOut: null }, data: { checkOut: new Date() } });
+  if (!count) return { status: 409, body: { error: 'Already checked out today' } };
+  return { status: 200, body: await prisma.attendance.findUnique({ where: { id: open.id } }) };
+};
+
+export const selfCheckOut = async (req: AuthRequest, res: Response) => {
+  const member = await findMemberProfile(req.user!.userId, requestedGymId(req));
+  if (!member) return res.status(404).json({ error: 'Member profile not found' });
+  const { status, body } = await checkOut({ memberId: member.id, gymId: member.gymId });
+  res.status(status).json(body);
+};
+
+// The front desk checks someone out.
+export const markCheckOut = async (req: AuthRequest, res: Response) => {
+  const id = req.params.id as string;
+  const record = await prisma.attendance.findUnique({ where: { id }, select: { gymId: true } });
+  if (!record || !(await canAccessGym(req.user, record.gymId, ['STAFF']))) return res.status(404).json({ error: 'Check-in not found' });
+  const { status, body } = await checkOut({ id });
+  res.status(status).json(body);
+};
+
 // Mark attendance (manual check-in) — Gym Admin or Staff at that gym
 export const markAttendance = async (req: AuthRequest, res: Response) => {
   try {

@@ -205,6 +205,7 @@ export const decideRequest = async (id: string, decision: Decision, reviewerId: 
       const taken = await tx.user.findUnique({ where: { email }, select: { id: true } });
       if (taken && taken.id !== request.resourceId) throw new ApprovalError(409, 'EMAIL_TAKEN', 'Another account already uses this email');
       await tx.user.update({ where: { id: request.resourceId }, data: { email } });
+      await tx.userSecurity.updateMany({ where: { userId: request.resourceId }, data: { emailVerifiedAt: null } });
       // Links already mailed to the old address must stop working.
       await tx.passwordResetToken.deleteMany({ where: { userId: request.resourceId } });
     }

@@ -30,3 +30,8 @@ export const approveTrainerApplication = async (id: string) =>
 
 export const rejectTrainerApplication = async (id: string, reason?: string) =>
   (await api.put(`/staff/trainer-applications/${id}/reject`, reason ? { reason } : {})).data;
+
+export const checkOut = async (attendanceId: string) => (await api.post(`/attendance/${attendanceId}/check-out`)).data;
+
+export type StaffChanges = { username?: string; phone?: string; roleSpecifics?: string; branchId?: string | null; salary?: number | null; hourlyRate?: number | null };
+export const updateStaff = async (id: string, data: StaffChanges) => (await api.put(`/staff/${id}`, data)).data;

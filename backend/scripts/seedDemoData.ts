@@ -139,7 +139,7 @@ async function seedSaaS() {
       maxStaff: 100,
       maxBranches: 20,
       advancedReports: true,
-      features: JSON.stringify(['member-management', 'attendance', 'fee-collection', 'member-portal', 'pt-bookings', 'workout-slips', 'advanced-reports', 'priority-support', 'multi-gym', 'api-access', 'dedicated-manager']),
+      features: JSON.stringify(['member-management', 'attendance', 'fee-collection', 'member-portal', 'pt-bookings', 'workout-slips', 'advanced-reports', 'priority-support', 'multi-branch', 'dedicated-manager']),
     },
   ];
 
@@ -236,7 +236,7 @@ async function main() {
           email,
           password: hashedPassword,
           role: 'TRAINER',
-          phone: `9${String(Math.floor(9000000000 + rand() * 999999999)).padStart(10, '0')}`,
+          phone: String(Math.floor(9000000000 + rand() * 999999999)),
         },
       });
       const details = await prisma.trainerDetails.create({
@@ -265,7 +265,7 @@ async function main() {
           email,
           password: hashedPassword,
           role: 'STAFF',
-          phone: `9${String(Math.floor(9000000000 + rand() * 999999999)).padStart(10, '0')}`,
+          phone: String(Math.floor(9000000000 + rand() * 999999999)),
           staffDetails: {
             create: {
               gymId: gym.id,
@@ -294,7 +294,7 @@ async function main() {
           email,
           password: hashedPassword,
           role: 'MEMBER',
-          phone: `9${String(Math.floor(9000000000 + rand() * 999999999)).padStart(10, '0')}`,
+          phone: String(Math.floor(9000000000 + rand() * 999999999)),
           memberProfiles: {
             create: {
               gymId: gym.id,
@@ -483,7 +483,7 @@ async function main() {
         data: {
           gymId: gym.id,
           name: `${first} ${last}`,
-          phone: `9${String(Math.floor(9000000000 + rand() * 999999999)).padStart(10, '0')}`,
+          phone: String(Math.floor(9000000000 + rand() * 999999999)),
           email: makeEmail(first, last, globalSeq++),
           notes: 'Walked in asking about membership plans.',
           status,

@@ -1,8 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { createTicket, getMyTickets } from '../controllers/support.controller';
+import { createTicket, getMyTickets, replyToTicket } from '../controllers/support.controller';
 import { authenticate } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { ticketSchema } from '../utils/validators';
+import { ticketSchema, ticketReplySchema, idParams } from '../utils/validators';
 
 const router = Router();
 
@@ -15,5 +15,6 @@ router.use(authenticate);
 
 router.get('/my', asyncHandler(getMyTickets));
 router.post('/', validate(ticketSchema), asyncHandler(createTicket));
+router.post('/:id/messages', validate(idParams, ['params']), validate(ticketReplySchema), asyncHandler(replyToTicket));
 
 export default router;

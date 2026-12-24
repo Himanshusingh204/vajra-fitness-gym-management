@@ -57,3 +57,13 @@ export const rescheduleBooking = async (id: string, data: { date: string; time: 
   const res = await api.patch(`/bookings/${id}/reschedule`, data);
   return res.data;
 };
+
+export type WorkingHour = { weekday: number; startMinute: number; endMinute: number };
+
+export const getMyHours = async (): Promise<WorkingHour[]> => (await api.get('/bookings/availability')).data.hours;
+
+export const saveMyHours = async (hours: WorkingHour[]): Promise<WorkingHour[]> => (await api.put('/bookings/availability', { hours })).data.hours;
+
+export const freezeMembership = async (id: string, reason: string) => (await api.post(`/memberships/${id}/freeze`, { reason })).data;
+
+export const unfreezeMembership = async (id: string) => (await api.post(`/memberships/${id}/unfreeze`)).data;

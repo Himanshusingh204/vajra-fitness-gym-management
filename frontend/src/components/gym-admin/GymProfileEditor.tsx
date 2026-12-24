@@ -369,7 +369,7 @@ function ProfileForm({ gym }: { gym: MyGym }) {
       </Section>
 
       <Section title={`Gallery (${gallery.length}/${MAX_GALLERY})`} hint="Upload photos of your gym. The first photos show up first on your page.">
-        <div className="sm:col-span-2">
+        <div className="min-w-0 sm:col-span-2">
           {gallery.length === 0 ? (
             <p className="rounded-lg border border-dashed border-[var(--color-border)] px-4 py-5 text-center text-sm text-gray-500">
               No photos yet. Upload photos of your gym below.

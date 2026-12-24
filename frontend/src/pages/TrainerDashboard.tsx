@@ -12,6 +12,8 @@ import { getMe } from '../api/auth.api';
 import { getMemberProgress } from '../api/progress.api';
 import { getMyPayslips } from '../api/payslip.api';
 import { getClasses, type GymClass } from '../api/class.api';
+import DietPlans from '../components/DietPlans';
+import WorkingHours from './trainer/WorkingHours';
 import EmptyState from '../components/ui/EmptyState';
 import StatTile from '../components/ui/StatTile';
 import { Calendar, Users, Clock, CheckCircle, XCircle, Plus, Download, Wallet, CalendarDays } from 'lucide-react';
@@ -64,7 +66,7 @@ const TrainerDashboard = () => {
   const { data: members, isLoading: membersLoading, isError: membersError } = useQuery({
     queryKey: ['gymMembers', gymId],
     queryFn: () => getGymMembers(gymId),
-    enabled: !!gymId && ['clients', 'overview'].includes(activeTab),
+    enabled: !!gymId && ['clients', 'overview', 'workouts', 'progress', 'diets'].includes(activeTab),
   });
 
   const { data: slips, isLoading: slipsLoading, isError: slipsError } = useQuery({
@@ -379,6 +381,9 @@ const TrainerDashboard = () => {
           </div>
         )}
 
+        {activeTab === 'diets' && gymId && <DietPlans gymId={gymId} members={members ?? []} />}
+
+        {activeTab === 'schedule' && <div className="mb-6"><WorkingHours /></div>}
         {activeTab === 'schedule' && <WeekSchedule bookings={bookings ?? []} classes={gymClasses.filter((c) => c.trainer?.user?.id === user?.id)} />}
 
         {activeTab === 'earnings' && (

@@ -3,7 +3,7 @@ import { createNotification } from './notification.service';
 import { logAudit } from '../utils/audit';
 import { APP_TIMEZONE, formatDay } from '../utils/time';
 import { clearSubscriptionCache } from '../middlewares/subscription.middleware';
-import { DAY_MS, GRACE_PERIOD_DAYS, getGraceEnd } from './entitlements.service';
+import { DAY_MS, GRACE_PERIOD_DAYS, getGraceEnd, loadSubscriptionInfo } from './entitlements.service';
 
 export { DAY_MS, GRACE_PERIOD_DAYS };
 export const TRIAL_DAYS = 14;
@@ -159,7 +159,7 @@ export const processExpiredSubscriptions = async () => {
   ]);
 
   const expiringTrials = await prisma.gymSubscription.findMany({
-    where: { status: 'TRIAL', trialEndsAt: { gte: now, lte: new Date(now.getTime() + 2 * DAY_MS) } },
+    where: { status: 'TRIAL', cancelAtPeriodEnd: false, trialEndsAt: { gte: now, lte: new Date(now.getTime() + 2 * DAY_MS) } },
     include: { plan: { select: { name: true } }, gym: { select: { ownerId: true } } },
   });
 
@@ -175,7 +175,7 @@ export const processExpiredSubscriptions = async () => {
   }
 
   const inGrace = await prisma.gymSubscription.findMany({
-    where: { status: 'GRACE_PERIOD' },
+    where: { status: 'GRACE_PERIOD', cancelAtPeriodEnd: false },
     include: { gym: { select: { ownerId: true } } },
   });
 
@@ -269,6 +269,28 @@ export const cancelSubscription = async (subscriptionId: string, reason: string,
   return updated;
 };
 
+// A gym that changes plan gets at least 30 days, and never loses time it already had.
+const nextPeriodEnd = (start: Date, currentEnd?: Date) => {
+  const month = new Date(start.getTime() + 30 * DAY_MS);
+  return currentEnd && currentEnd > month ? currentEnd : month;
+};
+
+// Nothing renews by itself, so stopping means the plan runs out on its end date
+// and the owner gets no renewal reminders. They can change their mind until then.
+export const setCancelAtPeriodEnd = async (gymId: string, stop: boolean, reason: string | null, userId: string) => {
+  const info = await loadSubscriptionInfo(gymId);
+  if (!info || !['ACTIVE', 'TRIAL'].includes(info.status)) throw new Error('NO_RUNNING_PLAN');
+  await prisma.gymSubscription.update({ where: { id: info.subscriptionId }, data: { cancelAtPeriodEnd: stop, cancellationReason: stop ? reason : null } });
+  await logAudit({
+    action: stop ? 'SUBSCRIPTION_CANCEL_REQUESTED' : 'SUBSCRIPTION_CANCEL_UNDONE',
+    entity: 'GymSubscription',
+    entityId: info.subscriptionId,
+    details: JSON.stringify({ gymId, reason }),
+    userId,
+  });
+  clearSubscriptionCache(gymId);
+};
+
 // upgradeSubscription — upgrades gym to new SaaS plan, cancels current, creates new ACTIVE subscription
 export const upgradeSubscription = async (gymId: string, newPlanId: string, userId: string) => {
   const gym = await prisma.gym.findUnique({ where: { id: gymId } });
@@ -293,8 +315,7 @@ export const upgradeSubscription = async (gymId: string, newPlanId: string, user
 
   // Create new subscription
   const start = new Date();
-  const months = 1; // Default to monthly
-  const end = new Date(start.getTime() + months * 30 * DAY_MS);
+  const end = nextPeriodEnd(start, currentSub?.endDate);
 
   const subscription = await prisma.gymSubscription.create({
     data: {
@@ -351,7 +372,7 @@ export const downgradeSubscription = async (gymId: string, newPlanId: string, us
   }
 
   const start = new Date();
-  const end = new Date(start.getTime() + 30 * DAY_MS);
+  const end = nextPeriodEnd(start, currentSub?.endDate);
 
   const subscription = await prisma.gymSubscription.create({
     data: {

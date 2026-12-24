@@ -1,3 +1,4 @@
+import SupportLink from '../components/SupportLink';
 import React from 'react';
 import { Link } from 'react-router';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -58,7 +59,7 @@ const CookiesPage = () => {
         <Section title="5. Contact">
           <p>
             Questions about cookies? Write to us at{' '}
-            <a href="mailto:privacy@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">privacy@kavachfitness.in</a>.
+            <SupportLink />.
           </p>
         </Section>
       </div>

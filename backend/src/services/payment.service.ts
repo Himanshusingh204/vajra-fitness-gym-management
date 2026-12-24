@@ -120,6 +120,15 @@ const settleOrder = async (paymentOrderId: string, paymentId: string) => {
       data: { status: 'PAID', paymentMethod: 'ONLINE', transactionId: paymentId, paymentDate: new Date() },
     });
 
+    // The money lands in the platform's Razorpay account, so the gym is owed all of it.
+    // Dues the gym raised itself carry no commission.
+    await tx.ledgerEntry.createMany({
+      data: [
+        { account: 'MEMBER_PAID', amountPaise: -order.amount, sourceType: 'FEE', sourceId: order.id, gymId: fee.gymId },
+        { account: 'GYM_PAYABLE', amountPaise: order.amount, sourceType: 'FEE', sourceId: order.id, gymId: fee.gymId },
+      ],
+    });
+
     if (fee.membershipId) {
       await tx.membership.update({
         where: { id: fee.membershipId },
@@ -433,6 +442,18 @@ export const refundFeePayment = async (input: {
       notes: fee.notes ? `${fee.notes}\n${refundNote}` : refundNote,
     },
   });
+
+  // Take back what the gym was credited. Fees paid before that credit existed have nothing to reverse.
+  const paidOrder = await prisma.paymentOrder.findFirst({ where: { feeId: fee.id, status: 'PAID' }, select: { id: true } });
+  if (paidOrder && (await prisma.ledgerEntry.count({ where: { sourceType: 'FEE', sourceId: paidOrder.id } }))) {
+    await prisma.ledgerEntry.createMany({
+      data: [
+        { account: 'MEMBER_PAID', amountPaise: refundAmountPaise, sourceType: 'FEE_REFUND', sourceId: refund.id, gymId: fee.gymId },
+        { account: 'GYM_PAYABLE', amountPaise: -refundAmountPaise, sourceType: 'FEE_REFUND', sourceId: refund.id, gymId: fee.gymId },
+      ],
+      skipDuplicates: true,
+    });
+  }
 
   await prisma.paymentOrder.updateMany({
     where: { feeId: fee.id, status: 'PAID' },

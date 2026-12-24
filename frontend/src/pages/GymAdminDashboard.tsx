@@ -37,6 +37,13 @@ import ReviewsTab from './gymadmin/ReviewsTab';
 import ImportMembers from './gymadmin/ImportMembers';
 import AccountingExport from './gymadmin/AccountingExport';
 import ReportDownloads from './gymadmin/ReportDownloads';
+import DietPlans from '../components/DietPlans';
+import WhatsAppLink from '../components/WhatsAppLink';
+import { checkOut } from '../api/staff.api';
+import { freezeMembership, unfreezeMembership } from '../api/booking.api';
+import { errorText } from '../utils/errorText';
+import StaffEditor, { type EditableStaff } from './gymadmin/StaffEditor';
+import StopPlan from './gymadmin/StopPlan';
 import EquipmentService from './gymadmin/EquipmentService';
 import ExportButtons from '../components/ExportButtons';
 import PlanLock from '../components/PlanLock';
@@ -45,8 +52,8 @@ import AccountSettings from './AccountSettings';
 type Plan = { id: string; name: string; description: string | null; duration: number; price: number; isActive: boolean };
 type Member = { id: string; status: string; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; membershipPlan: Plan | null; branch?: { id: string; name: string } | null };
 type WorkoutSlip = { id: string; title: string | null; exercises: string; assignedDate: string; validUntil: string | null; member: { id: string; user: { username: string; email: string } }; trainer: { id: string; user: { username: string } } | null };
-type StaffEntry = { id: string; role: string; specialization: string | null; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; branch?: { id: string; name: string } | null };
-type AttendanceRecord = { id: string; checkIn: string; status: string; member: { user: { username: string } } | null; staff: { user: { username: string } } | null };
+type StaffEntry = { id: string; role: string; specialization: string | null; salary?: number | null; hourlyRate?: number | null; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; branch?: { id: string; name: string } | null };
+type AttendanceRecord = { id: string; checkIn: string; checkOut: string | null; status: string; member: { user: { username: string } } | null; staff: { user: { username: string } } | null };
 type GymStats = { totalMembers: number; activeMembers: number; pendingMembers: number; trainers: number; staff: number; totalRevenue: number; revenueThisMonth: number; pendingFees: number; attendanceToday: number; plans: number; notices: number };
 
 const EQUIPMENT_CONDITION: Record<string, string> = { OPERATIONAL: 'Working', MAINTENANCE: 'Being serviced', DAMAGED: 'Damaged', RETIRED: 'Retired' };
@@ -450,7 +457,26 @@ const GymAdminDashboard = () => {
     },
   });
 
+  const checkOutMut = useMutation({
+    mutationFn: checkOut,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance', branch?.id] }),
+  });
+
+  // ---------- Freeze ----------
+  const [freezeTarget, setFreezeTarget] = useState<any>(null);
+  const [freezeReason, setFreezeReason] = useState('');
+  const freezeMut = useMutation({
+    mutationFn: ({ id, freeze }: { id: string; freeze: boolean }) => (freeze ? freezeMembership(id, freezeReason.trim()) : unfreezeMembership(id)),
+    onSuccess: () => {
+      setFreezeTarget(null);
+      setFreezeReason('');
+      qc.invalidateQueries({ queryKey: ['gymMemberships', branch?.id] });
+      qc.invalidateQueries({ queryKey: ['members', branch?.id] });
+    },
+  });
+
   // ---------- Staff ----------
+  const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [staffForm, setStaffForm] = useState({ username: '', email: '', phone: '', roleType: 'STAFF', roleSpecifics: '', branchId: '' });
   const addStaff = useMutation({
     mutationFn: (data: typeof staffForm) => api.post(`/staff/gym/${branch?.id}`, { ...data, branchId: data.branchId || undefined }),
@@ -563,12 +589,22 @@ const GymAdminDashboard = () => {
         <p className="text-sm text-gray-400 py-3">No {type} yet.</p>
       ) : (
         <div className="divide-y divide-gray-100 dark:divide-white/5">
-          {list.map((s) => (
+          {list.map((s) => editingStaffId === s.id ? (
+            <StaffEditor
+              key={s.id}
+              person={s as EditableStaff}
+              trainer={type === 'trainers'}
+              branches={approvedBranches}
+              onDone={(saved) => { setEditingStaffId(null); if (saved) qc.invalidateQueries({ queryKey: ['staff', branch?.id] }); }}
+            />
+          ) : (
             <div key={s.id} className="py-3 flex items-center justify-between gap-3">
               <div>
                 <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">{s.user.username}</p>
                 <p className="text-xs text-gray-500">{s.user.email} · {type === 'trainers' ? (s.specialization || 'Trainer') : s.role}{s.branch?.name ? ` · ${s.branch.name}` : ''}</p>
               </div>
+              <div className="flex shrink-0 items-center gap-4">
+              <button onClick={() => setEditingStaffId(s.id)} aria-label={`Edit ${s.user.username}`} className="text-xs font-semibold text-[var(--color-primary)] hover:underline">Edit</button>
               <button
                 onClick={() => setConfirmAction({
                   title: 'Remove staff member',
@@ -579,6 +615,7 @@ const GymAdminDashboard = () => {
               >
                 Remove
               </button>
+              </div>
             </div>
           ))}
         </div>
@@ -1402,13 +1439,19 @@ const GymAdminDashboard = () => {
                             {m.isRenewal && <div><span className="text-[10px] font-bold text-blue-500">RENEWAL</span></div>}
                           </div>
                         </div>
-                        <div className="mt-2 flex justify-end">
-                          <button
+                        <div className="mt-2 flex items-center justify-end gap-4">
+                          {m.status === 'FROZEN' ? (
+                            <button onClick={() => freezeMut.mutate({ id: m.id, freeze: false })} disabled={freezeMut.isPending} className="text-xs font-bold text-[var(--color-primary)] hover:underline">Resume</button>
+                          ) : m.status === 'ACTIVE' && new Date(m.startDate).getTime() <= nowMs && new Date(m.endDate).getTime() > nowMs && (
+                            <button onClick={() => { freezeMut.reset(); setFreezeTarget(m); }} className="text-xs font-bold text-[var(--color-muted)] hover:underline">Freeze</button>
+                          )}
+                          <WhatsAppLink phone={m.member?.user?.phone} name={m.member?.user?.username || 'member'} text={`Hi ${m.member?.user?.username ?? ''}, your ${m.plan?.name ?? 'membership'} at ${branch?.name ?? 'the gym'} ends on ${new Date(m.endDate).toLocaleDateString('en-IN')}. Would you like to renew it?`} />
+                          {m.status !== 'FROZEN' && <button
                             onClick={() => { setRenewTarget(m); setRenewPlanId(m.planId || ''); setRenewDiscount(0); }}
                             className="text-xs font-bold text-[var(--color-primary)] hover:underline"
                           >
                             Renew
-                          </button>
+                          </button>}
                         </div>
                       </div>
                     ))}
@@ -1416,6 +1459,23 @@ const GymAdminDashboard = () => {
                 )}
               </div>
             </div>
+
+            {freezeTarget && (
+              <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setFreezeTarget(null)}>
+                <form role="dialog" aria-modal="true" aria-labelledby="freeze-title" className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6 w-full max-w-md space-y-4" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); freezeMut.mutate({ id: freezeTarget.id, freeze: true }); }}>
+                  <h3 id="freeze-title" className="font-bold text-lg dark:text-white">Freeze {freezeTarget.member?.user?.username}'s membership?</h3>
+                  <p className="text-sm text-[var(--color-muted)]">They can't check in or book while it is frozen. When you resume it, the paused days are added to the end date.</p>
+                  <label className="block text-sm font-semibold">Reason (optional)
+                    <input autoFocus className="input-field mt-1.5" maxLength={200} placeholder="Travelling, injury" value={freezeReason} onChange={(e) => setFreezeReason(e.target.value)} />
+                  </label>
+                  {freezeMut.isError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorText(freezeMut.error)}</p>}
+                  <div className="flex gap-2">
+                    <button type="submit" className="btn-primary flex-1 justify-center" disabled={freezeMut.isPending}>{freezeMut.isPending ? 'Freezing…' : 'Freeze'}</button>
+                    <button type="button" className="btn-outline px-5" onClick={() => setFreezeTarget(null)}>Cancel</button>
+                  </div>
+                </form>
+              </div>
+            )}
 
             {renewTarget && (
               <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setRenewTarget(null)}>
@@ -1655,6 +1715,7 @@ const GymAdminDashboard = () => {
                                     <CheckCircle className="w-3.5 h-3.5" /> Mark Paid
                                   </button>
                                 )}
+                                {f.status !== 'PAID' && <WhatsAppLink phone={f.member?.user?.phone} name={f.member?.user?.username || 'member'} text={`Hi ${f.member?.user?.username ?? ''}, a fee of ₹${f.amount.toLocaleString('en-IN')} at ${branch?.name ?? 'the gym'} is due on ${new Date(f.dueDate).toLocaleDateString('en-IN')}. You can pay at the desk or from your Kavach account.`} />}
                                 <button
                                   onClick={() => downloadFile(`/fees/${f.id}/receipt`, `receipt-${f.id.slice(0, 8)}.pdf`)}
                                   className="inline-flex items-center gap-1 text-[var(--color-primary)] font-semibold text-xs hover:underline"
@@ -1810,6 +1871,7 @@ const GymAdminDashboard = () => {
                           ))}
                         </div>
                       )}
+                      <StopPlan subscription={subscription} />
                     </div>
                   );
                 })()}
@@ -2035,9 +2097,11 @@ const GymAdminDashboard = () => {
                           <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">
                             {a.member?.user?.username || a.staff?.user?.username || 'Unknown'}
                           </p>
-                          <p className="text-xs text-gray-500">{a.member ? 'Member' : 'Staff'} · {new Date(a.checkIn).toLocaleString('en-IN')}</p>
+                          <p className="text-xs text-gray-500">{a.member ? 'Member' : 'Staff'} · {new Date(a.checkIn).toLocaleString('en-IN')}{a.checkOut ? ` to ${new Date(a.checkOut).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}</p>
                         </div>
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700">{a.status}</span>
+                        {a.checkOut
+                          ? <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300">Left</span>
+                          : <button onClick={() => checkOutMut.mutate(a.id)} disabled={checkOutMut.isPending} aria-label={`Check out ${a.member?.user?.username || a.staff?.user?.username || 'this person'}`} className="btn-outline px-3 py-1.5 text-xs">Check out</button>}
                       </div>
                     ))}
                   </div>
@@ -2159,6 +2223,7 @@ const GymAdminDashboard = () => {
                         </td>
                         <td data-label="Actions" className="px-6 py-4">
                           <div className="flex items-center gap-2">
+                            <WhatsAppLink phone={e.phone} name={e.name} text={`Hi ${e.name}, thanks for asking about ${branch?.name ?? 'our gym'}. When would you like to visit?`} />
                             {e.status !== 'CONVERTED' && (
                               <button
                                 onClick={() => updateEnquiry.mutate({ id: e.id, status: 'CONVERTED' })}
@@ -2644,6 +2709,7 @@ const GymAdminDashboard = () => {
         )}
 
         {/* Business Ops: ERP modules */}
+        {activeTab === 'workouts' && branch?.id && hasFeature('workout-slips') && <div className="mt-6"><DietPlans gymId={branch.id} members={members} /></div>}
         {activeTab === 'inventory' && branch?.id && <InventoryTab gymId={branch.id} />}
         {activeTab === 'expenses' && branch?.id && <ExpensesTab gymId={branch.id} />}
         {activeTab === 'classes' && branch?.id && <ClassesTab gymId={branch.id} />}

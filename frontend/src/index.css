@@ -137,6 +137,10 @@
 main:has(.under-nav) {
   padding-top: 0;
 }
+/* An announcement stays below the navbar on those pages too. */
+main:has(.under-nav) > .site-notice {
+  margin-top: var(--nav-height);
+}
 
 /* Components */
 @layer components {

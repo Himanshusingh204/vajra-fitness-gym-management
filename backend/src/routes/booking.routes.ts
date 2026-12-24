@@ -1,10 +1,10 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { listTrainers, createBooking, getMyBookings, getTrainerBookings, getGymBookings, updateBookingStatus, getAvailableSlots, rescheduleBooking } from '../controllers/booking.controller';
+import { listTrainers, createBooking, getMyBookings, getTrainerBookings, getGymBookings, updateBookingStatus, getAvailableSlots, rescheduleBooking, getMyAvailability, setMyAvailability } from '../controllers/booking.controller';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { requireFeature } from '../middlewares/subscription.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { publicWriteLimiter, readLimiter, userWriteLimiter } from '../middlewares/rateLimit.middleware';
-import { createBookingSchema, updateBookingSchema, rescheduleBookingSchema, slotsQuery, idParams, gymIdParams, dateRangeQuery, statusQuery, z } from '../utils/validators';
+import { createBookingSchema, updateBookingSchema, rescheduleBookingSchema, slotsQuery, availabilitySchema, idParams, gymIdParams, dateRangeQuery, statusQuery, z } from '../utils/validators';
 
 const router = Router();
 router.use(readLimiter);
@@ -25,6 +25,9 @@ router.patch('/:id', authenticate, userWriteLimiter, validate(idParams, ['params
 
 // Trainer routes
 router.get('/trainer/my', authenticate, authorize(['TRAINER']), validate(dateRangeQuery, ['query']), validate(statusQuery, ['query']), wrap(getTrainerBookings));
+
+router.get('/availability', authenticate, authorize(['TRAINER']), wrap(getMyAvailability));
+router.put('/availability', authenticate, authorize(['TRAINER']), userWriteLimiter, validate(availabilitySchema), wrap(setMyAvailability));
 
 // Gym Admin routes
 router.get('/gym/:gymId', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(gymIdParams, ['params']), validate(dateRangeQuery, ['query']), validate(statusQuery, ['query']), wrap(getGymBookings));

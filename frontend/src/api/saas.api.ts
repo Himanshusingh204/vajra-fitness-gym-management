@@ -59,6 +59,8 @@ export interface SubscriptionSummary {
   };
   startDate?: string;
   endDate?: string;
+  /** The owner asked to stop; the plan still runs to endDate. */
+  cancelAtPeriodEnd?: boolean;
   isReadonly: boolean;
 }
 
@@ -135,3 +137,6 @@ export const getAllSubscriptions = async () => {
   const response = await api.get<AdminSubscription[]>('/saas/subscriptions');
   return response.data;
 };
+
+export const setPlanStop = async (stop: boolean, reason?: string) =>
+  (await api.post<SubscriptionSummary>(`/saas/my-subscription/${stop ? 'cancel' : 'resume'}`, stop ? { reason } : undefined)).data;

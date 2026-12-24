@@ -22,6 +22,11 @@ import {
   deleteSiteContent,
   getSupportTickets,
   updateSupportTicket,
+  replyToSupportTicket,
+  getAllBookings,
+  getCommission,
+  setCommission,
+  removeGymCommission,
   getAuditLogs,
   setUserActive,
   deleteUserAccount,
@@ -38,7 +43,7 @@ import { listRefunds } from '../services/refund.service';
 import { listPayouts, setPayoutAccount } from '../services/payout.service';
 import { prisma } from '../utils/prisma';
 import { validate } from '../middlewares/validate.middleware';
-import { userStatusSchema, faqSchema, updateFaqSchema, testimonialSchema, updateTestimonialSchema, siteContentSchema, updateSiteContentSchema, ticketAdminSchema, gymUpdateSchema, gymIdParams, userIdParams, idParams, faqIdParams, testimonialIdParams } from '../utils/validators';
+import { userStatusSchema, faqSchema, updateFaqSchema, testimonialSchema, updateTestimonialSchema, siteContentSchema, updateSiteContentSchema, ticketAdminSchema, ticketReplySchema, commissionSchema, gymUpdateSchema, gymIdParams, userIdParams, idParams, faqIdParams, testimonialIdParams } from '../utils/validators';
 
 const router = Router();
 
@@ -95,6 +100,11 @@ router.put('/users/:id/status', validate(userIdParams, ['params']), validate(use
 router.delete('/users/:id', validate(userIdParams, ['params']), asyncHandler(deleteUserAccount));
 router.get('/support/tickets', asyncHandler(getSupportTickets));
 router.put('/support/tickets/:id', validate(idParams, ['params']), validate(ticketAdminSchema), asyncHandler(updateSupportTicket));
+router.post('/support/tickets/:id/messages', validate(idParams, ['params']), validate(ticketReplySchema), asyncHandler(replyToSupportTicket));
+router.get('/bookings', asyncHandler(getAllBookings));
+router.get('/commission', asyncHandler(getCommission));
+router.put('/commission', validate(commissionSchema), asyncHandler(setCommission));
+router.delete('/commission/:gymId', validate(gymIdParams, ['params']), asyncHandler(removeGymCommission));
 router.get('/audit-logs', asyncHandler(getAuditLogs));
 
 router.get('/cms/faqs', asyncHandler(getFaqs));

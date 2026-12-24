@@ -35,7 +35,8 @@ model User {
   bookingsAsMember  Booking[]       @relation("MemberBookings")
   bookingsAsTrainer Booking[]       @relation("TrainerBookings")
   progressLogs      ProgressLog[]
-  nutritionPlans    NutritionPlan[]
+  nutritionPlans    NutritionPlan[] @relation("NutritionOwner")
+  dietsAssigned     NutritionPlan[] @relation("NutritionAuthor")
 
   notifications       Notification[]
   pushTokens          PushToken[]
@@ -53,6 +54,8 @@ model User {
   trainerInvites    TrainerInvite[]
   orders            Order[]
   profile           UserProfile?
+  security          UserSecurity?
+  ticketMessages    TicketMessage[]
 
   @@index([email])
 }
@@ -126,6 +129,7 @@ model Gym {
   attendances     Attendance[]
   notices         Notice[]
   reminders       GymReminder[]
+  nutritionPlans  NutritionPlan[]
   reviews         GymReview[]
   savedBy         SavedGym[]
   Enquiry         Enquiry[]
@@ -661,6 +665,7 @@ model GymReminder {
   audience       String // ALL, EXPIRING, FEES_DUE, SELECTED
   memberIds      String[]  @default([])
   sendEmail      Boolean   @default(false)
+  sendWhatsApp   Boolean   @default(false)
   status         String    @default("SCHEDULED") // SCHEDULED, SENT, CANCELLED
   sendAt         DateTime
   sentAt         DateTime?
@@ -802,6 +807,8 @@ model GymSubscription {
   trialEndsAt        DateTime?
   gracePeriodEnd     DateTime?
   autoRenew          Boolean   @default(false)
+  // The owner asked to stop: the plan runs to endDate and nobody chases them to renew.
+  cancelAtPeriodEnd  Boolean   @default(false)
   cancelledAt        DateTime?
   cancellationReason String?
   createdAt          DateTime  @default(now())
@@ -1015,6 +1022,8 @@ model SupportTicket {
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  messages TicketMessage[]
 }
 
 // =====================================================================
@@ -1103,9 +1112,16 @@ model NutritionPlan {
   updatedAt DateTime @updatedAt
 
   userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation("NutritionOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  // Set when a trainer or the gym wrote the plan for the member.
+  assignedById String?
+  assignedBy   User?   @relation("NutritionAuthor", fields: [assignedById], references: [id], onDelete: SetNull)
+  gymId        String?
+  gym          Gym?    @relation(fields: [gymId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([gymId])
 }
 
 // =====================================================================
@@ -1530,4 +1546,33 @@ model Facility {
   name      String   @unique
   icon      String?
   createdAt DateTime @default(now())
+}
+
+model TicketMessage {
+  id        String   @id @default(uuid())
+  body      String
+  fromTeam  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  ticketId String
+  ticket   SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  userId   String?
+  user     User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+}
+
+// Kept apart from User so these fields never travel with a user row by accident.
+model UserSecurity {
+  emailVerifiedAt     DateTime?
+  emailTokenHash      String?   @unique
+  emailTokenExpiresAt DateTime?
+  totpSecret          String? // encrypted
+  totpEnabledAt       DateTime?
+  totpLastStep        Int       @default(0)
+  recoveryCodes       String[]  @default([]) // hashed
+  updatedAt           DateTime  @updatedAt
+
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

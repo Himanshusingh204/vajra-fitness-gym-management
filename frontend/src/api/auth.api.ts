@@ -45,6 +45,9 @@ export interface MyAccount {
   trainerStatus?: string;
   gym: { id: string; name: string } | null;
   pendingEmail: string | null;
+  emailVerified: boolean;
+  /** False until the site can send email, so nobody is asked for something they can't do. */
+  canVerifyEmail: boolean;
 }
 
 export type AccountUpdate = {
@@ -74,3 +77,15 @@ export const acceptTrainerInvite = async (token: string, name: string, password:
 
 export const deleteAccount = async (password: string): Promise<{ status: 'DELETED' | 'REQUESTED'; message: string }> =>
   (await api.post('/auth/delete-account', { password })).data;
+
+export const verifyEmail = async (token: string) => (await api.post<{ message: string }>('/auth/verify-email', { token })).data;
+
+export const resendVerification = async () => (await api.post<{ message: string }>('/auth/verify-email/send')).data;
+
+export const getTwoFactor = async () => (await api.get<{ enabled: boolean; recoveryCodesLeft: number }>('/auth/2fa')).data;
+
+export const setupTwoFactor = async (password: string) => (await api.post<{ secret: string; otpauthUrl: string }>('/auth/2fa/setup', { password })).data;
+
+export const enableTwoFactor = async (code: string) => (await api.post<{ recoveryCodes: string[] }>('/auth/2fa/enable', { code })).data;
+
+export const disableTwoFactor = async (password: string, code: string) => (await api.post('/auth/2fa/disable', { password, code })).data;

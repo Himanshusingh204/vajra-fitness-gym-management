@@ -2,6 +2,9 @@ import { Request, Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { logAudit } from '../utils/audit';
 import { prisma } from '../utils/prisma';
+import { ticketReplyEmail } from '../utils/email';
+import { enqueueJob } from '../jobs/queue';
+import { DEFAULT_COMMISSION_BPS } from '../services/commission';
 import { createNotification } from '../services/notification.service';
 import { decideRequest, ApprovalError, registrationKey } from '../services/approval.service';
 import { redis, isRedisAvailable } from '../utils/redis';
@@ -715,7 +718,10 @@ export const deleteSiteContent = async (req: AuthRequest, res: Response) => {
 export const getSupportTickets = async (_req: Request, res: Response) => {
   try {
     const tickets = await prisma.supportTicket.findMany({
-      include: { user: { select: { username: true, email: true, role: true } } },
+      include: {
+        user: { select: { username: true, email: true, role: true } },
+        messages: { select: { id: true, body: true, fromTeam: true, createdAt: true }, orderBy: { createdAt: 'asc' } },
+      },
       orderBy: { createdAt: 'desc' },
       take: 500,
     });
@@ -949,4 +955,89 @@ export const decideApproval = async (req: AuthRequest, res: Response) => {
     if (err instanceof ApprovalError) return res.status(err.status).json({ error: err.message, code: err.code });
     throw err;
   }
+};
+
+export const replyToSupportTicket = async (req: AuthRequest, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
+  const id = req.params.id as string;
+  const body = req.body.body as string;
+  const ticket = await prisma.supportTicket.findUnique({ where: { id }, include: { user: { select: { id: true, email: true } } } });
+  if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+  const [message] = await prisma.$transaction([
+    prisma.ticketMessage.create({ data: { ticketId: id, userId: req.user!.userId, body, fromTeam: true }, select: { id: true, body: true, fromTeam: true, createdAt: true } }),
+    prisma.supportTicket.update({ where: { id }, data: { status: 'IN_PROGRESS' } }),
+  ]);
+  await createNotification({ userId: ticket.user.id, type: 'INFO', title: 'Support replied', message: `Re: ${ticket.subject}. ${body.slice(0, 140)}`, link: '/help' });
+  await enqueueJob('EMAIL', { to: ticket.user.email, ...ticketReplyEmail(ticket.subject, body) });
+  await auditAdmin(req, 'SUPPORT_TICKET_REPLIED', 'SupportTicket', id);
+  res.status(201).json(message);
+};
+
+// ---------------- Bookings across every gym ----------------
+export const getAllBookings = async (req: AuthRequest, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
+  const gymId = typeof req.query.gymId === 'string' && req.query.gymId ? req.query.gymId : undefined;
+  const [sessions, classes] = await Promise.all([
+    prisma.booking.findMany({
+      where: gymId ? { gymId } : {},
+      select: { id: true, date: true, time: true, status: true, createdAt: true, user: { select: { username: true } }, trainer: { select: { username: true } }, gym: { select: { id: true, name: true } } },
+      orderBy: [{ date: 'desc' }, { time: 'desc' }],
+      take: 500,
+    }),
+    prisma.classBooking.findMany({
+      where: gymId ? { gymClass: { gymId } } : {},
+      select: { id: true, status: true, createdAt: true, member: { select: { user: { select: { username: true } } } }, gymClass: { select: { name: true, dayOfWeek: true, startTime: true, gym: { select: { id: true, name: true } } } } },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+    }),
+  ]);
+  res.json([
+    ...sessions.map((b) => ({ id: b.id, kind: 'SESSION', member: b.user.username, what: `With ${b.trainer.username}`, when: `${b.date} ${b.time}`, status: b.status, gym: b.gym, createdAt: b.createdAt })),
+    ...classes.map((b) => ({
+      id: b.id,
+      kind: 'CLASS',
+      member: b.member.user.username,
+      what: b.gymClass.name,
+      when: [b.gymClass.dayOfWeek, b.gymClass.startTime].filter(Boolean).join(' '),
+      status: b.status,
+      gym: b.gymClass.gym,
+      createdAt: b.createdAt,
+    })),
+  ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()));
+};
+
+// ---------------- Commission on plans sold online ----------------
+export const getCommission = async (req: AuthRequest, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
+  const rules = await prisma.commissionRule.findMany({ include: { gym: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' } });
+  const standard = rules.find((r) => r.gymId === null);
+  res.json({
+    defaultPercent: (standard?.percentBps ?? DEFAULT_COMMISSION_BPS) / 100,
+    gyms: rules.flatMap((r) => (r.gym ? [{ gymId: r.gym.id, name: r.gym.name, percent: r.percentBps / 100 }] : [])),
+  });
+};
+
+// Applies to orders placed from now on; an order keeps the rate it was made with.
+export const setCommission = async (req: AuthRequest, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
+  const { gymId, percent } = req.body as { gymId: string | null; percent: number };
+  const percentBps = Math.round(percent * 100);
+  if (gymId) {
+    if (!(await prisma.gym.count({ where: { id: gymId } }))) return res.status(404).json({ error: 'Gym not found' });
+    await prisma.commissionRule.upsert({ where: { gymId }, create: { gymId, percentBps }, update: { percentBps } });
+  } else {
+    // NULLs are never equal to the unique index, so the standard row is found by hand.
+    const { count } = await prisma.commissionRule.updateMany({ where: { gymId: null }, data: { percentBps } });
+    if (!count) await prisma.commissionRule.create({ data: { gymId: null, percentBps } });
+  }
+  await auditAdmin(req, 'COMMISSION_CHANGED', 'CommissionRule', gymId ?? 'standard');
+  return getCommission(req, res);
+};
+
+export const removeGymCommission = async (req: AuthRequest, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
+  const gymId = req.params.gymId as string;
+  await prisma.commissionRule.deleteMany({ where: { gymId } });
+  await auditAdmin(req, 'COMMISSION_RESET', 'CommissionRule', gymId);
+  return getCommission(req, res);
 };

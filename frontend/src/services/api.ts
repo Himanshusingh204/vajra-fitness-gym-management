@@ -93,7 +93,9 @@ api.interceptors.response.use(
       // Do not pop up error notifications for expected 401s during background session checks
       // A member who has not joined a gym has no profile there; the dashboard handles it.
       const noGymYet = err.response?.status === 404 && original?.url === '/members/my-profile';
-      if (!noGymYet && !(err.response?.status === 401 && isSilentAuthCheck)) {
+      // The sign-in form asks for the second step itself.
+      const secondStep = err.response?.data?.code === 'TWO_FACTOR_REQUIRED';
+      if (!noGymYet && !secondStep && !(err.response?.status === 401 && isSilentAuthCheck)) {
         // No HTTP response means a network-level failure (backend down, CORS, offline).
         const message = isDbDown(err)
           ? DB_DOWN_MESSAGE

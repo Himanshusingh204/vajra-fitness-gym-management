@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { Fragment, useState } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Building2, CheckCircle, Clock, Plus, Pencil, Trash2, Mail, FileText, Star, XCircle, Diamond, CreditCard, DollarSign, AlertTriangle, Archive, Pin, Tag, FileCode, CalendarDays, Users, Dumbbell, UserCog } from 'lucide-react';
+import { Building2, CheckCircle, Clock, Plus, Pencil, Trash2, Mail, FileText, Star, XCircle, Diamond, CreditCard, DollarSign, AlertTriangle, Archive, Pin, Tag, FileCode, Users, Dumbbell, UserCog } from 'lucide-react';
 import api, { downloadFile } from '../services/api';
 import { getPendingBranches, approveBranch, rejectBranch, type PendingBranch } from '../api/branch.api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -11,6 +11,9 @@ import WebsiteRequestsPanel from './superadmin/WebsiteRequestsPanel';
 import ChangeRequestsPanel from './superadmin/ChangeRequestsPanel';
 import SystemStatus from './superadmin/SystemStatus';
 import FinancePanel from './superadmin/FinancePanel';
+import BookingsPanel from './superadmin/BookingsPanel';
+import TicketThread, { type TicketMessage } from '../components/TicketThread';
+import { SITE_CONTENT_KEYS, type SiteContentKey } from '../hooks/useSiteContent';
 import AccountSettings from './AccountSettings';
 import PanelEmpty from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
@@ -91,6 +94,7 @@ type Ticket = {
   status: string;
   createdAt: string;
   user?: { username: string; email: string } | null;
+  messages: TicketMessage[];
 };
 
 type AuditLog = {
@@ -469,6 +473,16 @@ const SuperAdminDashboard = () => {
     mutationFn: ({ id, status }: { id: string; status: string }) => api.patch(`/saas/subscriptions/${id}`, { status }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['analytics'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); },
   });
+
+  const changePlan = useMutation({
+    mutationFn: ({ sub, planId }: { sub: Subscription; planId: string }) => {
+      const next = saasPlans.find((p) => p.id === planId);
+      const up = (next?.monthlyPrice ?? 0) >= sub.plan.monthlyPrice;
+      return api.post(`/saas/${up ? 'upgrade' : 'downgrade'}`, { gymId: sub.gym.id, planId });
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['saas-subscriptions'] }); qc.invalidateQueries({ queryKey: ['admin-audit'] }); },
+  });
+  const [openTicket, setOpenTicket] = useState<string | null>(null);
 
   const users = usersData ?? [];
   const roleFilter = usersTable.state.filters.role ?? 'ALL';
@@ -1052,7 +1066,7 @@ const SuperAdminDashboard = () => {
 
         {activeTab === 'bookings' && (
           <Panel title="Bookings">
-            <PanelEmpty icon={<CalendarDays className="h-8 w-8" />} title="Cross-gym bookings arrive in a later phase" hint="Each gym's PT and class bookings are in its owner console for now. A platform-wide view comes with marketplace orders." />
+            <div className="p-6"><BookingsPanel /></div>
           </Panel>
         )}
 
@@ -1321,26 +1335,26 @@ const SuperAdminDashboard = () => {
             <Panel title="Site Content" action={<span className="text-xs font-semibold text-gray-400">{siteContent.length} entries</span>}>
               <div className="p-6 border-b border-[var(--color-border)] bg-gray-50/60 dark:bg-white/[0.03]">
                 <form
-                  className="grid md:grid-cols-[0.8fr_1.4fr_0.6fr_auto] gap-3 items-start"
+                  className="grid md:grid-cols-[0.8fr_1.6fr_auto] gap-3 items-start"
                   onSubmit={(e) => { e.preventDefault(); createSiteContent.mutate(siteContentForm); }}
                 >
-                  <input className="input-field" aria-label="Site content key" placeholder="Key" value={siteContentForm.key} onChange={(e) => setSiteContentForm({ ...siteContentForm, key: e.target.value })} required />
+                  <select className="input-field" aria-label="What to change" value={siteContentForm.key} onChange={(e) => setSiteContentForm({ ...siteContentForm, key: e.target.value })} required>
+                    <option value="">What to change…</option>
+                    {Object.entries(SITE_CONTENT_KEYS).filter(([key]) => !siteContent.some((c) => c.key === key)).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                  </select>
                   <textarea className="input-field" rows={1} aria-label="Site content value" placeholder="Value" value={siteContentForm.value} onChange={(e) => setSiteContentForm({ ...siteContentForm, value: e.target.value })} required />
-                  <input className="input-field" aria-label="Site content section" placeholder="Section" value={siteContentForm.section} onChange={(e) => setSiteContentForm({ ...siteContentForm, section: e.target.value })} />
                   <button type="submit" className="btn-primary justify-center" disabled={createSiteContent.isPending}><Plus className="w-4 h-4" /> Add</button>
                 </form>
               </div>
               {siteContentLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : siteContent.length === 0 ? (
-                <EmptyState text="No site content entries yet. Add your first one above." />
+                <EmptyState text="Nothing changed yet. The pages show their own text until you add something." />
               ) : (
                 <div className="divide-y divide-gray-100 dark:divide-white/5">
                   {siteContent.map((c) => (
                     <div key={c.id} className="px-6 py-4 flex items-start justify-between gap-4">
                       {editingSiteContent?.id === c.id ? (
-                        <div className="flex-1 grid md:grid-cols-[0.8fr_1.4fr_0.6fr_auto] gap-3 items-start">
-                          <input className="input-field text-sm" aria-label="Site content key" defaultValue={c.key} onChange={(e) => setEditingSiteContent({ ...editingSiteContent, key: e.target.value })} />
+                        <div className="flex-1 grid md:grid-cols-[1fr_auto] gap-3 items-start">
                           <textarea className="input-field text-sm" rows={1} aria-label="Site content value" defaultValue={c.value} onChange={(e) => setEditingSiteContent({ ...editingSiteContent, value: e.target.value })} />
-                          <input className="input-field text-sm" aria-label="Site content section" defaultValue={c.section ?? ''} onChange={(e) => setEditingSiteContent({ ...editingSiteContent, section: e.target.value })} />
                           <div className="flex gap-2">
                             <button onClick={() => updateSiteContent.mutate(editingSiteContent)} className="btn-primary text-sm px-4 py-2">Save</button>
                             <button onClick={() => setEditingSiteContent(null)} className="btn-outline text-sm px-4 py-2">Cancel</button>
@@ -1350,7 +1364,7 @@ const SuperAdminDashboard = () => {
                         <>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <p className="font-mono text-sm font-semibold text-[var(--color-deepgray)] dark:text-white">{c.key}</p>
+                              <p className="text-sm font-semibold text-[var(--color-deepgray)] dark:text-white">{SITE_CONTENT_KEYS[c.key as SiteContentKey] ?? `${c.key} (not used on the site)`}</p>
                               {c.section && (
                                 <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)]"><FileCode className="w-3 h-3" /> {c.section}</span>
                               )}
@@ -1406,7 +1420,8 @@ const SuperAdminDashboard = () => {
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                     {tickets.map((t) => (
-                      <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                      <Fragment key={t.id}>
+                      <tr className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                         <td data-label="From" className="px-6 py-4">
                           <p className="font-semibold text-[var(--color-deepgray)] dark:text-white">{t.user?.username}</p>
                           <p className="text-xs text-gray-500">{t.user?.email}</p>
@@ -1420,6 +1435,7 @@ const SuperAdminDashboard = () => {
                         <td data-label="Created" className="px-6 py-4 text-gray-500 dark:text-gray-400">{new Date(t.createdAt).toLocaleDateString('en-IN')}</td>
                         <td data-label="Actions" className="px-6 py-4">
                           <div className="flex gap-1.5 flex-wrap">
+                            <button type="button" aria-expanded={openTicket === t.id} onClick={() => setOpenTicket(openTicket === t.id ? null : t.id)} className="rounded-lg bg-[var(--color-primary)] px-2.5 py-1 text-xs font-semibold text-white">{openTicket === t.id ? 'Close' : 'Open'}</button>
                             {['IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((s) => (
                               <button
                                 key={s}
@@ -1437,6 +1453,8 @@ const SuperAdminDashboard = () => {
                           </div>
                         </td>
                       </tr>
+                      {openTicket === t.id && <tr><td colSpan={6} className="px-6 pb-6"><TicketThread ticket={t} team /></td></tr>}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -1633,6 +1651,27 @@ const SuperAdminDashboard = () => {
                               <option value="" disabled>Extend by…</option>
                               {[7, 14, 30, 90, 365].map((d) => <option key={d} value={d}>{d} days</option>)}
                             </select>
+                            {['ACTIVE', 'TRIAL'].includes(s.status) && (
+                              <select
+                                aria-label={`Move ${s.gym.name} to another plan`}
+                                value=""
+                                disabled={changePlan.isPending}
+                                onChange={(e) => {
+                                  const planId = e.target.value;
+                                  const next = saasPlans.find((p) => p.id === planId);
+                                  setConfirmAction({
+                                    title: `Move ${s.gym.name} to ${next?.name}?`,
+                                    message: 'The new plan starts now and runs for 30 days, or until their current end date if that is later. The gym is told.',
+                                    confirmLabel: 'Move plan',
+                                    onConfirm: () => { changePlan.mutate({ sub: s, planId }); setConfirmAction(null); },
+                                  });
+                                }}
+                                className="input-field mt-2 py-1.5! text-xs bg-white! dark:bg-[#1a1a1a]!"
+                              >
+                                <option value="" disabled>Change plan…</option>
+                                {saasPlans.filter((p) => p.isActive && p.id !== s.plan.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                              </select>
+                            )}
                           </td>
                           <td data-label="Invoice" className="px-6 py-4">
                             {s.amount > 0 ? (

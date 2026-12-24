@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Reveal } from '../components/Reveal';
 import { Counter } from '../components/Counter';
+import { useSiteContent } from '../hooks/useSiteContent';
 import { usePageMeta } from '../hooks/usePageMeta';
 import api from '../services/api';
 import { getPublicStats, type PublicStats } from '../api/content.api';
@@ -36,8 +37,8 @@ const FEATURES = [
     icon: Users,
   },
   {
-    title: 'Workout & Diet Slips',
-    description: 'Assign personalized routines directly to your members\' app in a few clicks.',
+    title: 'Workout and diet plans',
+    description: 'Trainers write workouts and diet plans that members open in their app.',
     icon: Dumbbell,
   },
   {
@@ -134,6 +135,8 @@ const HomePage = () => {
     return () => { active = false; };
   }, []);
 
+  const content = useSiteContent();
+  const heroTitle = content('hero_title');
   const highlightPlanId = plans.find((p) => p.code === 'PROFESSIONAL')?.id
     ?? plans[Math.floor(plans.length / 2)]?.id;
 
@@ -159,15 +162,14 @@ const HomePage = () => {
             </Reveal>
             <Reveal delay={100}>
               <h1 className="display mt-6 text-4xl sm:text-6xl md:text-7xl leading-[1.02]">
-                Run Your Gym.<br />
-                <span className="text-[var(--color-primary)]">Skip the Spreadsheets.</span>
+                {heroTitle || <>Run Your Gym.<br />
+                <span className="text-[var(--color-primary)]">Skip the Spreadsheets.</span></>}
               </h1>
             </Reveal>
 
             <Reveal delay={220}>
               <p className="mt-7 text-lg md:text-xl text-[var(--color-muted)] max-w-xl mx-auto leading-relaxed">
-                Manage members, automate fee reminders, assign workout slips, and track attendance
-                from one dashboard.
+                {content('hero_subtitle') || 'Manage members, automate fee reminders, assign workout slips, and track attendance from one dashboard.'}
               </p>
             </Reveal>
 

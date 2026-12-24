@@ -3,10 +3,11 @@ import {
   getProducts, createProduct, updateProduct, deleteProduct,
   getCategories, createCategory,
   createSale, getSales,
+  getSuppliers, createSupplier, updateSupplier, deleteSupplier,
 } from '../controllers/inventory.controller';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { gymIdParams, productIdParams } from '../utils/validators';
+import { gymIdParams, idParams, productIdParams, supplierSchema } from '../utils/validators';
 import { z } from 'zod';
 
 const router = Router();
@@ -56,6 +57,12 @@ router.delete('/products/:id', validate(productIdParams, ['params']), asyncHandl
 // Categories
 router.get('/gym/:gymId/categories', validate(gymIdParams, ['params']), asyncHandler(getCategories));
 router.post('/gym/:gymId/categories', validate(gymIdParams, ['params']), validate(categorySchema), asyncHandler(createCategory));
+
+// Suppliers
+router.get('/gym/:gymId/suppliers', validate(gymIdParams, ['params']), asyncHandler(getSuppliers));
+router.post('/gym/:gymId/suppliers', validate(gymIdParams, ['params']), validate(supplierSchema), asyncHandler(createSupplier));
+router.put('/suppliers/:id', validate(idParams, ['params']), validate(supplierSchema.partial()), asyncHandler(updateSupplier));
+router.delete('/suppliers/:id', validate(idParams, ['params']), asyncHandler(deleteSupplier));
 
 // POS: Sales
 router.get('/gym/:gymId/sales', validate(gymIdParams, ['params']), asyncHandler(getSales));

@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { changePassword, deleteAccount, forgotPassword, getMyAccount, requestEmailChange } from '../api/auth.api';
+import { changePassword, deleteAccount, forgotPassword, getMyAccount, requestEmailChange, resendVerification } from '../api/auth.api';
 import { useAuthStore } from '../store/useAuthStore';
 import PersonalDetailsForm, { Card, Field } from './account/PersonalDetailsForm';
+import TwoFactor from './account/TwoFactor';
 import { errorText } from '../utils/errorText';
 
 const linkButton = 'min-h-11 shrink-0 text-sm font-bold text-[var(--color-primary)] hover:underline';
@@ -108,11 +109,22 @@ function DeleteForm({ isOwner }: { isOwner: boolean }) {
   );
 }
 
+function ConfirmEmail() {
+  const send = useMutation({ mutationFn: resendVerification });
+  if (send.isSuccess) return <span role="status" className="block text-[var(--color-charcoal)]">{send.data.message}</span>;
+  return (
+    <span className="block">
+      Not confirmed yet.{' '}
+      <button type="button" className="font-bold text-[var(--color-primary)] hover:underline" disabled={send.isPending} onClick={() => send.mutate()}>{send.isPending ? 'Sending…' : 'Send me a link'}</button>
+    </span>
+  );
+}
+
 const AccountSettings = () => {
   const user = useAuthStore((s) => s.user);
   const { data: account } = useQuery({ queryKey: ['my-account'], queryFn: getMyAccount });
-  const [open, setOpen] = useState<'email' | 'password' | 'delete' | null>(null);
-  const toggle = (row: 'email' | 'password' | 'delete') => () => setOpen(open === row ? null : row);
+  const [open, setOpen] = useState<'email' | 'password' | 'twoStep' | 'delete' | null>(null);
+  const toggle = (row: 'email' | 'password' | 'twoStep' | 'delete') => () => setOpen(open === row ? null : row);
   const email = account?.email ?? user?.email ?? '';
 
   return (
@@ -122,7 +134,7 @@ const AccountSettings = () => {
       <Card title="Login and security">
         <Row
           title="Email"
-          value={<>{email}{account?.pendingEmail && <span role="status" className="block text-[var(--color-charcoal)]">Waiting for approval: {account.pendingEmail}</span>}</>}
+          value={<>{email}{account?.pendingEmail && <span role="status" className="block text-[var(--color-charcoal)]">Waiting for approval: {account.pendingEmail}</span>}{account?.canVerifyEmail && !account.emailVerified && <ConfirmEmail />}</>}
           action="Change" open={open === 'email'} onToggle={toggle('email')}
         >
           <EmailForm onSent={() => setOpen(null)} />
@@ -130,6 +142,11 @@ const AccountSettings = () => {
         <Row title="Password" value="Change it, or reset it by email" action="Change" open={open === 'password'} onToggle={toggle('password')}>
           <PasswordForm email={email} />
         </Row>
+        {user?.role === 'SUPER_ADMIN' && (
+          <Row title="Two-step sign in" value="A code from your phone after your password" action="Manage" open={open === 'twoStep'} onToggle={toggle('twoStep')}>
+            <TwoFactor />
+          </Row>
+        )}
         {user?.role !== 'SUPER_ADMIN' && (
           <Row title="Delete account" value={user?.role === 'GYM_ADMIN' ? 'Ask our team to close it' : 'Close your account for good'} action="Delete" open={open === 'delete'} onToggle={toggle('delete')}>
             <DeleteForm isOwner={user?.role === 'GYM_ADMIN'} />

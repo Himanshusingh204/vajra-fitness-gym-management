@@ -312,3 +312,38 @@ export const getSales = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ error: 'Failed to fetch sales' });
   }
 };
+
+export const getSuppliers = async (req: AuthRequest, res: Response) => {
+  const gymId = req.params.gymId as string;
+  if (!(await canAccessGym(req.user, gymId))) return res.status(403).json({ error: 'Unauthorized' });
+  res.json(await prisma.supplier.findMany({ where: { gymId }, include: { _count: { select: { products: { where: { isActive: true } } } } }, orderBy: { name: 'asc' } }));
+};
+
+export const createSupplier = async (req: AuthRequest, res: Response) => {
+  const gymId = req.params.gymId as string;
+  if (!(await canAccessGym(req.user, gymId))) return res.status(403).json({ error: 'Unauthorized' });
+  const { name, phone, email, address } = req.body;
+  res.status(201).json(await prisma.supplier.create({ data: { gymId, name, phone: phone || null, email: email ?? null, address: address || null } }));
+};
+
+const ownSupplier = async (req: AuthRequest) => {
+  const supplier = await prisma.supplier.findUnique({ where: { id: req.params.id as string } });
+  return supplier && (await canAccessGym(req.user, supplier.gymId)) ? supplier : null;
+};
+
+export const updateSupplier = async (req: AuthRequest, res: Response) => {
+  const supplier = await ownSupplier(req);
+  if (!supplier) return res.status(404).json({ error: 'Supplier not found' });
+  res.json(await prisma.supplier.update({ where: { id: supplier.id }, data: req.body }));
+};
+
+// Products keep their stock and history; they just lose the supplier's name.
+export const deleteSupplier = async (req: AuthRequest, res: Response) => {
+  const supplier = await ownSupplier(req);
+  if (!supplier) return res.status(404).json({ error: 'Supplier not found' });
+  await prisma.$transaction([
+    prisma.product.updateMany({ where: { supplierId: supplier.id }, data: { supplierId: null } }),
+    prisma.supplier.delete({ where: { id: supplier.id } }),
+  ]);
+  res.json({ message: 'Supplier deleted' });
+};

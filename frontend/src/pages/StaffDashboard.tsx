@@ -4,7 +4,7 @@ import AccountSettings from './AccountSettings';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMe } from '../api/auth.api';
 import { getGymMembers } from '../api/member.api';
-import { getGymAttendance, markAttendance } from '../api/staff.api';
+import { checkOut, getGymAttendance, markAttendance } from '../api/staff.api';
 import { UserPlus, Search, CheckCircle2, Loader2 } from 'lucide-react';
 import { localDateString } from '../utils/format';
 
@@ -42,6 +42,10 @@ const StaffDashboard = () => {
 
   const [checkinAnnouncement, setCheckinAnnouncement] = useState('');
 
+  const leave = useMutation({
+    mutationFn: checkOut,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['todayAttendance', gymId, today] }),
+  });
   const checkinMutation = useMutation({
     mutationFn: (memberId: string) => markAttendance(gymId, { memberId }),
     onSuccess: (_data, memberId) => {
@@ -150,9 +154,9 @@ const StaffDashboard = () => {
                         </p>
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
-                      {r.status}
-                    </span>
+                    {r.checkOut
+                      ? <span className="text-sm text-[var(--color-muted)]">Left at {new Date(r.checkOut).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                      : <button type="button" onClick={() => leave.mutate(r.id)} disabled={leave.isPending} aria-label={`Check out ${r.member?.user?.username || r.staff?.user?.username || 'this person'}`} className="btn-outline px-3 py-1.5 text-sm">Check out</button>}
                   </div>
                 ))}
                 {(!attendance?.records || attendance.records.length === 0) && (

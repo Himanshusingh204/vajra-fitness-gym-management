@@ -15,18 +15,13 @@ import { generateRefreshToken, rotateRefreshToken, revokeRefreshToken, revokeAll
 import { findOpenEmailChange, submitEmailChange } from '../services/approval.service';
 import { startAutomaticTrial } from '../services/subscription.service';
 import { deleteFile } from '../services/storage.service';
-import { sendPasswordResetEmail } from '../utils/email';
+import { emailEnabled, sendPasswordResetEmail } from '../utils/email';
+import { verifyPassword } from '../utils/password';
+import { checkSecondStep, markEmailVerified, sendEmailVerification } from '../services/security.service';
 import { logger } from '../utils/logger';
 
 // Brute-force lockout (Redis-backed when available, in-memory fallback).
 // see utils/bruteForce.ts for the shared cross-instance implementation.
-async function verifyPassword(password: string, hash: string): Promise<boolean> {
-  if (hash.startsWith('$2')) {
-    return bcrypt.compare(password, hash);
-  }
-  return argon2.verify(hash, password);
-}
-
 const issueAccessToken = (user: { id: string; role: string; tokenVersion: number }) =>
   jwt.sign({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion }, JWT_SECRET, {
     algorithm: 'HS256',
@@ -144,6 +139,7 @@ export const registerVendor = async (req: Request, res: Response) => {
 
     const gym = vendor.ownedGyms[0];
     if (gym) await startAutomaticTrial(gym.id);
+    await sendEmailVerification(vendor);
 
     const refreshRaw = await generateRefreshToken(vendor.id);
 
@@ -210,6 +206,7 @@ export const registerMember = async (req: Request, res: Response) => {
     });
 
     const refreshRaw = await generateRefreshToken(member.id);
+    await sendEmailVerification(member);
 
     if (gym && referralCode) {
       // The account already exists, so a failed referral credit must not turn into a failed signup.
@@ -290,6 +287,7 @@ export const registerTrainer = async (req: Request, res: Response) => {
     });
 
     const refreshRaw = await generateRefreshToken(trainer.id);
+    await sendEmailVerification(trainer);
 
     await createNotification({
       userId: gym.ownerId,
@@ -338,6 +336,8 @@ export const acceptInvite = async (req: Request, res: Response) => {
     });
 
     const refreshRaw = await generateRefreshToken(trainer.id);
+    // The invite link was emailed, so opening it proves the address.
+    await markEmailVerified(trainer.id);
     res.status(201).json({
       message: 'Welcome to the team.',
       token: issueAccessToken(trainer),
@@ -352,7 +352,7 @@ export const acceptInvite = async (req: Request, res: Response) => {
 
 export const login = async (req: Request, res: Response) => {
   try {
-    const { email, password, rememberMe } = req.body as { email: string; password: string; rememberMe?: boolean };
+    const { email, password, rememberMe, code } = req.body as { email: string; password: string; rememberMe?: boolean; code?: string };
     const user = email.includes('@')
       ? await prisma.user.findUnique({ where: { email } })
       : await prisma.user.findFirst({ where: { profile: { handle: email } } });
@@ -371,11 +371,19 @@ export const login = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid credentials' });
     }
 
-    await clearFailures(lockKey);
-
     if (user.isActive === false) {
       return res.status(403).json({ error: 'Account suspended. Contact support.' });
     }
+
+    const security = await prisma.userSecurity.findUnique({ where: { userId: user.id }, select: { totpEnabledAt: true } });
+    if (security?.totpEnabledAt) {
+      if (!code) return res.status(403).json({ error: 'Enter the code from your authenticator app', code: 'TWO_FACTOR_REQUIRED' });
+      if (!(await checkSecondStep(user.id, code))) {
+        await registerFailure(lockKey);
+        return res.status(403).json({ error: 'That code is not right. Try the newest one.', code: 'TWO_FACTOR_INVALID' });
+      }
+    }
+    await clearFailures(lockKey);
 
     // Migrate legacy bcrypt hashes to argon2 on successful login
     if (user.password.startsWith('$2')) {
@@ -515,6 +523,8 @@ export const deleteAccount = async (req: AuthRequest, res: Response) => {
     prisma.gymReview.deleteMany({ where: { userId } }),
     prisma.savedGym.deleteMany({ where: { userId } }),
     prisma.userProfile.deleteMany({ where: { userId } }),
+    prisma.userSecurity.deleteMany({ where: { userId } }),
+    prisma.ticketMessage.updateMany({ where: { userId }, data: { userId: null } }),
     prisma.approvalRequest.deleteMany({ where: { requesterId: userId, type: 'ACCOUNT_EMAIL_CHANGE' } }),
     prisma.progressLog.deleteMany({ where: { userId } }),
     prisma.nutritionPlan.deleteMany({ where: { userId } }),
@@ -595,6 +605,7 @@ const profileSelect = {
   },
   staffDetails: { select: { gym: { select: { id: true, name: true } } } },
   ownedGyms: { select: { id: true, name: true }, take: 1 },
+  security: { select: { emailVerifiedAt: true } },
 } as const;
 
 const findProfile = async (userId: string, gymId?: string) => {
@@ -608,11 +619,13 @@ const findProfile = async (userId: string, gymId?: string) => {
 type ProfileRow = NonNullable<Awaited<ReturnType<typeof findProfile>>>;
 
 const toProfile = (user: ProfileRow) => {
-  const { memberProfiles, trainerDetails, staffDetails, ownedGyms, profile, ...base } = user;
+  const { memberProfiles, trainerDetails, staffDetails, ownedGyms, profile, security, ...base } = user;
   const gym = ownedGyms[0] ?? memberProfiles[0]?.gym ?? trainerDetails?.gym ?? staffDetails?.gym ?? null;
   return {
     ...base,
     gym,
+    emailVerified: !!security?.emailVerifiedAt,
+    canVerifyEmail: emailEnabled(),
     handle: profile?.handle ?? null,
     personal: profile && { gender: profile.gender, dateOfBirth: profile.dateOfBirth?.toISOString().slice(0, 10) ?? null },
     ...(user.role === 'TRAINER'
@@ -824,6 +837,8 @@ export const resetPassword = async (req: Request, res: Response) => {
       return true;
     });
     if (!changed) return res.status(400).json({ error: 'Invalid or already used reset token' });
+    // The link was emailed, so using it also proves the address.
+    await markEmailVerified(record.userId);
 
     res.json({ message: 'Password reset successfully. Please log in.' });
   } catch (error) {

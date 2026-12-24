@@ -15,6 +15,8 @@ const date = (iso: string) => new Date(iso).toLocaleDateString('en-IN');
 const LEDGER_LABELS: Record<string, string> = {
   'ORDER:GYM_PAYABLE': 'Plan sold',
   'REFUND:GYM_PAYABLE': 'Refund taken back',
+  'FEE:GYM_PAYABLE': 'Fee paid online',
+  'FEE_REFUND:GYM_PAYABLE': 'Fee refunded',
   'PAYOUT:PAYOUT': 'Sent to your bank',
 };
 

@@ -10,9 +10,11 @@ import {
   createCategory,
   getSales,
   createSale,
+  getSuppliers,
   type Product,
 } from '../../api/inventory.api';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import Suppliers from './Suppliers';
 import ExportButtons from '../../components/ExportButtons';
 
 type ProductFormState = {
@@ -24,6 +26,7 @@ type ProductFormState = {
   stock: number;
   minimumStock: number;
   categoryId: string;
+  supplierId: string;
 };
 
 const emptyProductForm: ProductFormState = {
@@ -35,6 +38,7 @@ const emptyProductForm: ProductFormState = {
   stock: 0,
   minimumStock: 5,
   categoryId: '',
+  supplierId: '',
 };
 
 type SaleLineItem = { productId: string; quantity: number };
@@ -55,6 +59,8 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
     queryFn: () => getCategories(gymId),
     enabled: !!gymId,
   });
+
+  const { data: suppliers = [] } = useQuery({ queryKey: ['suppliers', gymId], queryFn: () => getSuppliers(gymId), enabled: !!gymId });
 
   const [newCategory, setNewCategory] = useState('');
   const createCategoryMut = useMutation({
@@ -90,9 +96,11 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
         sku: data.sku || null,
         description: data.description || null,
         categoryId: data.categoryId || null,
-      } as Partial<Product> & { categoryId: string | null }),
+        supplierId: data.supplierId || null,
+      } as Partial<Product> & { categoryId: string | null; supplierId: string | null }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['inventory-products', gymId] });
+      qc.invalidateQueries({ queryKey: ['suppliers', gymId] });
       setProductForm(emptyProductForm);
       setShowAddProduct(false);
     },
@@ -105,9 +113,11 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
         sku: data.sku || null,
         description: data.description || null,
         categoryId: data.categoryId || null,
-      } as Partial<Product> & { categoryId: string | null }),
+        supplierId: data.supplierId || null,
+      } as Partial<Product> & { categoryId: string | null; supplierId: string | null }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['inventory-products', gymId] });
+      qc.invalidateQueries({ queryKey: ['suppliers', gymId] });
       setEditingProduct(null);
     },
   });
@@ -116,6 +126,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
     mutationFn: (id: string) => deleteProduct(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['inventory-products', gymId] });
+      qc.invalidateQueries({ queryKey: ['suppliers', gymId] });
       setDeleteTarget(null);
     },
   });
@@ -131,6 +142,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
       stock: p.stock,
       minimumStock: p.minimumStock,
       categoryId: p.category?.id || '',
+      supplierId: p.supplier?.id || '',
     });
   };
 
@@ -176,6 +188,7 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['inventory-sales', gymId] });
       qc.invalidateQueries({ queryKey: ['inventory-products', gymId] });
+      qc.invalidateQueries({ queryKey: ['suppliers', gymId] });
       setSaleItems([]);
       setSaleNotes('');
       setSalePaymentMethod('CASH');
@@ -247,6 +260,14 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
               <div>
                 <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">SKU</label>
                 <input className="input-field" value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Supplier
+                  <select className="input-field mt-1.5" value={productForm.supplierId} onChange={(e) => setProductForm({ ...productForm, supplierId: e.target.value })}>
+                    <option value="">None</option>
+                    {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </label>
               </div>
               <div>
                 <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Category</label>
@@ -518,6 +539,14 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                 <input className="input-field" value={editForm.sku} onChange={(e) => setEditForm({ ...editForm, sku: e.target.value })} />
               </div>
               <div className="sm:col-span-2">
+                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Supplier
+                  <select className="input-field mt-1.5" value={editForm.supplierId} onChange={(e) => setEditForm({ ...editForm, supplierId: e.target.value })}>
+                    <option value="">None</option>
+                    {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="sm:col-span-2">
                 <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Category</label>
                 <select className="input-field" value={editForm.categoryId} onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}>
                   <option value="">Uncategorized</option>
@@ -556,6 +585,8 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
           </div>
         </div>
       )}
+
+      <div className="mt-6"><Suppliers gymId={gymId} /></div>
 
       <ConfirmDialog
         open={!!deleteTarget}

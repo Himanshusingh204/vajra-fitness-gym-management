@@ -576,14 +576,14 @@ const MemberDashboard = () => {
               <span className="ml-auto text-sm font-semibold text-gray-500">Total visits: {attendance?.total ?? 0}</span>
             </div>
 
-            <CheckInButton />
+            <CheckInButton inside={!!attendance?.records?.[0] && !attendance.records[0].checkOut && new Date(attendance.records[0].checkIn).toDateString() === new Date().toDateString()} />
             {attendanceLoading ? <div className="p-8 text-center text-[var(--color-muted)]">Loading attendance...</div> : (
               <div className="space-y-3">
                 {attendance?.records?.map((r: any) => (
                   <div key={r.id} className="bg-[var(--color-surface)] p-5 rounded-lg border border-[var(--color-border)] flex justify-between items-center">
                     <div>
                       <p className="font-bold dark:text-white">{new Date(r.checkIn).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</p>
-                      <p className="text-xs text-gray-500">Checked in at {new Date(r.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
+                      <p className="text-xs text-gray-500">Checked in at {new Date(r.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}{r.checkOut ? `, left at ${new Date(r.checkOut).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
                     </div>
                     <span className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
                       {r.status}
@@ -756,6 +756,7 @@ const MemberDashboard = () => {
                           <div className="flex justify-between items-start gap-3">
                             <div>
                               <h4 className="font-bold dark:text-white">{plan.title}</h4>
+                              {plan.assignedBy && <p className="text-sm font-semibold text-[var(--color-primary)]">From {plan.assignedBy.username}</p>}
                               {plan.calories && <p className="text-sm text-gray-500 mt-0.5">{plan.calories} kcal / day</p>}
                             </div>
                             <button

@@ -15,6 +15,7 @@ import {
   upgradeSubscription,
   downgradeSubscription,
   generateSaaSInvoice,
+  setCancelAtPeriodEnd,
 } from '../services/subscription.service';
 import { getGymSubscriptionSummary } from '../services/entitlements.service';
 import { clearSubscriptionCache } from '../middlewares/subscription.middleware';
@@ -280,6 +281,22 @@ export const getMyGymSubscription = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ error: 'Failed to fetch subscription' });
   }
 };
+
+const setOwnPlanStop = (stop: boolean) => async (req: AuthRequest, res: Response) => {
+  const userId = req.user!.userId;
+  const gym = await prisma.gym.findFirst({ where: { ownerId: userId }, select: { id: true } });
+  if (!gym) return res.status(404).json({ error: 'Gym not found' });
+  try {
+    await setCancelAtPeriodEnd(gym.id, stop, req.body?.reason || null, userId);
+  } catch (err: any) {
+    if (err?.message !== 'NO_RUNNING_PLAN') throw err;
+    return res.status(409).json({ error: 'There is no running plan to change' });
+  }
+  res.json(await getGymSubscriptionSummary(gym.id));
+};
+
+export const cancelMyPlan = setOwnPlanStop(true);
+export const resumeMyPlan = setOwnPlanStop(false);
 
 interface SaaSQuote {
   gym: { id: string; ownerId: string; name: string; status: string };

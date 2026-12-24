@@ -1,6 +1,6 @@
+import SupportLink from '../components/SupportLink';
 import { Link } from 'react-router';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { SUPPORT_EMAIL } from '../utils/constants';
 import { ROUTES } from '../utils/routes';
 
 const heading = 'mt-10 mb-3 text-xl font-bold text-[var(--color-primary)]';
@@ -22,7 +22,7 @@ export default function DeleteAccountPage() {
         <p className="mt-3">Gym owners send a request from the same place. Our team contacts you first, because members and staff depend on the gym.</p>
 
         <h2 className={heading}>If you cannot sign in</h2>
-        <p>Write to <a href={`mailto:${SUPPORT_EMAIL}?subject=Delete%20my%20account`} className="text-[var(--color-primary)] underline underline-offset-2">{SUPPORT_EMAIL}</a> from the email address on your account.</p>
+        <p>Write to <SupportLink subject="Delete my account" /> from the email address on your account.</p>
 
         <h2 className={heading}>What is deleted</h2>
         <p>Your name, email, phone, address, date of birth, emergency contact, documents, progress logs, nutrition plans, notifications and saved devices.</p>

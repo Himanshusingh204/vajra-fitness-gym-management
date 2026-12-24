@@ -286,7 +286,14 @@ export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().min(1, 'Enter your email or username').max(254),
   password: z.string().min(1).max(128),
   rememberMe: z.boolean().optional(),
+  // Second step: an authenticator code or a recovery code.
+  code: z.string().trim().min(6).max(20).optional(),
 });
+
+export const verifyEmailSchema = z.object({ token: z.string().min(16).max(200) });
+export const twoFactorSetupSchema = z.object({ password: z.string().min(1, 'Enter your password').max(128) });
+export const twoFactorCodeSchema = z.object({ code: z.string().trim().min(6, 'Enter the 6-digit code').max(20) });
+export const twoFactorDisableSchema = twoFactorSetupSchema.extend(twoFactorCodeSchema.shape);
 
 export const activateAccountSchema = z.object({
   token: z.string().trim().min(10).max(256),
@@ -460,6 +467,42 @@ export const staffAddSchema = z.object({
   branchId: uuid.optional().nullable(),
 });
 
+const money = z.number().min(0).max(1e7);
+export const staffUpdateSchema = z
+  .object({
+    username: username.optional(),
+    phone: indianPhone('phone').optional().or(z.literal('').transform(() => null)),
+    // Position for staff, specialization for a trainer.
+    roleSpecifics: sanitize(80).pipe(z.string().min(2, 'Enter at least 2 characters')).optional(),
+    branchId: uuid.optional().nullable(),
+    salary: money.optional().nullable(),
+    hourlyRate: money.optional().nullable(),
+  })
+  .strict();
+
+export const freezeSchema = z.object({ reason: sanitize(200).optional().nullable() });
+
+// Whole hours between 6 am and 9 pm, up to three stretches a day. An empty list means every slot is open.
+const openHour = z.number().int().min(6 * 60).max(21 * 60).multipleOf(60);
+export const availabilitySchema = z.object({
+  hours: z
+    .array(z.object({ weekday: z.number().int().min(0).max(6), startMinute: openHour, endMinute: openHour }).refine((h) => h.startMinute < h.endMinute, { message: 'Closing time must be after opening time' }))
+    .max(21),
+});
+
+export const ticketReplySchema = z.object({ body: sanitize(3000).pipe(z.string().min(2, 'Write a reply first')) });
+
+export const supplierSchema = z.object({
+  name: sanitize(120).pipe(z.string().min(2, 'Enter the supplier name')),
+  phone: sanitize(20).optional().nullable(),
+  email: email.optional().nullable().or(z.literal('').transform(() => null)),
+  address: sanitize(300).optional().nullable(),
+});
+
+export const commissionSchema = z.object({ gymId: uuid.nullable(), percent: z.number().min(0).max(50) });
+
+export const cancelPlanSchema = z.object({ reason: sanitize(500).optional().nullable() });
+
 export const workoutSlipSchema = z.object({
   title: z.string().trim().max(120).optional().nullable(),
   exercises: z.string().trim().min(1).max(5000),
@@ -622,6 +665,7 @@ export const reminderSchema = z
     audience: z.enum(['ALL', 'EXPIRING', 'FEES_DUE', 'SELECTED']),
     memberIds: z.array(uuid).max(500, 'Pick up to 500 members').default([]),
     sendEmail: z.boolean().default(false),
+    sendWhatsApp: z.boolean().default(false),
     // Left out: send now.
     sendAt: z
       .string()

@@ -1,3 +1,4 @@
+import SupportLink from '../components/SupportLink';
 import React from 'react';
 import { Link } from 'react-router';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -37,7 +38,7 @@ const PrivacyPage = () => {
 
       <Section title="4. Data Retention">
         <p>If you review a gym, your first name and the first letter of your surname appear publicly with it. You can edit or delete the review at any time.</p>
-        <p>Member records are retained for a minimum of 3 years in accordance with Indian GST regulations. You can delete your account from your profile, as described on the <Link to="/delete-account" className="text-[var(--color-primary)] underline underline-offset-2">account deletion page</Link>, or by contacting <a href="mailto:support@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">support@kavachfitness.in</a>. Financial transaction records will be retained as legally required.</p>
+        <p>Member records are retained for a minimum of 3 years in accordance with Indian GST regulations. You can delete your account from your profile, as described on the <Link to="/delete-account" className="text-[var(--color-primary)] underline underline-offset-2">account deletion page</Link>, or by contacting <SupportLink />. Financial transaction records will be retained as legally required.</p>
       </Section>
 
       <Section title="5. Cookies">
@@ -49,7 +50,7 @@ const PrivacyPage = () => {
       </Section>
 
       <Section title="7. Contact">
-        <p>For any privacy-related queries, write to us at <a href="mailto:privacy@kavachfitness.in" className="text-[var(--color-primary)] underline underline-offset-2">privacy@kavachfitness.in</a> or visit our <Link to="/contact" className="text-[var(--color-primary)] underline underline-offset-2">Contact page</Link>.</p>
+        <p>For any privacy-related queries, write to us at <SupportLink /> or visit our <Link to="/contact" className="text-[var(--color-primary)] underline underline-offset-2">Contact page</Link>.</p>
       </Section>
     </div>
   </div>
