@@ -51,6 +51,7 @@ The product is called Kavach Fitness. The domain kavachfitness.in is not registe
 - Inventory, equipment, expenses, payslips and referrals.
 - Revenue, churn, retention and trainer performance reports.
 - CSV, PDF and print for eleven gym reports, plus receipts, payslips, workout slips and invoices.
+- Freezing memberships, check-out, trainer working hours, diet plans, suppliers, support replies and two-step sign in for the platform admin.
 - A Windows app and browser install (`/download`) that use the same login and subscription as the website.
 - Public pages: gym directory and gym detail pages, pricing, FAQ, legal pages, and calculators (BMI, calorie, one rep max, protein).
 - Light and dark themes (no system option).

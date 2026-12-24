@@ -447,7 +447,7 @@ Prisma schema migrations are located in `backend/prisma/migrations/`.
    cd backend
    DATABASE_URL="<neon_direct_url>" npm run db:migrate
    ```
-4. Pending on production: `20261022191554_trainer_signup`, `20261025000000_fee_expense_date_indexes`, and `GymWebsiteRequest`. The last one was created with `db push` and has no migration file yet; write one before deploying. `20261224000000_profiles_gym_details` must be applied before the code that uses it goes live: the profile page and the gym application read those tables.
+4. `20261224000000_profiles_gym_details` and `20261225000000_replies_diets_security` must be applied before the code that uses them goes live: sign up, sign in, the profile page and the gym application read those tables.
 5. Migrations must be strictly **additive** (nullable columns, new tables) to maintain backward compatibility during code deployments.
 
 ### Scheduled Background Jobs & Automation
@@ -554,10 +554,23 @@ npm run build
 
 Test commands: `npm test` in `backend` runs the Vitest suite and takes about 10 minutes. `npm run test:e2e` in `frontend` runs the Playwright specs, and `npm run audit:a11y` runs the axe accessibility spec.
 
+### Site Settings an Admin Can Change
+Under Content (CMS), Site Content: announcement bar, home page headline and intro, support email, phone, WhatsApp and hours. Pages read them with `useSiteContent()` and `useSupport()` (`frontend/src/hooks/useSiteContent.ts`) and leave out anything not set. The commission rate is under Marketplace finance.
+
+### Account Security
+- Two-step sign in for the platform admin (`/api/auth/2fa`): authenticator codes (RFC 6238), each accepted once, plus 8 one-time recovery codes. The secret is encrypted with a key made from `JWT_SECRET`, so changing `JWT_SECRET` stops the codes; sign in with a recovery code and set it up again.
+- New accounts get a link to confirm their email (`/verify-email`). It is a prompt, not a lock: accounts work without it, and nothing is asked while SMTP is not set.
+
+### Money From Fees Paid Online
+A member's fee paid through Razorpay lands in the platform's account. `settleOrder` credits the gym the full amount in the ledger (`FEE`), a refund takes it back (`FEE_REFUND`), and the weekly payout includes it. Fees carry no commission; the platform bears the Razorpay charge.
+
+### WhatsApp
+Owners can open a ready-typed WhatsApp message from fees, memberships and enquiries; that needs no setup. Sending reminders automatically needs `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` from Meta, and an approved template with three body variables (gym name, title, message). WhatsApp requires that members agreed to be messaged.
+
 ### Known Gaps
 - Razorpay keys are not configured, so online payment is off. Orders activate after checkout is verified or when the webhook arrives.
 - SaaS plan prices are not final. Change them under Subscriptions in the admin console.
-- No WhatsApp or SMS sending.
+- Automatic WhatsApp reminders are off until the Meta keys are set. No SMS: Indian SMS needs a DLT registration and a provider account.
 - The Windows installer is not code-signed, so SmartScreen warns on first run.
 - The Tally file has not been imported into a real Tally company yet.
 - Phone push needs an EAS project id (`eas init`) and Firebase credentials for Android.
