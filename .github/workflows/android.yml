@@ -36,11 +36,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -59,7 +58,7 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
       - name: Build
         working-directory: mobile/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+        run: ./gradlew assembleRelease --no-daemon "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
 
       - name: Sign with the release key
         if: startsWith(github.ref, 'refs/tags/')
