@@ -183,7 +183,7 @@ const SubscriptionPage = () => {
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-hidden">
       {/* HERO */}
-      <section className="relative pt-32 pb-16 md:pt-40 md:pb-20 overflow-hidden">
+      <section className="relative pt-8 pb-10 md:pt-12 overflow-hidden">
         <div className="absolute inset-0 z-0">
         </div>
         <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -193,12 +193,12 @@ const SubscriptionPage = () => {
             </span>
           </Reveal>
           <Reveal delay={100}>
-            <h1 className="display mt-8 text-5xl sm:text-6xl md:text-7xl leading-[0.95]">
+            <h1 className="display mt-4 text-5xl md:text-6xl leading-[0.95]">
               Choose your <span className="text-gradient animate-gradient-x">Plan</span>
             </h1>
           </Reveal>
           <Reveal delay={220}>
-            <p className="mt-6 text-lg text-[var(--color-muted)] max-w-2xl mx-auto">
+            <p className="mt-4 text-lg text-[var(--color-muted)] max-w-2xl mx-auto">
               Pick a plan for your gym, choose how you'd like to pay, and go live once payment is confirmed.
             </p>
           </Reveal>

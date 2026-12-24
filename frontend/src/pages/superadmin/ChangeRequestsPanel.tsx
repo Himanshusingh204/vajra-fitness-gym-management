@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../services/api';
 import type { ChangeRequest } from '../../api/gym.api';
 import DiffView from '../../components/ui/DiffView';
-import { openDocument } from '../../api/onboarding.api';
+import { AUDIENCES, openDocument } from '../../api/onboarding.api';
 
 const LABELS = {
   name: 'Gym name',
@@ -17,8 +17,20 @@ const LABELS = {
 
 // A new gym's application. On a resubmit, "Current" is what the owner sent last time.
 const APPLICATION_LABELS = {
+  ownerName: 'Owner',
+  ownerRole: 'Role',
+  ownerPhone: 'Owner phone (private)',
+  businessName: 'Business name',
+  businessType: 'Business type',
+  website: 'Website',
+  instagram: 'Instagram',
   name: 'Gym name',
   category: 'Type',
+  audience: 'Who can join',
+  areaSqft: 'Floor area (sq ft)',
+  capacity: 'People at one time',
+  trainerCount: 'Trainers',
+  safety: 'Safety',
   phone: 'Phone',
   email: 'Email',
   gstNumber: 'GST number',
@@ -40,6 +52,7 @@ const formatApplication = (key: string, value: unknown) => {
   if (key === 'plans' && Array.isArray(value)) {
     return value.map((p: { name: string; price: number; duration: number }) => `${p.name}: ₹${p.price} / ${p.duration} days`).join(', ') || '—';
   }
+  if (key === 'audience') return AUDIENCES[String(value)] ?? '—';
   if (key === 'galleryUrls' && Array.isArray(value)) {
     return value.length ? (
       <span className="flex flex-wrap gap-1">
@@ -83,8 +96,8 @@ export default function ChangeRequestsPanel() {
 
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-      <h3 className="font-bold text-[var(--color-charcoal)] dark:text-white">Gym applications and profile changes ({requests.length})</h3>
-      <p className="mt-0.5 text-sm text-gray-500">New gyms and changes to a gym's name, address or contact details. Check them before approving.</p>
+      <h3 className="font-bold text-[var(--color-charcoal)] dark:text-white">Applications and change requests ({requests.length})</h3>
+      <p className="mt-0.5 text-sm text-gray-500">New gyms, changes to a gym's name, address or contact details, and login email changes. Check them before approving.</p>
       {(error || docError) && <p role="alert" className="mt-2 text-sm text-red-600">{error || docError}</p>}
       {isLoading ? (
         <p className="mt-3 text-sm text-gray-400">Loading…</p>
@@ -96,11 +109,12 @@ export default function ChangeRequestsPanel() {
         <ul className="mt-3 space-y-4">
           {requests.map((r) => {
             const isApplication = r.type === 'GYM_REGISTRATION';
+            const isEmail = r.type === 'ACCOUNT_EMAIL_CHANGE';
             return (
             <li key={r.id} className="rounded-lg border border-[var(--color-border)] p-4 text-sm">
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{isApplication ? 'New gym application' : 'Profile change'}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{isApplication ? 'New gym application' : isEmail ? 'Login email change' : 'Gym profile change'}</p>
               <p className="font-semibold dark:text-white">
-                {r.gym?.name}, {r.gym?.city} <span className="font-normal text-gray-500">· {r.ref}</span>
+                {isEmail ? r.requester?.username : `${r.gym?.name}, ${r.gym?.city}`} <span className="font-normal text-gray-500">· {r.ref}</span>
               </p>
               <p className="text-xs text-gray-500">
                 Requested by {r.requester?.username} ({r.requester?.email})

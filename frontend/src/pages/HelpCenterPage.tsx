@@ -85,17 +85,17 @@ const HelpCenterPage = () => {
 
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-hidden">
-      <div className="relative pt-32 pb-20 md:pt-40 overflow-hidden">
+      <div className="relative pt-8 pb-20 md:pt-12 overflow-hidden">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-[var(--color-primary)]/10 rounded-full blur-3xl animate-blob" />
         <div className="absolute top-1/3 -left-24 w-80 h-80 bg-[var(--color-accent)]/10 rounded-full blur-3xl animate-blob [animation-delay:-7s]" />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
+          <div className="text-center mb-10">
             <Reveal>
               <span className="eyebrow">Help Center</span>
             </Reveal>
             <Reveal delay={100}>
-              <h1 className="display mt-5 text-5xl md:text-7xl leading-[0.95]">
+              <h1 className="display mt-4 text-5xl md:text-6xl leading-[0.95]">
                 How Can We <span className="text-gradient">Help?</span>
               </h1>
             </Reveal>

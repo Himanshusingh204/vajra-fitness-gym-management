@@ -61,7 +61,7 @@ export default function ApplicationStatusPage() {
 
         <div className="mt-5 flex flex-wrap gap-2">
           {editable && (
-            <Link to={gym.status === 'CHANGES_REQUESTED' ? '/partner/apply/review' : '/partner/apply/details'} className="btn-primary min-h-11">
+            <Link to={gym.status === 'CHANGES_REQUESTED' ? '/partner/apply/submit' : '/partner/apply/owner'} className="btn-primary min-h-11">
               {gym.status === 'CHANGES_REQUESTED' ? 'Update and send again' : 'Continue application'}
             </Link>
           )}

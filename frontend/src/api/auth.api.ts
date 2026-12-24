@@ -20,6 +20,48 @@ export const getMe = async () => {
   return response.data;
 };
 
+export interface PersonalDetails {
+  gender: 'MALE' | 'FEMALE' | 'OTHER' | null;
+  dateOfBirth: string | null;
+}
+
+export interface TrainerPublicDetails {
+  specialization: string | null;
+  bio: string | null;
+  city: string | null;
+  experienceYears: number | null;
+}
+
+export interface MyAccount {
+  /** Display name. */
+  username: string;
+  /** Unique username, fixed once chosen. */
+  handle: string | null;
+  email: string;
+  phone: string | null;
+  role: string;
+  personal: PersonalDetails | null;
+  trainer?: TrainerPublicDetails | null;
+  trainerStatus?: string;
+  gym: { id: string; name: string } | null;
+  pendingEmail: string | null;
+}
+
+export type AccountUpdate = {
+  handle?: string;
+  username?: string;
+  phone?: string | null;
+  personal?: Partial<PersonalDetails>;
+  trainer?: Partial<TrainerPublicDetails>;
+};
+
+export const getMyAccount = async () => (await api.get<MyAccount>('/auth/profile')).data;
+
+export const updateMyAccount = async (body: AccountUpdate) => (await api.put<MyAccount>('/auth/profile', body)).data;
+
+export const requestEmailChange = async (email: string, password: string) =>
+  (await api.post<{ pendingEmail: string; message: string }>('/auth/email-change', { email, password })).data;
+
 export const changePassword = async (currentPassword: string, newPassword: string) => {
   const response = await api.put('/auth/password', { currentPassword, newPassword });
   return response.data;

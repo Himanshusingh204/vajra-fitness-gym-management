@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Users, CreditCard, Dumbbell, ClipboardList, Diamond, Plus, Pencil, Trash2, CheckCircle, XCircle, ClipboardCheck, Download, FileDown, Calendar, CalendarDays, Gift, TrendingUp, TrendingDown, Activity, ArrowUpRight, ArrowDownRight, PieChart, Award, RotateCcw } from 'lucide-react';
-import api, { downloadFile } from '../services/api';
+import { Users, CreditCard, Dumbbell, ClipboardList, Diamond, Plus, Pencil, Trash2, CheckCircle, XCircle, ClipboardCheck, Download, Printer, Calendar, CalendarDays, Gift, TrendingUp, TrendingDown, Activity, ArrowUpRight, ArrowDownRight, PieChart, Award, RotateCcw, IndianRupee } from 'lucide-react';
+import api, { downloadFile, printFile } from '../services/api';
 import { getGymBookings, updateBookingStatus, getGymMemberships, createMembership, renewMembership } from '../api/booking.api';
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notification.api';
 import { getGymNotices, createNotice, updateNotice, deleteNotice } from '../api/notice.api';
@@ -25,6 +25,9 @@ import ExpensesTab from './gymadmin/ExpensesTab';
 import ClassesTab from './gymadmin/ClassesTab';
 import PayrollTab from './gymadmin/PayrollTab';
 import EmptyState from '../components/ui/EmptyState';
+import { PageLoader } from '../components/PageLoader';
+import PageHeader from '../components/ui/PageHeader';
+import StatTile from '../components/ui/StatTile';
 import WebsiteRequestCard from './gymadmin/WebsiteRequestCard';
 import GymProfileEditor from '../components/gym-admin/GymProfileEditor';
 import SupportTab from './gymadmin/SupportTab';
@@ -33,6 +36,9 @@ import RemindersTab from './gymadmin/RemindersTab';
 import ReviewsTab from './gymadmin/ReviewsTab';
 import ImportMembers from './gymadmin/ImportMembers';
 import AccountingExport from './gymadmin/AccountingExport';
+import ReportDownloads from './gymadmin/ReportDownloads';
+import EquipmentService from './gymadmin/EquipmentService';
+import ExportButtons from '../components/ExportButtons';
 import AccountSettings from './AccountSettings';
 
 type Plan = { id: string; name: string; description: string | null; duration: number; price: number; isActive: boolean };
@@ -41,6 +47,8 @@ type WorkoutSlip = { id: string; title: string | null; exercises: string; assign
 type StaffEntry = { id: string; role: string; specialization: string | null; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; branch?: { id: string; name: string } | null };
 type AttendanceRecord = { id: string; checkIn: string; status: string; member: { user: { username: string } } | null; staff: { user: { username: string } } | null };
 type GymStats = { totalMembers: number; activeMembers: number; pendingMembers: number; trainers: number; staff: number; totalRevenue: number; revenueThisMonth: number; pendingFees: number; attendanceToday: number; plans: number; notices: number };
+
+const EQUIPMENT_CONDITION: Record<string, string> = { OPERATIONAL: 'Working', MAINTENANCE: 'Being serviced', DAMAGED: 'Damaged', RETIRED: 'Retired' };
 
 const statusBadge = (status: string) => {
   const map: Record<string, string> = {
@@ -62,7 +70,7 @@ const GymAdminDashboard = () => {
   const qc = useQueryClient();
   const today = localDateString();
 
-  const { data: branch } = useQuery({
+  const { data: branch, isLoading: branchLoading } = useQuery({
     queryKey: ['my-branch'],
     queryFn: () => api.get('/gym/my-branch').then((r) => r.data),
     refetchInterval: 60000,
@@ -169,7 +177,7 @@ const GymAdminDashboard = () => {
   const { data: analytics, isLoading: analyticsLoading } = useQuery({
     queryKey: ['gymAnalytics', branch?.id],
     queryFn: () => getGymAnalytics(branch?.id),
-    enabled: !!branch?.id && activeTab === 'analytics',
+    enabled: !!branch?.id && ['analytics', 'overview'].includes(activeTab),
     refetchInterval: 60000,
   });
 
@@ -467,10 +475,10 @@ const GymAdminDashboard = () => {
     queryFn: () => getEquipment(branch?.id),
     enabled: !!branch?.id && activeTab === 'equipment',
   });
-  const [equipForm, setEquipForm] = useState({ name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'GOOD', notes: '' });
+  const [equipForm, setEquipForm] = useState({ name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'OPERATIONAL', notes: '' });
   const addEquipMut = useMutation({
     mutationFn: (data: typeof equipForm) => addEquipment(branch?.id, { ...data, purchaseCost: Number(data.purchaseCost) || undefined }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipment', branch?.id] }); setEquipForm({ name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'GOOD', notes: '' }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipment', branch?.id] }); setEquipForm({ name: '', serialNumber: '', purchaseDate: '', purchaseCost: 0, warrantyExpiry: '', location: '', condition: 'OPERATIONAL', notes: '' }); },
   });
   const deleteEquipMut = useMutation({
     mutationFn: (id: string) => deleteEquipment(id),
@@ -499,9 +507,6 @@ const GymAdminDashboard = () => {
   });
 
   // ---------- Reports ----------
-  const exportCsv = (kind: string) => downloadFile(`/exports/gym/${branch?.id}/${kind}.csv`, `${kind}.csv`);
-  const exportFees = () => exportCsv('payments');
-  const exportMembers = () => exportCsv('members');
 
   const monthlyRows = useMemo(() => {
     const monthly: Record<string, { collected: number; outstanding: number; count: number }> = {};
@@ -586,37 +591,73 @@ const GymAdminDashboard = () => {
   );
 
   if (!activeTab) return <Navigate to="/owner" replace />;
+  // Every form below posts to this gym, so none can show before it is known.
+  if (branchLoading) return <PageLoader />;
 
   return (
     <>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
         {/* Overview */}
         {activeTab === 'overview' && (
-          <div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 stagger">
+          <div className="space-y-6">
+            <PageHeader
+              title={branch?.name ? `${branch.name} today` : 'Today'}
+              description={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              actions={
+                <>
+                  <Link to="/owner/attendance" className="btn-outline min-h-11"><ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Mark attendance</Link>
+                  <Link to="/owner/members" className="btn-primary min-h-11"><Plus className="h-4 w-4" aria-hidden="true" /> Add member</Link>
+                </>
+              }
+            />
+            <div className="grid grid-cols-2 gap-3 stagger sm:gap-4 lg:grid-cols-4">
               {statsLoading ? (
-                [...Array(8)].map((_, i) => <div key={i} className="h-28 bg-gray-100 dark:bg-white/5 rounded-lg animate-pulse" />)
+                [...Array(4)].map((_, i) => <div key={i} className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-white/5" />)
               ) : (
                 <>
-                  {[
-                    { label: 'Total Members', value: stats?.totalMembers ?? 0, color: 'text-[var(--color-primary)]' },
-                    { label: 'Active Members', value: stats?.activeMembers ?? 0, color: 'text-green-600' },
-                    { label: 'Pending Requests', value: stats?.pendingMembers ?? 0, color: 'text-amber-500' },
-                    { label: 'Revenue This Month', value: `₹${(stats?.revenueThisMonth ?? 0).toLocaleString('en-IN')}`, color: 'text-green-600' },
-                    { label: 'Total Revenue', value: `₹${(stats?.totalRevenue ?? 0).toLocaleString('en-IN')}`, color: 'text-emerald-600' },
-                    { label: 'Check-ins Today', value: stats?.attendanceToday ?? 0, color: 'text-blue-500' },
-                    { label: 'Pending Fees', value: stats?.pendingFees ?? 0, color: 'text-red-500' },
-                    { label: 'Open Enquiries', value: enquiries.filter((e: any) => !['CONVERTED', 'LOST', 'CLOSED'].includes(e.status)).length, color: 'text-purple-500' },
-                  ].map(({ label, value, color }) => (
-                    <div key={label} className="bg-[var(--color-surface)] rounded-lg p-6 border border-[var(--color-border)]">
-                      <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">{label}</p>
-                      <p className={`text-3xl font-extrabold tabular-nums ${color}`}>{value}</p>
-                    </div>
-                  ))}
+                  <StatTile label="Active members" value={stats?.activeMembers ?? 0} hint={`${stats?.totalMembers ?? 0} in total`} icon={Users} tone="primary" to="/owner/members" />
+                  <StatTile label="Collected this month" value={stats?.revenueThisMonth ?? 0} prefix="₹" hint={`₹${(stats?.totalRevenue ?? 0).toLocaleString('en-IN')} so far`} icon={IndianRupee} tone="good" to="/owner/fees" />
+                  <StatTile label="Check-ins today" value={stats?.attendanceToday ?? 0} hint="Members who came in" icon={ClipboardCheck} to="/owner/attendance" />
+                  <StatTile label="Unpaid fees" value={stats?.pendingFees ?? 0} hint="Pending or overdue" icon={CreditCard} tone="warn" to="/owner/fees" />
                 </>
               )}
             </div>
-            <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] mb-4 overflow-hidden">
+
+            <div className="grid gap-6 lg:grid-cols-3">
+              <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 lg:col-span-2">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h3 className="font-bold text-[var(--color-deepgray)]">Fees collected, last 6 months</h3>
+                  <Link to="/owner/analytics" className="text-sm font-semibold text-[var(--color-primary)] hover:underline">Analytics</Link>
+                </div>
+                {analytics ? (
+                  <LineChart series={[{ name: 'Fees collected', data: analytics.monthlyRevenueTrend.map((d) => ({ label: d.month, value: d.total })) }]} config={{ height: 240, showArea: true }} />
+                ) : (
+                  <div className={`h-60 rounded-lg bg-gray-100 dark:bg-white/5 ${analyticsLoading ? 'animate-pulse' : ''}`} />
+                )}
+              </section>
+              <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+                <h3 className="font-bold text-[var(--color-deepgray)]">Needs your attention</h3>
+                <ul className="mt-2 divide-y divide-[var(--color-border)]">
+                  {[
+                    { to: '/owner/members', label: 'Join requests', count: stats?.pendingMembers ?? 0 },
+                    { to: '/owner/bookings', label: 'Sessions to confirm', count: bookings.filter((b: any) => b.status === 'PENDING').length },
+                    { to: '/owner/fees', label: 'Unpaid fees', count: stats?.pendingFees ?? 0 },
+                    { to: '/owner/enquiries', label: 'Open enquiries', count: enquiries.filter((e: any) => !['CONVERTED', 'LOST', 'CLOSED'].includes(e.status)).length },
+                  ].map(({ to, label, count }) => (
+                    <li key={to}>
+                      <Link to={to} className="group flex min-h-12 items-center justify-between gap-3 text-sm font-semibold text-[var(--color-charcoal)] hover:text-[var(--color-primary)]">
+                        <span className="transition-transform duration-200 group-hover:translate-x-1">{label}</span>
+                        <span className={`min-w-7 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums ${count ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]' : 'text-[var(--color-muted)]'}`}>{count || 'None'}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-muted)]">
+                  {stats?.trainers ?? 0} trainers, {stats?.staff ?? 0} staff and {stats?.plans ?? 0} plans at your gym
+                </p>
+              </section>
+            </div>
+            <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border)]">
                 <h3 className="font-bold text-[var(--color-deepgray)] dark:text-white">Recent bookings</h3>
                 <button onClick={() => navigate('/owner/bookings')} className="text-sm font-semibold text-[var(--color-primary)] hover:underline">All bookings</button>
@@ -648,15 +689,6 @@ const GymAdminDashboard = () => {
                   </ul>
                 );
               })()}
-            </div>
-            <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6">
-              <h3 className="font-bold text-[var(--color-deepgray)] dark:text-white mb-3">At a glance</h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Trainers</p><p className="font-bold dark:text-white">{stats?.trainers ?? 0}</p></div>
-                <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Staff</p><p className="font-bold dark:text-white">{stats?.staff ?? 0}</p></div>
-                <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Membership Plans</p><p className="font-bold dark:text-white">{stats?.plans ?? 0}</p></div>
-                <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Notices</p><p className="font-bold dark:text-white">{stats?.notices ?? 0}</p></div>
-              </div>
             </div>
           </div>
         )}
@@ -999,6 +1031,7 @@ const GymAdminDashboard = () => {
                   />
                   {branches.length > 0 && branchFilterSelect}
                   <span className="text-xs font-semibold text-amber-500">{pendingMembers} pending approval</span>
+                  <ExportButtons path={`/exports/gym/${branch?.id}/members`} name="members" />
                 </div>
               </div>
               {membersLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
@@ -1328,8 +1361,9 @@ const GymAdminDashboard = () => {
               </div>
 
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-                <div className="px-6 py-4 border-b border-[var(--color-border)]">
+                <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-bold text-lg dark:text-white">Memberships ({memberships.length})</h2>
+                  <ExportButtons path={`/exports/gym/${branch?.id}/memberships`} name="memberships" />
                 </div>
                 {membershipsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : memberships.length === 0 ? (
                   <EmptyState icon={<ClipboardList className="h-8 w-8" />} title="No memberships yet" hint="Memberships link a member to a plan. Add a member first, then start their membership here." actionLabel="Add a member" onAction={() => navigate('/owner/members')} />
@@ -1415,7 +1449,7 @@ const GymAdminDashboard = () => {
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-3">
               <h2 className="font-bold text-lg dark:text-white">PT Bookings ({bookings.length})</h2>
-              <button onClick={() => exportCsv('bookings')} className="btn-outline text-sm px-3 py-1.5"><Download className="w-3.5 h-3.5" /> CSV</button>
+              <ExportButtons path={`/exports/gym/${branch?.id}/bookings`} name="bookings" />
             </div>
             {bookingsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : bookings.length === 0 ? (
               <EmptyState icon={<CalendarDays className="h-8 w-8" />} title="No PT bookings yet" hint="Sessions booked by members with your trainers will show up here." />
@@ -1568,7 +1602,7 @@ const GymAdminDashboard = () => {
                         </button>
                       ))}
                     </div>
-                    <button onClick={exportFees} className="btn-outline text-sm px-3 py-1.5"><Download className="w-3.5 h-3.5" /> CSV</button>
+                    <ExportButtons path={`/exports/gym/${branch?.id}/payments`} name="payments" />
                   </div>
                 </div>
                 {refundFee.isError && (
@@ -1611,6 +1645,13 @@ const GymAdminDashboard = () => {
                                   className="inline-flex items-center gap-1 text-[var(--color-primary)] font-semibold text-xs hover:underline"
                                 >
                                   <Download className="w-3.5 h-3.5" /> Receipt
+                                </button>
+                                <button
+                                  onClick={() => printFile(`/fees/${f.id}/receipt`, `receipt-${f.id.slice(0, 8)}.pdf`)}
+                                  aria-label={`Print receipt for ${f.member?.user?.username || 'member'}`}
+                                  className="inline-flex items-center gap-1 text-[var(--color-primary)] font-semibold text-xs hover:underline"
+                                >
+                                  <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Print
                                 </button>
                                 {f.status === 'PAID' && f.paymentMethod === 'ONLINE' && (
                                   <button
@@ -1800,7 +1841,7 @@ const GymAdminDashboard = () => {
                       <table className="table-stack w-full text-sm">
                         <thead className="bg-gray-50 dark:bg-white/5">
                           <tr>
-                            {['Invoice #', 'Plan', 'Period', 'Total', 'Status', 'Issued'].map((h) => (
+                            {['Invoice #', 'Plan', 'Period', 'Total', 'Status', 'Issued', 'Invoice'].map((h) => (
                               <th scope="col" key={h} className="text-left px-6 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">{h}</th>
                             ))}
                           </tr>
@@ -1816,6 +1857,7 @@ const GymAdminDashboard = () => {
                                 <span className={`text-xs font-bold px-2 py-1 rounded-full ${inv.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{inv.status}</span>
                               </td>
                               <td data-label="Issued" className="px-6 py-3 text-gray-500">{new Date(inv.issueDate).toLocaleDateString('en-IN')}</td>
+                              <td data-label="Invoice" className="px-6 py-3"><ExportButtons path={`/saas/invoices/${inv.id}`} name={inv.invoiceNumber} pdfOnly /></td>
                             </tr>
                           ))}
                         </tbody>
@@ -1899,6 +1941,12 @@ const GymAdminDashboard = () => {
                             </p>
                           </div>
                           <button
+                            onClick={() => printFile(`/workouts/${slip.id}/pdf`, `workout-${slip.id.slice(0, 8)}.pdf`)}
+                            className="ml-auto inline-flex items-center gap-1.5 text-[var(--color-primary)] font-semibold text-sm hover:underline shrink-0"
+                          >
+                            <Printer className="w-4 h-4" aria-hidden="true" /> Print
+                          </button>
+                          <button
                             onClick={() => downloadFile(`/workouts/${slip.id}/pdf`, `workout-${slip.id.slice(0, 8)}.pdf`)}
                             className="inline-flex items-center gap-1.5 text-[var(--color-primary)] font-semibold text-sm hover:underline shrink-0"
                           >
@@ -1953,12 +2001,12 @@ const GymAdminDashboard = () => {
               </div>
 
               <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-                <div className="px-6 py-4 border-b border-[var(--color-border)] flex justify-between items-center gap-3">
+                <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap justify-between items-center gap-3">
                   <h2 className="font-bold text-lg dark:text-white">Today's Attendance ({attendance.length})</h2>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {branches.length > 0 && branchFilterSelect}
                     <span className="text-xs font-semibold text-blue-500">{stats?.attendanceToday ?? 0} check-ins</span>
-                    <button onClick={() => exportCsv('attendance')} className="btn-outline text-sm px-3 py-1.5"><Download className="w-3.5 h-3.5" /> CSV</button>
+                    <ExportButtons path={`/exports/gym/${branch?.id}/attendance`} name="attendance" />
                   </div>
                 </div>
                 {attendanceLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : attendance.length === 0 ? (
@@ -2060,8 +2108,9 @@ const GymAdminDashboard = () => {
         {/* Enquiries */}
         {activeTab === 'enquiries' && (
           <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--color-border)]">
+            <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-bold text-lg dark:text-white">Enquiries / Leads</h2>
+              <ExportButtons path={`/exports/gym/${branch?.id}/enquiries`} name="enquiries" />
             </div>
             {enquiriesLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
               <div className="overflow-x-auto">
@@ -2339,7 +2388,10 @@ const GymAdminDashboard = () => {
         {activeTab === 'equipment' && (
           <div className="space-y-6">
             <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-8">
-              <h2 className="font-bold text-lg dark:text-white mb-4">Equipment</h2>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-bold text-lg dark:text-white">Equipment</h2>
+                <ExportButtons path={`/exports/gym/${branch?.id}/equipment`} name="equipment" />
+              </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Total Equipment</p>
@@ -2347,11 +2399,11 @@ const GymAdminDashboard = () => {
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Good Condition</p>
-                  <p className="text-2xl font-extrabold text-green-600">{equipment.filter((e: any) => e.condition === 'EXCELLENT' || e.condition === 'GOOD').length}</p>
+                  <p className="text-2xl font-extrabold text-green-600">{equipment.filter((e: any) => e.condition === 'OPERATIONAL').length}</p>
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Needs Repair</p>
-                  <p className="text-2xl font-extrabold text-amber-500">{equipment.filter((e: any) => e.condition === 'FAIR' || e.condition === 'POOR').length}</p>
+                  <p className="text-2xl font-extrabold text-amber-500">{equipment.filter((e: any) => e.condition === 'MAINTENANCE' || e.condition === 'DAMAGED').length}</p>
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Total Value</p>
@@ -2365,12 +2417,14 @@ const GymAdminDashboard = () => {
                 <input className="input-field" type="date" placeholder="Purchase Date" value={equipForm.purchaseDate} onChange={(e) => setEquipForm((p) => ({ ...p, purchaseDate: e.target.value }))} />
                 <input className="input-field" placeholder="Location" value={equipForm.location} onChange={(e) => setEquipForm((p) => ({ ...p, location: e.target.value }))} />
                 <select className="input-field" value={equipForm.condition} onChange={(e) => setEquipForm((p) => ({ ...p, condition: e.target.value }))}>
-                  {['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'OUT_OF_SERVICE'].map((c) => <option key={c} value={c}>{c.replace('_', ' ')}</option>)}
+                  {Object.entries(EQUIPMENT_CONDITION).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
                 <button type="submit" disabled={addEquipMut.isPending} className="btn-primary py-2">{addEquipMut.isPending ? 'Adding…' : 'Add Equipment'}</button>
               </form>
               {equipmentLoading ? (
                 <div className="h-32 bg-gray-100 dark:bg-white/5 rounded-lg animate-pulse" />
+              ) : equipment.length === 0 ? (
+                <EmptyState icon={<Dumbbell className="h-8 w-8" />} title="No equipment yet" hint="Add your machines and weights above to track their value, condition and servicing." />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="table-stack w-full text-sm">
@@ -2386,7 +2440,7 @@ const GymAdminDashboard = () => {
                         <tr key={eq.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
                           <td data-label="Name" className="px-6 py-3 font-semibold dark:text-white">{eq.name}</td>
                           <td data-label="Serial" className="px-6 py-3 text-gray-500">{eq.serialNumber || '—'}</td>
-                          <td data-label="Condition" className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${eq.condition === 'EXCELLENT' || eq.condition === 'GOOD' ? 'bg-green-100 text-green-700' : eq.condition === 'FAIR' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{eq.condition}</span></td>
+                          <td data-label="Condition" className="px-6 py-3"><span className={`text-xs font-bold px-2 py-1 rounded-full ${eq.condition === 'OPERATIONAL' ? 'bg-green-100 text-green-700' : eq.condition === 'MAINTENANCE' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{EQUIPMENT_CONDITION[eq.condition] ?? eq.condition}</span></td>
                           <td data-label="Location" className="px-6 py-3 text-gray-500">{eq.location || '—'}</td>
                           <td data-label="Value" className="px-6 py-3 font-semibold dark:text-white">₹{(eq.purchaseCost || 0).toLocaleString('en-IN')}</td>
                           <td data-label="Actions" className="px-6 py-3">
@@ -2400,6 +2454,10 @@ const GymAdminDashboard = () => {
               )}
             </div>
           </div>
+        )}
+
+        {activeTab === 'equipment' && branch?.id && equipment.length > 0 && (
+          <div className="mt-6"><EquipmentService gymId={branch.id} equipment={equipment} /></div>
         )}
 
         {/* Referrals Tab */}
@@ -2489,10 +2547,6 @@ const GymAdminDashboard = () => {
             <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-8">
               <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
                 <h2 className="font-bold text-lg dark:text-white">Revenue & Growth Reports</h2>
-                <div className="flex gap-2">
-                  <button onClick={exportMembers} className="btn-outline px-4 py-2 text-sm"><FileDown className="w-4 h-4" /> Members CSV</button>
-                  <button onClick={exportFees} className="btn-outline px-4 py-2 text-sm"><FileDown className="w-4 h-4" /> Fees CSV</button>
-                </div>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="rounded-lg border border-[var(--color-border)] p-5 bg-gray-50/50 dark:bg-white/[0.03]">
@@ -2542,6 +2596,7 @@ const GymAdminDashboard = () => {
                 </div>
               )}
             </div>
+            {branch?.id && <ReportDownloads gymId={branch.id} />}
             {branch?.id && <AccountingExport gymId={branch.id} />}
           </div>
         )}

@@ -44,17 +44,17 @@ export const getPublicGyms = async (): Promise<Gym[]> => {
   return response.data;
 };
 
-export type GymSearch = Partial<Record<'q' | 'city' | 'facility' | 'minPrice' | 'maxPrice' | 'lat' | 'lng' | 'sort' | 'page' | 'limit', string | number>>;
+export type GymSearch = Partial<Record<'q' | 'city' | 'facility' | 'minRating' | 'minPrice' | 'maxPrice' | 'lat' | 'lng' | 'sort' | 'page' | 'limit', string | number>>;
 
 export const searchGyms = async (params: GymSearch) => {
   const response = await api.get<{ items: Gym[]; total: number; page: number }>('/gym', { params: { ...params, paged: 1 } });
   return response.data;
 };
 
-export const getGymCities = async () => {
-  const response = await api.get<string[]>('/gym/cities');
-  return response.data;
-};
+export type FilterOption = { name: string; total: number };
+
+export const getGymFilters = async () =>
+  (await api.get<{ cities: FilterOption[]; facilities: FilterOption[] }>('/gym/filters')).data;
 
 export const enrollMember = async (gymId: string, planId?: string, preferredPaymentMethod?: string) => {
   const response = await api.post('/members/enroll', {
@@ -136,7 +136,7 @@ export const updateMyGym = async (data: GymProfileInput) => {
 export interface ChangeRequest {
   id: string;
   ref: string;
-  type?: 'GYM_PROFILE_CHANGE' | 'GYM_REGISTRATION';
+  type?: 'GYM_PROFILE_CHANGE' | 'GYM_REGISTRATION' | 'ACCOUNT_EMAIL_CHANGE';
   status: 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   currentValue: Record<string, string | null> | null;
   proposedValue: Record<string, string | null> | null;

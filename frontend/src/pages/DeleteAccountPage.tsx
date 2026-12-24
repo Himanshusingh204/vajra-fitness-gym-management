@@ -9,7 +9,7 @@ export default function DeleteAccountPage() {
   usePageMeta('Delete your account', 'How to delete your Kavach Fitness account and what happens to your data.', '/delete-account');
   return (
     <div className="min-h-screen bg-[var(--color-base)]">
-      <div className="mx-auto max-w-3xl px-4 py-20 leading-relaxed text-[var(--color-charcoal)] sm:px-6">
+      <div className="mx-auto max-w-3xl px-4 pb-20 pt-8 leading-relaxed text-[var(--color-charcoal)] sm:px-6">
         <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white">Delete your account</h1>
         <p className="mt-3 text-[var(--color-muted)]">For the Kavach Fitness website and mobile app.</p>
 

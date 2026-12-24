@@ -54,10 +54,7 @@ const StaffDashboard = () => {
 
   const checkedInMemberIds = new Set((attendance?.records || []).map((r: any) => r.memberId));
 
-  const filteredMembers = (members || []).filter((m: any) =>
-    m.user?.username?.toLowerCase().includes(search.toLowerCase()) ||
-    m.user?.email?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredMembers = (members || []).filter((m: any) => m.user?.username?.toLowerCase().includes(search.trim().toLowerCase()));
 
   if (!activeTab) return <Navigate to="/staff" replace />;
   if (activeTab === 'account') return <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10"><AccountSettings /></div>;
@@ -82,8 +79,8 @@ const StaffDashboard = () => {
                 <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   className="input-field pl-10"
-                  placeholder="Search member by name or email…"
-                  aria-label="Search members by name or email"
+                  placeholder="Search member by name…"
+                  aria-label="Search members by name"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -99,7 +96,7 @@ const StaffDashboard = () => {
                         </div>
                         <div className="min-w-0">
                           <p className="font-bold dark:text-white truncate">{m.user?.username}</p>
-                          <p className="text-xs text-gray-500 truncate">{m.user?.email}</p>
+                          <p className="text-xs text-gray-500 truncate">{m.membershipPlan?.name || 'No plan'}</p>
                         </div>
                       </div>
                       {alreadyChecked ? (
@@ -174,7 +171,7 @@ const StaffDashboard = () => {
             <div className="p-6">
               <div className="relative mb-4">
                 <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input className="input-field pl-10" placeholder="Search by name or email…" aria-label="Search members by name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input className="input-field pl-10" placeholder="Search by name…" aria-label="Search members by name" value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
               <div className="divide-y divide-gray-100 dark:divide-white/5">
                 {filteredMembers.map((m: any) => (
@@ -185,7 +182,7 @@ const StaffDashboard = () => {
                       </div>
                       <div>
                         <p className="font-bold dark:text-white">{m.user?.username}</p>
-                        <p className="text-xs text-gray-500">{m.user?.email} · {m.user?.phone || 'No phone'}</p>
+                        <p className="text-xs text-gray-500">{m.membershipPlan?.name || 'No plan'}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -194,7 +191,6 @@ const StaffDashboard = () => {
                         m.status === 'PENDING' ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' :
                         'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
                       }`}>{m.status}</span>
-                      <span className="text-xs font-semibold text-gray-500">{m.membershipPlan?.name || 'No plan'}</span>
                     </div>
                   </div>
                 ))}

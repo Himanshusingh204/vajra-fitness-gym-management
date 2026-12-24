@@ -49,10 +49,10 @@ const VendorRegisterPage = () => {
     formState: { errors, isSubmitting },
   } = useForm<FormValues, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { terms: false }, shouldFocusError: false });
 
-  const onSubmit = async ({ username, email, phone, password, gymName, city, state, address }: z.output<typeof schema>) => {
+  const onSubmit = async ({ username, handle, email, phone, password, gymName, city, state, address }: z.output<typeof schema>) => {
     setFormError('');
     try {
-      const { token, user, message } = (await api.post('/auth/register/vendor', { username, email, phone, password, gymName, city, state, address })).data;
+      const { token, user, message } = (await api.post('/auth/register/vendor', { username, handle, email, phone, password, gymName, city, state, address })).data;
       setAuth(user, token);
       addNotification('success', message || 'Account created. Now fill in your gym application.');
       navigate(ROUTES.partnerApply, { replace: true });
@@ -61,9 +61,9 @@ const VendorRegisterPage = () => {
       let focusedField: string | undefined;
       for (const issue of issues) {
         const field = issue.path?.split('.')[0];
-        if (field && ['username', 'email', 'phone', 'password', 'gymName', 'city', 'state', 'address'].includes(field)) {
+        if (field && ['username', 'handle', 'email', 'phone', 'password', 'gymName', 'city', 'state', 'address'].includes(field)) {
           setFieldError(field as keyof FormValues, { type: 'server', message: issue.message || 'Please check this field' });
-          focusedField ??= ({ username: 'reg-name', email: 'reg-email', phone: 'reg-phone', password: 'reg-password', gymName: 'owner-gym', city: 'owner-city', state: 'owner-state', address: 'owner-address' } as Record<string, string>)[field];
+          focusedField ??= ({ username: 'reg-name', handle: 'reg-handle', email: 'reg-email', phone: 'reg-phone', password: 'reg-password', gymName: 'owner-gym', city: 'owner-city', state: 'owner-state', address: 'owner-address' } as Record<string, string>)[field];
         } else if (issue.message) {
           setFormError(issue.message);
         }

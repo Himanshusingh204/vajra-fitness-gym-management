@@ -97,7 +97,7 @@ export default function PublicGymSitePage() {
         <SaveGymButton gymId={gym.id} name={gym.name} />
       </div>
       {/* Starts behind the navbar so nothing shows through the gap between them. */}
-      <div className="sticky top-[calc(var(--nav-offset)-1.25rem)] z-30 border-b pt-5 border-[var(--color-border)] bg-[var(--color-base)]/90 backdrop-blur-xl transition-[top] duration-300">
+      <div className="sticky top-[calc(var(--nav-offset)-2.25rem)] z-30 border-b pt-5 border-[var(--color-border)] bg-[var(--color-base)]/90 backdrop-blur-xl transition-[top] duration-300">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <nav aria-label={`${gym.name} pages`} className="gym-site-tabs -mx-1 flex min-w-0 flex-1 overflow-x-auto overscroll-x-contain" tabIndex={0}>
             {links.map((l) => (

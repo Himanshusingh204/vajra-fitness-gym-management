@@ -13,6 +13,7 @@ const FOOTER_LINKS = {
     ['Membership', '/membership'],
     ['Help Center', '/help'],
     ['Contact', '/contact'],
+    ['Download the App', '/download'],
     ['List Your Gym', ROUTES.listYourGym],
   ],
   Legal: [

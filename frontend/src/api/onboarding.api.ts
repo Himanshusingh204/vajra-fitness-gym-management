@@ -28,6 +28,29 @@ export interface ApplicationGym {
   galleryUrls: string[];
 }
 
+/** Only the owner and the review team see these. */
+export interface GymDetails {
+  ownerName: string | null;
+  ownerRole: string | null;
+  ownerPhone: string | null;
+  businessName: string | null;
+  businessType: string | null;
+  website: string | null;
+  instagram: string | null;
+  audience: string | null;
+  areaSqft: number | null;
+  capacity: number | null;
+  trainerCount: number | null;
+  safety: string[];
+}
+
+export const AUDIENCES: Record<string, string> = {
+  EVERYONE: 'Everyone, any time',
+  SEPARATE_HOURS: 'Everyone, with women-only hours',
+  WOMEN_ONLY: 'Women only',
+  MEN_ONLY: 'Men only',
+};
+
 export interface ApplicationPlan {
   id?: string;
   name: string;
@@ -50,6 +73,7 @@ export interface Application {
   gym: ApplicationGym;
   plans: ApplicationPlan[];
   documents: ApplicationDocument[];
+  details: GymDetails | null;
   request: {
     id: string;
     ref: string;
@@ -60,7 +84,7 @@ export interface Application {
   } | null;
 }
 
-export type ApplicationDraft = Partial<Omit<ApplicationGym, 'id' | 'status'>> & { plans?: ApplicationPlan[] };
+export type ApplicationDraft = Partial<Omit<ApplicationGym, 'id' | 'status'>> & { plans?: ApplicationPlan[]; details?: Partial<GymDetails> };
 
 export const getApplication = async () => (await api.get<Application>('/onboarding/gym')).data;
 

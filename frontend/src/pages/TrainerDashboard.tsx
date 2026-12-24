@@ -1,8 +1,9 @@
 import AccountSettings from './AccountSettings';
 import React, { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import ExportButtons from '../components/ExportButtons';
 import { useAuthStore } from '../store/useAuthStore';
-import { Navigate, useOutletContext } from 'react-router';
+import { Link, Navigate, useOutletContext } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getTrainerBookings, updateBookingStatus } from '../api/booking.api';
 import { getGymMembers } from '../api/member.api';
@@ -12,7 +13,8 @@ import { getMemberProgress } from '../api/progress.api';
 import { getMyPayslips } from '../api/payslip.api';
 import { getClasses, type GymClass } from '../api/class.api';
 import EmptyState from '../components/ui/EmptyState';
-import { Calendar, Users, Dumbbell, Clock, CheckCircle, XCircle, Plus, Download, Wallet, CalendarDays } from 'lucide-react';
+import StatTile from '../components/ui/StatTile';
+import { Calendar, Users, Clock, CheckCircle, XCircle, Plus, Download, Wallet, CalendarDays } from 'lucide-react';
 import { downloadFile } from '../services/api';
 import { ExercisePlanEditor, ExercisePlanView } from '../components/ExercisePlan';
 import { serializeExercisePlan, type ExerciseItem } from '../utils/exercisePlan';
@@ -22,6 +24,21 @@ import { localDateString } from '../utils/format';
 const isToday = (dateStr: string) => {
   return dateStr === localDateString();
 };
+
+const TrainerUnderReview = ({ rejected, gymName }: { rejected: boolean; gymName?: string }) => (
+  <div className="max-w-3xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+    <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+      <p className="text-xl font-extrabold text-[var(--color-deepgray)]">{rejected ? `${gymName} did not approve your application` : `${gymName} is reviewing your application`}</p>
+      <p className="mt-2 text-[var(--color-muted)]">
+        {rejected
+          ? 'Contact the gym if you think this is a mistake.'
+          : 'Your schedule, clients, workouts and earnings open as soon as the gym approves you. We will send you a notification.'}
+      </p>
+      {!rejected && <p className="mt-4 text-[var(--color-charcoal)]">Meanwhile, fill in your trainer profile so the gym knows your work.</p>}
+      <Link to="/trainer/account" className="btn-primary mt-5 min-h-11">Edit my profile</Link>
+    </div>
+  </div>
+);
 
 const TrainerDashboard = () => {
   const user = useAuthStore(state => state.user);
@@ -33,11 +50,14 @@ const TrainerDashboard = () => {
     queryFn: getMe,
   });
 
-  const gymId = me?.trainerDetails?.gym?.id;
+  const status: string | undefined = me?.trainerStatus;
+  const underReview = status === 'PENDING' || status === 'REJECTED';
+  const gymId = underReview ? undefined : me?.trainerDetails?.gym?.id;
 
   const { data: bookings, isLoading: bookingsLoading, isError: bookingsError } = useQuery({
     queryKey: ['trainerBookings'],
     queryFn: getTrainerBookings,
+    enabled: !!gymId,
     refetchInterval: 30000,
   });
 
@@ -56,7 +76,7 @@ const TrainerDashboard = () => {
   const { data: payslips = [], isLoading: payslipsLoading, isError: payslipsError } = useQuery({
     queryKey: ['myPayslips'],
     queryFn: getMyPayslips,
-    enabled: activeTab === 'overview' || activeTab === 'earnings',
+    enabled: !!gymId && (activeTab === 'overview' || activeTab === 'earnings'),
     refetchInterval: 60000,
   });
 
@@ -96,7 +116,16 @@ const TrainerDashboard = () => {
     .reduce((sum, p) => sum + Number(p.netPay), 0);
   const mySlipCount = slips?.filter((s: any) => s.trainer?.user?.username === user?.username).length ?? 0;
 
+  const nextSessions = (bookings ?? [])
+    .filter((b: any) => ['PENDING', 'CONFIRMED'].includes(b.status) && b.date >= localDateString())
+    .sort((a: any, b: any) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+    .slice(0, 5);
+
   if (!activeTab) return <Navigate to="/trainer" replace />;
+
+  // Your own account opens whatever the state of the gym's data.
+  if (activeTab === 'account') return <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10"><AccountSettings /></div>;
+  if (underReview) return <TrainerUnderReview rejected={status === 'REJECTED'} gymName={me?.trainerDetails?.gym?.name} />;
 
   const dashboardError = meError || bookingsError || membersError || slipsError || payslipsError || classesError;
   if (dashboardError) return <div role="alert" className="max-w-7xl mx-auto p-6">Could not load your dashboard. <button type="button" className="underline" onClick={() => queryClient.refetchQueries({ type: 'active', stale: true })}>Try again</button></div>;
@@ -104,7 +133,6 @@ const TrainerDashboard = () => {
   return (
     <>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-        {activeTab === 'account' && <AccountSettings />}
         {activeTab === 'overview' && (
           <div className="mb-6">
             <h2 className="text-2xl font-extrabold dark:text-white">Welcome back, {user?.username?.split(' ')[0]}</h2>
@@ -117,37 +145,34 @@ const TrainerDashboard = () => {
         )}
 
         {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 stagger">
-            <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
-              <Users className="w-8 h-8 text-blue-500 mb-4" aria-hidden="true" />
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Active Clients</p>
-              <p className="text-3xl font-extrabold dark:text-white">{activeClients}</p>
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-3 stagger sm:gap-4 lg:grid-cols-4">
+              <StatTile label="Sessions today" value={todayCount} hint={`${upcomingCount} coming up`} icon={Calendar} tone="primary" to="/trainer/schedule" />
+              <StatTile label="Active clients" value={activeClients} hint="Members at your gym" icon={Users} to="/trainer/clients" />
+              <StatTile label="Sessions completed" value={completedCount} hint={`${mySlipCount} workout plans sent`} icon={CheckCircle} tone="good" to="/trainer/bookings" />
+              <StatTile label="Earned this month" value={monthEarnings} prefix="₹" hint="From your payslips" icon={Wallet} tone="warn" to="/trainer/earnings" />
             </div>
-            <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
-              <Wallet className="w-8 h-8 text-emerald-500 mb-4" aria-hidden="true" />
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Earned This Month</p>
-              <p className="text-3xl font-extrabold dark:text-white">₹{monthEarnings.toLocaleString('en-IN')}</p>
-            </div>
-            <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
-              <Calendar className="w-8 h-8 text-[var(--color-primary)] mb-4" aria-hidden="true" />
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Today's Sessions</p>
-              <p className="text-3xl font-extrabold dark:text-white">{todayCount}</p>
-            </div>
-            <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
-              <Clock className="w-8 h-8 text-amber-500 mb-4" aria-hidden="true" />
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Upcoming Sessions</p>
-              <p className="text-3xl font-extrabold dark:text-white">{upcomingCount}</p>
-            </div>
-            <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
-              <Dumbbell className="w-8 h-8 text-purple-500 mb-4" aria-hidden="true" />
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Slips Assigned</p>
-              <p className="text-3xl font-extrabold dark:text-white">{mySlipCount}</p>
-            </div>
-            <div className="bg-[var(--color-surface)] p-6 rounded-lg border border-[var(--color-border)]">
-              <CheckCircle className="w-8 h-8 text-green-500 mb-4" aria-hidden="true" />
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">Completed Sessions</p>
-              <p className="text-3xl font-extrabold dark:text-white">{completedCount}</p>
-            </div>
+            <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+              <div className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-4">
+                <h3 className="font-bold text-[var(--color-deepgray)]">Next sessions</h3>
+                <Link to="/trainer/bookings" className="text-sm font-semibold text-[var(--color-primary)] hover:underline">All sessions</Link>
+              </div>
+              {nextSessions.length === 0 ? (
+                <EmptyState icon={<Calendar className="h-8 w-8" />} title="Nothing booked yet" hint="Sessions members book with you show up here." />
+              ) : (
+                <ul className="divide-y divide-[var(--color-border)]">
+                  {nextSessions.map((b: any) => (
+                    <li key={b.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-[var(--color-deepgray)]">{b.user?.username}</p>
+                        <p className="text-xs text-[var(--color-muted)]">{isToday(b.date) ? 'Today' : b.date} at {b.time}</p>
+                      </div>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${b.status === 'CONFIRMED' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{b.status === 'CONFIRMED' ? 'Confirmed' : 'Waiting for you'}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         )}
 
@@ -385,7 +410,7 @@ const TrainerDashboard = () => {
                   <table className="table-stack w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-white/5">
                       <tr>
-                        {['Month', 'Basic', 'Bonus', 'Deductions', 'Net pay', 'Status'].map((h) => (
+                        {['Month', 'Basic', 'Bonus', 'Deductions', 'Net pay', 'Status', 'Payslip'].map((h) => (
                           <th scope="col" key={h} className="text-left px-6 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">{h}</th>
                         ))}
                       </tr>
@@ -401,6 +426,7 @@ const TrainerDashboard = () => {
                           <td data-label="Status" className="px-6 py-3">
                             <span className={`text-xs font-bold px-2 py-1 rounded-full ${p.status === 'PAID' ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'}`}>{p.status}</span>
                           </td>
+                          <td data-label="Payslip" className="px-6 py-3"><ExportButtons path={`/payslips/${p.id}`} name={`payslip-${p.year}-${p.month}`} pdfOnly /></td>
                         </tr>
                       ))}
                     </tbody>

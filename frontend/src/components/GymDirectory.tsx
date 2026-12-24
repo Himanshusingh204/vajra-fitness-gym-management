@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { ArrowRight, BadgeCheck, ChevronLeft, ChevronRight, Clock, LocateFixed, MapPin, RefreshCw, Search, X } from 'lucide-react';
-import { getGymCities, searchGyms, type Gym } from '../api/gym.api';
+import { ArrowRight, BadgeCheck, ChevronLeft, ChevronRight, Clock, LocateFixed, MapPin, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
+import { getGymFilters, searchGyms, type Gym } from '../api/gym.api';
 import { useTableQuery } from './ui/useTableQuery';
 import { formatDuration, formatPrice } from '../utils/format';
 import { Reveal } from './Reveal';
+import { PRICE_BANDS, pickedList } from '../utils/gymFilters';
+import GymFilters from './GymFilters';
+import GymLogo from './GymLogo';
 import SaveGymButton from './SaveGymButton';
 import { RatingBadge } from './Stars';
 import { cheapestPlan, gymAccent, splitList } from '../pages/gym-site/gymData';
 
 const MAX_FACILITIES = 4;
 const PAGE_SIZE = 12;
-const TABLE_OPTS = { pageSize: PAGE_SIZE, sort: { key: 'relevance', dir: 'asc' as const }, filterKeys: ['city', 'facility', 'minPrice', 'maxPrice', 'lat', 'lng'] };
+const TABLE_OPTS = { pageSize: PAGE_SIZE, sort: { key: 'relevance', dir: 'asc' as const }, filterKeys: ['city', 'facility', 'minPrice', 'maxPrice', 'minRating', 'lat', 'lng'] };
 
 function GymCover({ gym, className }: { gym: Gym; className: string }) {
   if (gym.imageUrl) {
@@ -33,7 +36,7 @@ function GymCard({ gym, featured, index }: { gym: Gym; featured: boolean; index:
   const place = gym.location || [gym.city, gym.state].filter(Boolean).join(', ');
 
   return (
-    <Reveal delay={(index % 3) * 80} className={featured ? 'md:col-span-2' : ''}>
+    <Reveal delay={(index % 2) * 80} className={featured ? 'sm:col-span-2 lg:col-span-1 xl:col-span-2' : ''}>
       <article
         style={gymAccent(gym.brandColor)}
         className={`group relative flex h-full overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] transition-[border-color,box-shadow] duration-300 hover:border-[var(--color-border-strong)] hover:shadow-[0_20px_45px_-32px_rgba(0,0,0,0.45)] ${
@@ -58,8 +61,9 @@ function GymCard({ gym, featured, index }: { gym: Gym; featured: boolean; index:
         </div>
 
         <div className={`flex min-w-0 flex-1 flex-col p-5 sm:p-6 ${featured ? 'md:justify-center md:p-8' : ''}`}>
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="min-w-0 break-words text-xl font-extrabold leading-tight tracking-tight text-[var(--color-deepgray)] sm:text-2xl">
+          <div className="flex items-start gap-3">
+            <GymLogo gym={gym} className="h-11 w-11" />
+            <h3 className="min-w-0 flex-1 break-words text-xl font-extrabold leading-tight tracking-tight text-[var(--color-deepgray)] sm:text-2xl">
               <Link to={`/gyms/${gym.id}`} className="hover:text-[var(--color-primary)]">
                 {gym.name}
               </Link>
@@ -131,7 +135,7 @@ const SkeletonCard = () => (
   </div>
 );
 
-export const GymDirectory = ({ showSearch = true }: { showSearch?: boolean }) => {
+export const GymDirectory = () => {
   const { state, update, hasFilters, clearFilters } = useTableQuery(TABLE_OPTS);
   const { filters } = state;
   const sort = state.sort?.key ?? 'relevance';
@@ -150,7 +154,7 @@ export const GymDirectory = ({ showSearch = true }: { showSearch?: boolean }) =>
     placeholderData: (prev) => prev,
     staleTime: 60_000,
   });
-  const { data: cities = [] } = useQuery({ queryKey: ['public-gym-cities'], queryFn: getGymCities, staleTime: 300_000 });
+  const { data: options } = useQuery({ queryKey: ['public-gym-filters'], queryFn: getGymFilters, staleTime: 300_000 });
 
   const gyms = useMemo(() => data?.items ?? [], [data]);
   const total = data?.total ?? 0;
@@ -182,106 +186,89 @@ export const GymDirectory = ({ showSearch = true }: { showSearch?: boolean }) =>
   };
   const stopNearMe = () => update({ filters: { ...filters, lat: '', lng: '' }, sort: sort === 'distance' ? { key: 'relevance', dir: 'asc' } : state.sort });
 
-  // Facility chips come from the gyms on screen, and the chosen one always stays.
-  const facilityOptions = useMemo(() => {
-    const seen = new Set(gyms.flatMap((g) => splitList(g.facilities)));
-    if (filters.facility) seen.add(filters.facility);
-    return Array.from(seen).sort().slice(0, 10);
-  }, [gyms, filters.facility]);
-
   const filtering = hasFilters;
-  const chip = (active: boolean) =>
-    `shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors ${
-      active
-        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
-        : 'border-[var(--color-border-strong)] text-[var(--color-charcoal)] hover:border-[var(--color-primary)]'
-    }`;
+  const clearAll = () => { setText(''); clearFilters(); };
+  const sheet = useRef<HTMLDialogElement>(null);
+
+  // What is applied right now; each one can be taken off by itself.
+  const without = (key: string, name: string) => ({ [key]: pickedList(filters[key]).filter((v) => v !== name).join(',') });
+  const { minPrice = '', maxPrice = '' } = filters;
+  const applied: { label: string; remove: () => void }[] = [
+    ...(state.search ? [{ label: `"${state.search}"`, remove: () => { setText(''); update({ search: '' }); } }] : []),
+    ...(near ? [{ label: 'Near me', remove: stopNearMe }] : []),
+    ...['city', 'facility'].flatMap((key) => pickedList(filters[key]).map((name) => ({ label: name, remove: () => setFilter(without(key, name)) }))),
+    ...(filters.minRating ? [{ label: `${filters.minRating} stars & up`, remove: () => setFilter({ minRating: '' }) }] : []),
+    ...(minPrice || maxPrice
+      ? [{
+          label: PRICE_BANDS.find(([, min, max]) => min === minPrice && max === maxPrice)?.[0] ?? (minPrice && maxPrice ? `₹${minPrice} to ₹${maxPrice}` : minPrice ? `From ₹${minPrice}` : `Up to ₹${maxPrice}`),
+          remove: () => setFilter({ minPrice: '', maxPrice: '' }),
+        }]
+      : []),
+  ];
+  const panel = (
+    <GymFilters cities={options?.cities ?? []} facilities={options?.facilities ?? []} filters={filters} onChange={setFilter} near={near} onNear={near ? stopNearMe : findNearMe} geoError={geoError} />
+  );
   const pageBtn = 'btn-outline min-h-11 disabled:opacity-40';
 
   return (
-    <div>
-      {showSearch && (
-        <div className="mb-10 space-y-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h3 className="text-lg font-bold text-[var(--color-deepgray)]">Find your fit</h3>
-              <p className="mt-1 text-sm text-[var(--color-muted)]">Search by name or narrow down your options.</p>
-            </div>
-            {filtering && <button type="button" onClick={() => { setText(''); clearFilters(); }} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--color-primary)] hover:underline"><X className="h-4 w-4" /> Clear filters</button>}
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <aside aria-label="Filters" className="hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
+        {panel}
+      </aside>
+
+      <dialog ref={sheet} aria-label="Filters" className="filter-sheet" onClick={(e) => e.target === e.currentTarget && sheet.current?.close()}>
+        <div className="flex max-h-[85dvh] flex-col">
+          <div className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3">
+            <p className="text-lg font-bold text-[var(--color-deepgray)]">Filters</p>
+            <button type="button" aria-label="Close filters" onClick={() => sheet.current?.close()} className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-muted)]"><X className="h-5 w-5" /></button>
           </div>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--color-muted)]" />
-            <input
-              type="search"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Search by gym, area or facility"
-              aria-label="Search gyms"
-              className="input-field py-3 pl-12"
-            />
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">{panel}</div>
+          <div className="flex gap-3 border-t border-[var(--color-border)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <button type="button" className="btn-outline min-h-11" onClick={clearAll}>Clear all</button>
+            <button type="button" className="btn-primary min-h-11 flex-1" onClick={() => sheet.current?.close()}>Show {total} {total === 1 ? 'gym' : 'gyms'}</button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
-            <select value={filters.city ?? ''} onChange={(e) => setFilter({ city: e.target.value })} aria-label="City" className="input-field min-h-11">
-              <option value="">All cities</option>
-              {cities.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-            <select value={sort} onChange={(e) => update({ sort: { key: e.target.value, dir: 'asc' } })} aria-label="Sort gyms" className="input-field min-h-11">
+        </div>
+      </dialog>
+
+      <div className="min-w-0">
+      <div className="mb-4 space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--color-muted)]" />
+          <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search by gym, area or facility" aria-label="Search gyms" className="input-field py-3 pl-12" />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" className="btn-outline min-h-11 px-4 lg:hidden" onClick={() => sheet.current?.showModal()}>
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Filters{applied.length > 0 && ` (${applied.length})`}
+          </button>
+          <p className="hidden text-sm text-[var(--color-muted)] sm:block" aria-live="polite">
+            {!isLoading && !isError && (total === 0 ? 'No results' : <><b className="text-[var(--color-deepgray)]">{total}</b> {total === 1 ? 'gym' : 'gyms'}{pages > 1 && `, page ${state.page} of ${pages}`}</>)}
+          </p>
+          <label className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+            <span className="hidden sm:inline">Sort by</span>
+            <select value={sort} onChange={(e) => update({ sort: { key: e.target.value, dir: 'asc' } })} aria-label="Sort gyms" className="input-field min-h-11 w-auto font-semibold">
               <option value="relevance">Best match</option>
               <option value="price">Lowest price</option>
+              <option value="rating">Top rated</option>
               <option value="newest">Newest</option>
               {near && <option value="distance">Nearest</option>}
             </select>
-            <input
-              key={`min-${filters.minPrice ?? ''}`}
-              type="number"
-              min={0}
-              inputMode="numeric"
-              defaultValue={filters.minPrice ?? ''}
-              onBlur={(e) => e.target.value !== (filters.minPrice ?? '') && setFilter({ minPrice: e.target.value })}
-              placeholder="Min price"
-              aria-label="Minimum price"
-              className="input-field min-h-11"
-            />
-            <input
-              key={`max-${filters.maxPrice ?? ''}`}
-              type="number"
-              min={0}
-              inputMode="numeric"
-              defaultValue={filters.maxPrice ?? ''}
-              onBlur={(e) => e.target.value !== (filters.maxPrice ?? '') && setFilter({ maxPrice: e.target.value })}
-              placeholder="Max price"
-              aria-label="Maximum price"
-              className="input-field min-h-11"
-            />
-            <button type="button" onClick={near ? stopNearMe : findNearMe} className={`${near ? 'btn-primary' : 'btn-outline'} min-h-11 justify-center sm:col-span-2 lg:col-span-1`} aria-pressed={near}>
-              <LocateFixed className="h-4 w-4" />
-              {near ? 'Near me: on' : 'Near me'}
-            </button>
-          </div>
-          {geoError && <p role="alert" className="text-sm text-[var(--color-primary)]">{geoError}</p>}
-          {facilityOptions.length > 0 && (
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by facility">
-              {facilityOptions.map((f) => (
-                <button key={f} type="button" aria-pressed={filters.facility === f} onClick={() => setFilter({ facility: filters.facility === f ? '' : f })} className={chip(filters.facility === f)}>
-                  {f}
-                </button>
-              ))}
-            </div>
-          )}
-          {!isLoading && !isError && (
-            <p className="border-t border-[var(--color-border)] pt-4 text-sm font-semibold text-[var(--color-muted)]" aria-live="polite">
-              {total} {total === 1 ? 'gym' : 'gyms'}
-              {filters.city && ` in ${filters.city}`}
-            </p>
-          )}
+          </label>
         </div>
-      )}
+        {applied.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {applied.map((a) => (
+              <button key={a.label} type="button" onClick={a.remove} aria-label={`Remove filter ${a.label}`} className="pop-in inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--color-primary)]/10 px-3 text-sm font-semibold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary)]/20">
+                {a.label} <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ))}
+            <button type="button" onClick={clearAll} className="min-h-9 px-2 text-sm font-semibold text-[var(--color-muted)] underline-offset-4 hover:underline">Clear all</button>
+          </div>
+        )}
+      </div>
 
       {isLoading ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          {[0, 1].map((i) => (
             <SkeletonCard key={i} />
           ))}
         </div>
@@ -303,16 +290,16 @@ export const GymDirectory = ({ showSearch = true }: { showSearch?: boolean }) =>
             {filtering ? 'Try another name, area or city.' : 'Partner gyms will appear here once they go live.'}
           </p>
           {filtering && (
-            <button type="button" onClick={() => { setText(''); clearFilters(); }} className="btn-outline mt-5">
+            <button type="button" onClick={clearAll} className="btn-outline mt-5">
               <X className="h-4 w-4" />
               Clear filters
             </button>
           )}
         </div>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={`grid gap-6 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 ${isFetching ? 'opacity-60' : ''}`}>
           {gyms.map((gym, i) => (
-            <GymCard key={gym.id} gym={gym} index={i} featured={!filtering && state.page === 1 && i === 0 && gyms.length > 3 && (gyms.length - 1) % 3 === 0} />
+            <GymCard key={gym.id} gym={gym} index={i} featured={!filtering && state.page === 1 && i === 0 && gyms.length > 2 && gyms.length % 2 === 1} />
           ))}
         </div>
       )}
@@ -330,6 +317,7 @@ export const GymDirectory = ({ showSearch = true }: { showSearch?: boolean }) =>
           </button>
         </nav>
       )}
+      </div>
     </div>
   );
 };

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Wallet, Receipt, TrendingDown, Plus, Trash2, Download, RotateCcw } from 'lucide-react';
+import { Wallet, Receipt, TrendingDown, Plus, Trash2, RotateCcw } from 'lucide-react';
 import { getExpenses, recordExpense, deleteExpense, getExpenseSummary, type Expense } from '../../api/expense.api';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { downloadFile } from '../../services/api';
+import ExportButtons from '../../components/ExportButtons';
 import { localDateString } from '../../utils/format';
 
 const CATEGORIES = [
@@ -96,8 +96,6 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
       setDeleteTarget(null);
     },
   });
-
-  const exportCsv = () => downloadFile(`/exports/gym/${gymId}/expenses.csv`, 'expenses.csv');
 
   const topCategory = summary?.byCategory?.length
     ? [...summary.byCategory].sort((a, b) => (b._sum.amount ?? 0) - (a._sum.amount ?? 0))[0]
@@ -251,9 +249,7 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
         <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
           <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap justify-between items-center gap-3">
             <h2 className="font-bold text-lg dark:text-white">Expenses ({expenses.length})</h2>
-            <button onClick={exportCsv} className="btn-outline text-sm px-3 py-1.5" disabled={expenses.length === 0}>
-              <Download className="w-3.5 h-3.5" /> CSV
-            </button>
+            <ExportButtons path={`/exports/gym/${gymId}/expenses`} name="expenses" query={categoryFilter === 'ALL' ? '' : `category=${categoryFilter}`} />
           </div>
 
           <div className="px-6 pt-4 flex flex-wrap gap-2">

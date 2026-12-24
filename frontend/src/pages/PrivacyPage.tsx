@@ -17,14 +17,14 @@ const PrivacyPage = () => {
   );
   return (
   <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">
       <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-3">Privacy Policy</h1>
       <p className="text-gray-500 dark:text-gray-400 mb-12 text-sm">
         Last updated: 23 December 2026 · Effective for all Kavach Fitness platform users
       </p>
 
       <Section title="1. Information We Collect">
-        <p>When you register or use the Kavach Fitness platform, we collect your name, email address, mobile number, and gym affiliation. If you allow notifications in the mobile app, we also store a device token to deliver them. Payment transactions are processed via Razorpay and we do not store card or bank details on our servers.</p>
+        <p>When you register or use the Kavach Fitness platform, we collect your name, email address, mobile number, and gym affiliation. You can also add your date of birth and gender; these are optional and only you can see them in the app. Gym owners give us business details and documents, which only our review team sees. If you allow notifications in the mobile app, we also store a device token to deliver them. Payment transactions are processed via Razorpay and we do not store card or bank details on our servers.</p>
       </Section>
 
       <Section title="2. How We Use Your Information">

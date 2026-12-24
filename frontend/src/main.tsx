@@ -6,6 +6,7 @@ import App from './App.tsx';
 import { useAuthStore } from './store/useAuthStore';
 import { reportWebVitals } from './utils/reportWebVitals';
 import { setupBotId } from './utils/botid';
+import { listenForInstallPrompt } from './hooks/useInstallPrompt';
 
 // Restore persisted theme before first paint
 const stored = localStorage.getItem('vf-theme');
@@ -32,6 +33,9 @@ const queryClient = new QueryClient({
 });
 
 setupBotId();
+listenForInstallPrompt();
+// Fonts load as a print sheet so they never hold up the first paint; switch them on here.
+document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][media="print"]')?.setAttribute('media', 'all');
 
 // Restore an existing httpOnly refresh-token session on startup (no token is
 // persisted in localStorage, so a refresh cookie is the only thing that can

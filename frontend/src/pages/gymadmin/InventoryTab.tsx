@@ -7,11 +7,13 @@ import {
   updateProduct,
   deleteProduct,
   getCategories,
+  createCategory,
   getSales,
   createSale,
   type Product,
 } from '../../api/inventory.api';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import ExportButtons from '../../components/ExportButtons';
 
 type ProductFormState = {
   name: string;
@@ -52,6 +54,16 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
     queryKey: ['inventory-categories', gymId],
     queryFn: () => getCategories(gymId),
     enabled: !!gymId,
+  });
+
+  const [newCategory, setNewCategory] = useState('');
+  const createCategoryMut = useMutation({
+    mutationFn: (name: string) => createCategory(gymId, name),
+    onSuccess: (category) => {
+      qc.invalidateQueries({ queryKey: ['inventory-categories', gymId] });
+      setProductForm((form) => ({ ...form, categoryId: category.id }));
+      setNewCategory('');
+    },
   });
 
   const { data: sales = [], isLoading: salesLoading } = useQuery({
@@ -205,14 +217,17 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
           <h2 className="font-bold text-lg text-[var(--color-deepgray)] dark:text-white flex items-center gap-2">
             <Package className="w-5 h-5 text-[var(--color-primary)]" /> Products ({products.length})
           </h2>
-          <button
-            type="button"
-            onClick={() => setShowAddProduct((v) => !v)}
-            className="btn-primary text-sm px-4 py-2"
-          >
-            {showAddProduct ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            {showAddProduct ? 'Close' : 'Add Product'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButtons path={`/exports/gym/${gymId}/stock`} name="stock" />
+            <button
+              type="button"
+              onClick={() => setShowAddProduct((v) => !v)}
+              className="btn-primary text-sm px-4 py-2"
+            >
+              {showAddProduct ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              {showAddProduct ? 'Close' : 'Add Product'}
+            </button>
+          </div>
         </div>
 
         {showAddProduct && (
@@ -241,6 +256,10 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
+                <div className="mt-2 flex gap-2">
+                  <input className="input-field" aria-label="New category name" placeholder="New category" maxLength={100} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} />
+                  <button type="button" className="btn-outline px-3" disabled={newCategory.trim().length < 2 || createCategoryMut.isPending} onClick={() => createCategoryMut.mutate(newCategory.trim())}>Add</button>
+                </div>
               </div>
               <div className="sm:col-span-2 lg:col-span-1">
                 <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Description</label>
@@ -437,8 +456,9 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
 
       {/* Recent Sales */}
       <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[var(--color-border)]">
+        <div className="px-6 py-4 border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-bold text-lg text-[var(--color-deepgray)] dark:text-white">Recent Sales ({sales.length})</h2>
+          <ExportButtons path={`/exports/gym/${gymId}/sales`} name="sales" />
         </div>
         {salesLoading ? (
           <div className="p-6">

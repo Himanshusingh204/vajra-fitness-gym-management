@@ -3,18 +3,18 @@ import type { ReactNode } from 'react';
 export type AuthRole = 'member' | 'trainer' | 'owner' | 'admin';
 
 const AUTH_IMAGES: Record<AuthRole, string> = {
-  member: '/images/auth-member-pexels.jpg',
-  trainer: '/images/auth-trainer-pexels.jpg',
-  owner: '/images/auth-owner-pexels.jpg',
-  admin: '/images/auth-admin-pexels.jpg',
+  member: '/images/auth-member.webp',
+  trainer: '/images/auth-trainer.webp',
+  owner: '/images/auth-owner.webp',
+  admin: '/images/auth-admin.webp',
 };
 
 // Keep the role-specific sign-in portraits distinct from registration imagery.
 // These optimized assets are already bundled with the site.
 const REGISTER_IMAGES: Record<AuthRole, { src: string; alt: string }> = {
   member: { src: '/gym/2.webp', alt: 'Athlete preparing to lift a barbell' },
-  trainer: { src: '/gym/1.webp', alt: 'A rack of weights inside a gym' },
-  owner: { src: '/gym/4.webp', alt: 'A bright gym with strength training equipment' },
+  trainer: { src: '/gym/1.webp', alt: 'Dumbbells on a rack in a gym' },
+  owner: { src: '/gym/hero.webp', alt: 'A gym floor with free weights and city views' },
   admin: { src: AUTH_IMAGES.admin, alt: 'Athletes participating in a coached indoor gym workout' },
 };
 
@@ -63,12 +63,12 @@ interface AuthSplitLayoutProps {
 const AuthSplitLayout = ({ role, variant = 'login', title, subtitle, top, wide = false, eyebrow, bare = false, children }: AuthSplitLayoutProps) => {
   const panel = PANELS[role];
   const photo = variant === 'chooser'
-    ? { src: '/gym/5.webp', alt: 'Strength training equipment in a gym' }
+    ? { src: '/images/auth-atmosphere.webp', alt: 'A weight bench and dumbbells in a gym at sunset' }
     : variant === 'register' ? REGISTER_IMAGES[role] : { src: AUTH_IMAGES[role], alt: panel.alt };
   return (
-    <div className="relative grid min-h-[calc(100dvh-5rem)] overflow-hidden bg-[var(--color-base)] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
-      <aside className="relative z-10 block h-40 overflow-hidden bg-[var(--color-section-dark)] md:sticky md:top-[88px] md:h-[calc(100dvh-88px)] md:min-h-[560px] md:rounded-tr-[2.5rem]">
-        <img src={photo.src} alt={photo.alt} className="absolute inset-0 h-full w-full object-cover object-center md:object-[center_35%]" fetchPriority="high" />
+    <div className="relative grid min-h-[calc(100dvh-5rem)] overflow-clip bg-[var(--color-base)] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
+      <aside className="relative z-10 mx-3 block h-44 overflow-hidden rounded-3xl bg-[var(--color-section-dark)] md:sticky md:top-[100px] md:mx-0 md:ml-4 md:h-[calc(100dvh-116px)] md:min-h-[540px]">
+        <img src={photo.src} alt={photo.alt} className="absolute inset-0 h-full w-full object-cover object-[center_25%]" fetchPriority="high" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10" />
         <div className="absolute inset-x-0 bottom-0 max-w-xl p-5 md:p-8 lg:p-10 xl:p-14">
           <p className="mb-2 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75 md:mb-4 md:text-xs">
@@ -80,7 +80,7 @@ const AuthSplitLayout = ({ role, variant = 'login', title, subtitle, top, wide =
         </div>
       </aside>
 
-      <section className="relative z-10 flex min-w-0 justify-center px-4 pb-16 pt-8 sm:px-8 md:items-center md:py-12 lg:px-14">
+      <section className="relative z-10 flex min-w-0 justify-center px-4 pb-16 pt-8 sm:px-8 md:pb-10 md:pt-4 lg:px-14">
         <div className={`w-full ${wide ? 'max-w-xl' : 'max-w-[28rem]'}`}>
           <div className="auth-stagger">
             {top}

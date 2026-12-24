@@ -22,7 +22,7 @@ export default function SaveGymButton({ gymId, name, className = '' }: { gymId: 
       aria-pressed={saved}
       aria-label={saved ? `Remove ${name} from saved gyms` : `Save ${name}`}
       disabled={toggle.isPending}
-      onClick={() => (user ? toggle.mutate() : navigate(ROUTES.login))}
+      onClick={() => (user ? toggle.mutate() : navigate(`${ROUTES.login}?redirect=${encodeURIComponent(`/gyms/${gymId}`)}`))}
       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-charcoal)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${className}`}
     >
       <Heart aria-hidden="true" className={`h-5 w-5 ${saved ? 'fill-[var(--color-primary)] text-[var(--color-primary)]' : ''}`} />

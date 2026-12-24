@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
-import { Navigate, useNavigate, useOutletContext } from 'react-router';
+import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Building2, CheckCircle, Clock, Plus, Pencil, Trash2, Mail, FileText, Star, XCircle,
-  Diamond, CreditCard, DollarSign, AlertTriangle, Archive, Pin, Tag, FileCode, CalendarDays,
-} from 'lucide-react';
+import { Building2, CheckCircle, Clock, Plus, Pencil, Trash2, Mail, FileText, Star, XCircle, Diamond, CreditCard, DollarSign, AlertTriangle, Archive, Pin, Tag, FileCode, CalendarDays, Users, Dumbbell, UserCog } from 'lucide-react';
 import api, { downloadFile } from '../services/api';
 import { getPendingBranches, approveBranch, rejectBranch, type PendingBranch } from '../api/branch.api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import ExportButtons from '../components/ExportButtons';
 import { LineChart } from '../components/charts';
 import WebsiteRequestsPanel from './superadmin/WebsiteRequestsPanel';
 import ChangeRequestsPanel from './superadmin/ChangeRequestsPanel';
@@ -15,6 +13,8 @@ import SystemStatus from './superadmin/SystemStatus';
 import FinancePanel from './superadmin/FinancePanel';
 import AccountSettings from './AccountSettings';
 import PanelEmpty from '../components/ui/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import StatTile from '../components/ui/StatTile';
 import DataTable, { type Column } from '../components/ui/DataTable';
 import StatusBadge from '../components/ui/StatusBadge';
 import { useTableQuery } from '../components/ui/useTableQuery';
@@ -172,8 +172,8 @@ const PRIORITY_STYLES: Record<string, string> = {
 
 const StatCard = ({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color: string }) => (
   <div className="bg-[var(--color-surface)] rounded-lg p-6 border border-[var(--color-border)] shadow-sm">
-    <p className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2">{label}</p>
-    <p className={`text-3xl font-extrabold ${color}`}>{value}</p>
+    <p className="mb-1 text-sm font-medium text-gray-500">{label}</p>
+    <p className={`text-2xl font-extrabold tabular-nums tracking-tight ${color}`}>{value}</p>
     {sub && <p className="text-xs text-gray-400 mt-1">{sub}</p>}
   </div>
 );
@@ -582,18 +582,19 @@ const SuperAdminDashboard = () => {
         {/* ANALYTICS */}
         {activeTab === 'analytics' && (
           <div className="space-y-8">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <PageHeader
+              title="Platform overview"
+              description={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              actions={<Link to="/admin/approvals" className="btn-primary min-h-11">Review approvals</Link>}
+            />
+            <div className="grid grid-cols-2 gap-3 stagger sm:gap-4 lg:grid-cols-4">
               {([
-                ['Members', overview?.members],
-                ['Trainers', overview?.trainers],
-                ['Gym owners', overview?.owners],
-                ['Gyms', overview?.gyms],
-              ] as const).map(([label, count]) => (
-                <div key={label} className="bg-[var(--color-surface)] rounded-lg p-6 border border-[var(--color-border)]">
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">{label}</p>
-                  <p className="text-3xl font-extrabold tabular-nums text-[var(--color-deepgray)] dark:text-white">{count ? count.total : '—'}</p>
-                  <p className="mt-1 text-xs text-gray-500">{count ? deltaNote(count) : 'Loading…'}</p>
-                </div>
+                ['Gyms', overview?.gyms, Building2, '/admin/gyms', 'primary'],
+                ['Members', overview?.members, Users, '/admin/users', 'plain'],
+                ['Trainers', overview?.trainers, Dumbbell, '/admin/users', 'plain'],
+                ['Gym owners', overview?.owners, UserCog, '/admin/users', 'plain'],
+              ] as const).map(([label, count, icon, to, tone]) => (
+                <StatTile key={label} label={label} value={count ? count.total : '—'} hint={count ? deltaNote(count) : 'Loading…'} icon={icon} to={to} tone={tone} />
               ))}
             </div>
 
@@ -833,7 +834,7 @@ const SuperAdminDashboard = () => {
         {activeTab === 'gyms' && (
           <Panel
             title={`Registered Gym Partners (${gyms.length})`}
-            action={<button onClick={() => downloadFile('/exports/gyms.csv', 'gyms.csv')} className="btn-outline text-sm px-3 py-1.5">Export CSV</button>}
+            action={<ExportButtons path="/exports/gyms" name="gyms" />}
           >
             {gymsLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : gyms.length === 0 ? (
               <EmptyState text="No gyms registered yet." />
@@ -1139,7 +1140,7 @@ const SuperAdminDashboard = () => {
                   {ROLES.map((r) => <option key={r} value={r}>{r === 'ALL' ? 'All roles' : r.replace('_', ' ')}</option>)}
                 </select>
               }
-              onExport={() => downloadFile(`/exports/users.csv${roleFilter === 'ALL' ? '' : `?role=${roleFilter}`}`, 'users.csv')}
+              actions={<ExportButtons path="/exports/users" name="users" query={roleFilter === 'ALL' ? '' : `role=${roleFilter}`} />}
               emptyTitle="No users yet."
             />
           </Panel>

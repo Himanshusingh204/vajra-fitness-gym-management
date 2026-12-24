@@ -1,17 +1,17 @@
 {
+  "id": "/",
   "name": "Kavach Fitness",
   "short_name": "Kavach",
-  "description": "Enterprise gym management platform for Indian fitness businesses.",
+  "description": "Members, fees, attendance, classes and staff for gyms in India.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#fdfaf6",
   "theme_color": "#800020",
+  "categories": ["business", "fitness"],
   "icons": [
-    {
-      "src": "/android-chrome-192x192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

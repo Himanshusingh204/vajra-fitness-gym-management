@@ -104,12 +104,12 @@ const AboutPage = () => {
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-hidden">
       {/* Hero */}
-      <section className="under-nav relative isolate flex min-h-[38rem] items-center overflow-hidden pb-16 pt-32 sm:min-h-[44rem]">
+      <section className="relative isolate mx-3 flex items-center overflow-hidden rounded-3xl py-14 sm:mx-4 sm:min-h-[32rem]">
         <img
           src="/images/about-team.webp"
           alt="A gym owner and coach reviewing a training plan together"
           fetchPriority="high"
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_42%]"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_18%]"
         />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/65 to-black/20" aria-hidden="true" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/45 via-transparent to-black/10" aria-hidden="true" />

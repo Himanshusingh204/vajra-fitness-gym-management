@@ -7,7 +7,7 @@ export const ROUTES = {
   partnerLogin: '/partner/login',
   partnerRegister: '/partner/register',
   listYourGym: '/list-your-gym',
-  partnerApply: '/partner/apply/details',
+  partnerApply: '/partner/apply/owner',
   partnerApplication: '/partner/application',
   trainerLogin: '/trainer/login',
   trainerRegister: '/trainer/register',

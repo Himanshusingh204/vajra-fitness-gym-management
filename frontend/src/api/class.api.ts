@@ -54,6 +54,15 @@ export const bookClass = async (classId: string) => {
   return response.data;
 };
 
+export const getMyClassBookings = async () => {
+  const response = await api.get<{ id: string; classId: string; status: 'BOOKED' | 'WAITLISTED' }[]>('/classes/my-bookings');
+  return response.data;
+};
+
+export const cancelClassBooking = async (id: string) => {
+  await api.delete(`/classes/bookings/${id}`);
+};
+
 export const getClassBookings = async (classId: string) => {
   const response = await api.get<ClassBooking[]>(`/classes/${classId}/bookings`);
   return response.data;

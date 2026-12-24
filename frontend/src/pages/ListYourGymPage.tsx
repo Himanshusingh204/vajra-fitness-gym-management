@@ -28,9 +28,9 @@ export default function ListYourGymPage() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[var(--color-base)]">
-      <section className="relative isolate flex min-h-[30rem] items-center overflow-hidden py-16 md:py-20">
+      <section className="relative isolate mx-3 flex items-center overflow-hidden rounded-3xl py-14 sm:mx-4 sm:min-h-[32rem]">
         <img
-          src="/images/auth-owner-pexels.jpg"
+          src="/images/auth-owner.webp"
           alt=""
           fetchPriority="high"
           className="absolute inset-0 -z-20 h-full w-full object-cover"

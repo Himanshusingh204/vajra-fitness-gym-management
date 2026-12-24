@@ -1,15 +1,16 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { Menu, Settings, X, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Menu, MonitorDown, Settings, X, type LucideIcon } from 'lucide-react';
 import DashboardSignOut from '../DashboardSignOut';
 import NotificationsBell from '../NotificationsBell';
 import { ThemeSelector } from '../ThemeSelector';
 import { useAuthStore } from '../../store/useAuthStore';
 
 // `id` is the section key the page body switches on; it reaches the page
-// through the outlet context.
-export type ShellLink = { to: string; id: string; label: string; icon: LucideIcon; badge?: number };
-export type ShellGroup = { label: string; links: ShellLink[] };
+// through the outlet context. A `hidden` link keeps its page but leaves the menu.
+export type ShellLink = { to: string; id: string; label: string; icon: LucideIcon; badge?: number; hidden?: boolean };
+/** `folded` groups start closed; they hold what people rarely open. */
+export type ShellGroup = { label: string; links: ShellLink[]; folded?: boolean };
 
 type Props = {
   title: ReactNode;
@@ -19,13 +20,15 @@ type Props = {
   tabBar: string[];
   /** Shown in the top bar (in the drawer on phones), e.g. the member's gym picker. */
   switcher?: ReactNode;
+  /** One line above every page, e.g. what is left to finish. */
+  banner?: ReactNode;
 };
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-150 ${
+  `shell-link flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-150 max-lg:min-h-11 ${
     isActive
-      ? 'bg-[var(--color-primary)] text-white dark:text-[var(--color-base)]'
-      : 'text-[var(--color-muted)] hover:bg-[var(--color-border)]/40 hover:text-[var(--color-deepgray)] dark:hover:text-white'
+      ? 'is-active bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
+      : 'text-[var(--color-charcoal)] hover:bg-[var(--color-border)]/40 hover:text-[var(--color-deepgray)] dark:hover:text-white'
   }`;
 
 const siteLink =
@@ -93,6 +96,10 @@ function AccountMenu() {
               {page.label}
             </Link>
           )}
+          <Link to="/download" onClick={() => setOpenPath(null)} className={`${siteLink} mb-1 flex items-center gap-2.5`}>
+            <MonitorDown className="h-4 w-4" aria-hidden="true" />
+            Get the app
+          </Link>
           <DashboardSignOut />
         </div>
       )}
@@ -109,8 +116,9 @@ const PageSkeleton = () => (
   </div>
 );
 
-export default function DashboardShell({ title, subtitle, groups, tabBar, switcher }: Props) {
+export default function DashboardShell({ title, subtitle, groups, tabBar, switcher, banner }: Props) {
   const { pathname } = useLocation();
+  const role = useAuthStore((s) => s.user?.role);
   // Remember which page opened the drawer, so any navigation (links, back button) closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
@@ -133,6 +141,20 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
   }, [drawerOpen]);
 
   const close = () => setDrawerPath(null);
+
+  const groupLinks = (group: ShellGroup) => (
+    <div className="space-y-0.5">
+      {group.links.filter((l) => !l.hidden).map(({ to, label, icon: Icon, badge }) => (
+        <NavLink key={to} to={to} end={to === root} onClick={close} className={linkClass}>
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{label}</span>
+          {!!badge && (
+            <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">{badge}</span>
+          )}
+        </NavLink>
+      ))}
+    </div>
+  );
 
   // Focus the drawer when it opens, and hand focus back to whichever button opened it.
   const opener = useRef<HTMLElement | null>(null);
@@ -160,10 +182,11 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
           drawerOpen ? 'translate-x-0' : '-translate-x-full max-lg:invisible'
         }`}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-[var(--color-border)] p-5">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3.5">
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-base font-extrabold text-white dark:text-[var(--color-base)]">{typeof title === 'string' ? title.charAt(0).toUpperCase() : ''}</span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-extrabold text-[var(--color-deepgray)] dark:text-white">{title}</p>
-            {subtitle && <p className="mt-1 truncate text-xs text-[var(--color-muted)]">{subtitle}</p>}
+            <p className="truncate font-extrabold leading-tight text-[var(--color-deepgray)] dark:text-white">{title}</p>
+            {subtitle && <p className="mt-0.5 truncate text-xs text-[var(--color-muted)]">{subtitle}</p>}
             {switcher && <div className="mt-3 sm:hidden">{switcher}</div>}
           </div>
           <button
@@ -177,22 +200,23 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
           </button>
         </div>
         <nav aria-label="Dashboard" className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3">
-          {groups.map((group) => (
-            <div key={group.label}>
-              <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--color-muted)]">{group.label}</p>
-              <div className="space-y-0.5">
-                {group.links.map(({ to, label, icon: Icon, badge }) => (
-                  <NavLink key={to} to={to} end={to === root} onClick={close} className={linkClass}>
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{label}</span>
-                    {!!badge && (
-                      <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">{badge}</span>
-                    )}
-                  </NavLink>
-                ))}
+          {groups.filter((g) => g.links.some((l) => !l.hidden)).map((group) => {
+            const here = group.links.some((l) => l.to === path);
+            return group.folded ? (
+              <details key={`${group.label}-${here}`} open={here} className="group">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-lg px-3 text-sm font-semibold text-[var(--color-muted)] hover:bg-[var(--color-border)]/40 [&::-webkit-details-marker]:hidden">
+                  {group.label}
+                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                {groupLinks(group)}
+              </details>
+            ) : (
+              <div key={group.label}>
+                <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--color-muted)]">{group.label}</p>
+                {groupLinks(group)}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
       </aside>
 
@@ -215,8 +239,8 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
             </span>
           </Link>
           <nav aria-label="Website" className="hidden items-center md:flex">
-            <Link to="/" className={siteLink}>Home</Link>
-            <Link to="/gyms" className={siteLink}>Find gyms</Link>
+            <Link to="/" className={siteLink}>Website</Link>
+            {role === 'MEMBER' && <Link to="/dashboard/gyms" className={siteLink}>Find gyms</Link>}
           </nav>
           <div className="min-w-0 flex-1 px-1">
             <div className="md:hidden">
@@ -232,6 +256,7 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
 
         <main className="pb-24 lg:pb-0">
           <h1 className="sr-only">{current?.label ?? title}</h1>
+          {banner}
           <Suspense fallback={<PageSkeleton />}>
             <Outlet context={current?.id} />
           </Suspense>

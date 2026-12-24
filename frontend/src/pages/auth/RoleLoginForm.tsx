@@ -17,7 +17,7 @@ import type { LoginRole } from '../../utils/routes';
 import { getApplication } from '../../api/onboarding.api';
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
+  email: z.string().trim().min(1, 'Enter your email or username'),
   password: z.string().min(1, 'Enter your password'),
   rememberMe: z.boolean(),
 });
@@ -111,13 +111,13 @@ const RoleLoginForm = ({ role, allowedRoles, audience, title, subtitle, register
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-        <Field id="email" label="Email address" error={errors.email}>
+        <Field id="email" label="Email or username" error={errors.email}>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
             <input
               {...a11y('email', errors.email)}
-              type="email"
-              autoComplete="email"
+              type="text"
+              autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
               {...register('email')}

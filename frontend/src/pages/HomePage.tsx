@@ -141,7 +141,7 @@ const HomePage = () => {
     <div className="min-h-screen bg-[var(--color-base)] overflow-x-hidden">
       <div className="scroll-progress" aria-hidden="true" />
       {/* 1. HERO */}
-      <section className="under-nav relative pt-36 pb-24 md:pt-44 md:pb-32 overflow-hidden">
+      <section className="under-nav relative pt-32 pb-16 md:pt-40 md:pb-24 overflow-hidden">
         <div className="absolute inset-0 z-0">
           <img
             src="/gym/hero.webp"

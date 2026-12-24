@@ -17,7 +17,7 @@ const RefundPage = () => {
   );
   return (
   <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">
       <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-3">Refund & Cancellation Policy</h1>
       <p className="text-gray-500 dark:text-gray-400 mb-12 text-sm">
         Last updated: 1 August 2026 · Governs all Kavach Fitness subscription and membership transactions
