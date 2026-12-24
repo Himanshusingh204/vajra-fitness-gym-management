@@ -7,11 +7,12 @@ import { Field } from '@/components/Field';
 import { GymPicker } from '@/components/GymPicker';
 import { Screen } from '@/components/Screen';
 import { FormError } from '@/components/States';
-import { email, name, password, phone } from '@/lib/validation';
+import { email, handle, name, password, phone } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
 
 const schema = z.object({
   username: name,
+  handle,
   email,
   phone,
   password,
@@ -34,7 +35,7 @@ export default function RegisterTrainer() {
   const [error, setError] = useState<unknown>(null);
   const { control, handleSubmit, formState } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { username: '', email: '', phone: '', password: '', gymId: '', specialization: '', experienceYears: '', city: '', bio: '' },
+    defaultValues: { username: '', handle: '', email: '', phone: '', password: '', gymId: '', specialization: '', experienceYears: '', city: '', bio: '' },
   });
 
   const onSubmit = handleSubmit(async (v) => {
@@ -42,6 +43,7 @@ export default function RegisterTrainer() {
     try {
       await signUpTrainer({
         username: v.username,
+        handle: v.handle,
         email: v.email,
         phone: v.phone,
         password: v.password,
@@ -65,6 +67,15 @@ export default function RegisterTrainer() {
         render={({ field, fieldState }) => (
           <Field label="Full name" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur}
             error={fieldState.error?.message} autoComplete="name" textContentType="name" />
+        )}
+      />
+      <Controller
+        control={control}
+        name="handle"
+        render={({ field, fieldState }) => (
+          <Field label="Username" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur}
+            error={fieldState.error?.message} hint="You can sign in with this instead of your email"
+            autoCapitalize="none" autoCorrect={false} autoComplete="username-new" textContentType="username" />
         )}
       />
       <Controller

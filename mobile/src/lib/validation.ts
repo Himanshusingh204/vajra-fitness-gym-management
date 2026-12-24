@@ -11,6 +11,12 @@ export const name = z
   .max(60, 'Name must be at most 60 characters')
   .regex(/^[^<>{}[\]\\^`;]*$/, 'Name contains characters that are not allowed');
 
+export const handle = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z][a-z0-9_]{2,19}$/, 'Use 3 to 20 letters, numbers or _, starting with a letter');
+
 export const email = z.string().trim().toLowerCase().email('Enter a valid email address').max(254);
 
 export const password = z

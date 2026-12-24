@@ -3,6 +3,7 @@ import type { AuthResponse, Me } from './types';
 
 export type MemberSignup = {
   username: string;
+  handle: string;
   email: string;
   password: string;
   phone?: string;
@@ -11,6 +12,7 @@ export type MemberSignup = {
 
 export type TrainerSignup = {
   username: string;
+  handle: string;
   email: string;
   password: string;
   phone: string;
