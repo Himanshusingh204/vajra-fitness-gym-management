@@ -13,7 +13,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 
 const schema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
+  email: z.string().trim().min(1, 'Enter your email or username'),
   password: z.string().min(1, 'Enter your password'),
 });
 
@@ -46,15 +46,15 @@ export default function Login() {
         name="email"
         render={({ field, fieldState }) => (
           <Field
-            label="Email"
+            label="Email or username"
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             error={fieldState.error?.message}
             keyboardType="email-address"
             autoCapitalize="none"
-            autoComplete="email"
-            textContentType="emailAddress"
+            autoComplete="username"
+            textContentType="username"
             returnKeyType="next"
             onSubmitEditing={() => passwordRef.current?.focus()}
           />
