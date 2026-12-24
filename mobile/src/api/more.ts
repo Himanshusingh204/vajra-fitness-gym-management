@@ -55,7 +55,7 @@ export type ProgressSummary = { logs: ProgressLog[]; latest: ProgressLog | null;
 export const getMyProgress = () => api.get<ProgressSummary>('/progress/my');
 export const addProgress = (body: { weight: number; height?: number; bodyFat?: number }) => api.post('/progress', body);
 
-export type NutritionPlan = { id: string; title: string; calories?: number | null; meals: string };
+export type NutritionPlan = { id: string; title: string; calories?: number | null; meals: string; assignedBy?: { username: string } | null };
 export const getNutrition = () => api.get<NutritionPlan[]>('/nutrition');
 
 // Gym owner

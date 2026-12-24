@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { checkInMyself, joinGym, searchGyms } from '@/api/gym';
+import { checkInMyself, checkOutMyself, joinGym, searchGyms } from '@/api/gym';
 import { ActionGrid } from '@/components/ActionGrid';
 import { BellButton } from '@/components/BellButton';
 import { Button } from '@/components/Button';
@@ -81,18 +81,23 @@ function CheckIn() {
     mutationFn: checkInMyself,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['member', 'attendance'] }),
   });
-  const last = attendance.data?.records[0]?.checkIn;
-  const here = !!last && localDateKey(new Date(last)) === localDateKey();
+  const checkOut = useMutation({
+    mutationFn: checkOutMyself,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['member', 'attendance'] }),
+  });
+  const visit = attendance.data?.records[0];
+  const here = !!visit && localDateKey(new Date(visit.checkIn)) === localDateKey();
+  const inside = here && !visit.checkOut;
   return (
     <>
-      <FormError error={here ? null : checkIn.error} />
+      <FormError error={checkOut.error ?? (here ? null : checkIn.error)} />
       <Button
-        label={here ? 'Checked in today' : 'Check in'}
-        icon={here ? 'checkmark-circle' : 'enter-outline'}
+        label={inside ? 'Check out' : here ? 'Visit done for today' : 'Check in'}
+        icon={inside ? 'exit-outline' : here ? 'checkmark-circle' : 'enter-outline'}
         variant="secondary"
-        onPress={() => checkIn.mutate()}
-        loading={checkIn.isPending}
-        disabled={here || attendance.isPending}
+        onPress={() => (inside ? checkOut.mutate() : checkIn.mutate())}
+        loading={checkIn.isPending || checkOut.isPending}
+        disabled={(here && !inside) || attendance.isPending}
       />
     </>
   );

@@ -9,7 +9,7 @@ import { SITE_URL } from '@/api/session';
 import { onPhoto } from '@/theme';
 
 // The partner flow (gym details, GST, plan) stays on the website.
-const partnerSignupUrl = `${SITE_URL}/register/partner`;
+const partnerSignupUrl = `${SITE_URL}/partner/register`;
 
 type RoleCardProps = { photo: ImageSourcePropType; title: string; copy: string; hint?: string; onPress: () => void };
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { getGymAttendance, getGymMembers, markAttendance } from '../api/gym';
+import { checkOutVisit, getGymAttendance, getGymMembers, markAttendance } from '../api/gym';
 import { Button } from '../components/Button';
 import { ListRow, StatusPill } from '../components/Card';
 import { Field } from '../components/Field';
@@ -38,6 +38,12 @@ export default function CheckInScreen() {
     },
   });
 
+  const checkOut = useMutation({
+    mutationFn: checkOutVisit,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['gym', gymId, 'attendance'] }),
+  });
+
+  const visits = new Map((attendance.data?.records ?? []).map((r) => [r.memberId, r]));
   const inToday = new Set((attendance.data?.records ?? []).map((r) => r.memberId));
   const q = search.trim().toLowerCase();
   const items = members.data?.filter((m) => m.status === 'ACTIVE' && m.user.username.toLowerCase().includes(q));
@@ -64,7 +70,7 @@ export default function CheckInScreen() {
               {notice}
             </Text>
           ) : null}
-          <FormError error={checkIn.error} />
+          <FormError error={checkIn.error ?? checkOut.error} />
         </>
       }
       renderItem={(m) => (
@@ -73,8 +79,16 @@ export default function CheckInScreen() {
           title={m.user.username}
           subtitle={m.membershipPlan?.name}
           right={
-            inToday.has(m.id) ? (
-              <StatusPill status="PRESENT" />
+            visits.get(m.id)?.checkOut ? (
+              <StatusPill status="Left" tone="neutral" />
+            ) : visits.has(m.id) ? (
+              <Button
+                compact
+                variant="secondary"
+                label="Check out"
+                loading={checkOut.isPending && checkOut.variables === visits.get(m.id)?.id}
+                onPress={() => checkOut.mutate(visits.get(m.id)!.id)}
+              />
             ) : (
               <Button
                 compact

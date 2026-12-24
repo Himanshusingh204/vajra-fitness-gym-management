@@ -25,6 +25,7 @@ export default function Nutrition() {
       renderItem={(p) => (
         <Card>
           <Text variant="heading">{p.title}</Text>
+          {p.assignedBy ? <Text variant="small" muted>From {p.assignedBy.username}</Text> : null}
           {p.calories ? <Text muted>{p.calories} kcal a day</Text> : null}
           {parseMeals(p.meals).map((m, i) => (
             <View key={`${m.label}-${i}`}>
@@ -34,7 +35,7 @@ export default function Nutrition() {
           ))}
         </Card>
       )}
-      empty={{ title: 'No nutrition plan yet', body: 'Plans you add on the website appear here.' }}
+      empty={{ title: 'No nutrition plan yet', body: 'Plans your trainer writes, and ones you add on the website, appear here.' }}
     />
   );
 }

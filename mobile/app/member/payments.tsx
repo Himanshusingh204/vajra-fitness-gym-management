@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { SITE_URL } from '@/api/session';
+import { Button } from '@/components/Button';
 import { Card, ListRow, StatusPill } from '@/components/Card';
 import { FormError } from '@/components/States';
 import { QueryList } from '@/components/QueryList';
@@ -33,6 +35,7 @@ export default function MemberPayments() {
               <Text variant="small" muted>
                 Pay at the front desk or online from the website.
               </Text>
+              {outstanding > 0 && <Button label="Pay on the website" icon="open-outline" onPress={() => Linking.openURL(`${SITE_URL}/dashboard/payments`)} />}
             </Card>
           </>
         ) : null

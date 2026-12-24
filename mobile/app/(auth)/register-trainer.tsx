@@ -17,7 +17,7 @@ const schema = z.object({
   email,
   phone,
   password,
-  gymId: z.string({ invalid_type_error: 'Choose the gym you train at' }).min(1, 'Choose the gym you train at'),
+  gymId: z.string({ error: 'Choose the gym you train at' }).min(1, 'Choose the gym you train at'),
   specialization: z.string().trim().max(80),
   experienceYears: z
     .string()
