@@ -1,13 +1,14 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
+import { dropCached } from '../utils/cache';
 import { prisma } from '../utils/prisma';
 import { startOfDayIn, endOfDayIn } from '../utils/time';
 import { canAccessGym, findMemberProfile, requestedGymId } from '../utils/tenant';
 
 // Inserts today's check-in unless that member or staff member already has one,
 // in which case the existing row comes back with which id matched.
-const checkInOnce = (gymId: string, who: { memberId?: string; staffId?: string }, branchId: string | null) =>
-  prisma.$transaction(async (tx) => {
+const checkInOnce = async (gymId: string, who: { memberId?: string; staffId?: string }, branchId: string | null) => {
+  const result = await prisma.$transaction(async (tx) => {
     // Serialises check-ins per gym so a double tap can't insert two rows for the same day.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`check-in:${gymId}`}))`;
     const since = startOfDayIn(new Date());
@@ -21,6 +22,10 @@ const checkInOnce = (gymId: string, who: { memberId?: string; staffId?: string }
     });
     return { attendance };
   });
+  // The dashboard shows today's count, so it should move with the check-in.
+  if (result.attendance) await dropCached(`gym-stats:${gymId}`);
+  return result;
+};
 
 // Get attendance for a gym (today by default, or by date) with search + pagination
 export const getAttendance = async (req: AuthRequest, res: Response) => {
