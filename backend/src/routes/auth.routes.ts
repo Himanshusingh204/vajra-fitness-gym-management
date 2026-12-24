@@ -15,6 +15,7 @@ import {
   resetPassword,
   getProfile,
   updateProfile,
+  requestEmailChange,
 } from '../controllers/auth.controller';
 import { authenticateAccount } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
@@ -31,6 +32,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   updateProfileSchema,
+  emailChangeSchema,
 } from '../utils/validators';
 
 const router = Router();
@@ -54,6 +56,7 @@ router.post('/delete-account', loginLimiter, authenticateAccount, validate(delet
 router.get('/me', authenticateAccount, asyncHandler(me));
 router.get('/profile', authenticateAccount, asyncHandler(getProfile));
 router.put('/profile', authenticateAccount, validate(updateProfileSchema), asyncHandler(updateProfile));
+router.post('/email-change', loginLimiter, authenticateAccount, validate(emailChangeSchema), asyncHandler(requestEmailChange));
 router.post('/activate', authLimiter, validate(activateAccountSchema), asyncHandler(activateAccount));
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), asyncHandler(forgotPassword));
 router.post('/reset-password', authLimiter, validate(resetPasswordSchema), asyncHandler(resetPassword));

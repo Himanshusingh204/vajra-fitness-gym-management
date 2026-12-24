@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { Response } from 'express';
+import { formatDay, formatDayTime } from './time';
 
 const INK = '#111827';
 const MUTED = '#6B7280';
@@ -7,12 +8,12 @@ const BRAND = '#800020';
 const LINE = '#E5E7EB';
 const STRIPE = '#F9FAFB';
 
-export const sendPdf = (res: Response, filename: string, build: (doc: PDFKit.PDFDocument) => void) => {
+export const sendPdf = (res: Response, filename: string, build: (doc: PDFKit.PDFDocument) => void, layout: 'portrait' | 'landscape' = 'portrait') => {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Cache-Control', 'no-store');
   // bufferPages lets us stamp "Page X of Y" once the page count is known.
-  const doc = new PDFDocument({ size: 'A4', margins: { top: 48, bottom: 60, left: 48, right: 48 }, bufferPages: true });
+  const doc = new PDFDocument({ size: 'A4', layout, margins: { top: 48, bottom: 60, left: 48, right: 48 }, bufferPages: true });
   doc.pipe(res);
   try {
     build(doc);
@@ -47,10 +48,7 @@ const addFooters = (doc: PDFKit.PDFDocument) => {
 const money = (n: number) =>
   `Rs. ${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const fmtDate = (d: Date | string | null | undefined) => {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-};
+const fmtDate = (d: Date | null | undefined) => (d ? formatDay(d) : '-');
 
 const contentWidth = (doc: PDFKit.PDFDocument) => doc.page.width - doc.page.margins.left - doc.page.margins.right;
 const pageBottom = (doc: PDFKit.PDFDocument) => doc.page.height - doc.page.margins.bottom;
@@ -66,7 +64,7 @@ const drawHeader = (doc: PDFKit.PDFDocument, gymName: string, title: string) => 
 
   doc.font('Helvetica-Bold').fontSize(14).fillColor(INK).text(title, left, top + 14, { width, align: 'right' });
   doc.font('Helvetica').fontSize(9).fillColor(MUTED)
-    .text(`Generated ${new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`, left, doc.y + 2, { width, align: 'right' });
+    .text(`Generated ${formatDayTime(new Date())}`, left, doc.y + 2, { width, align: 'right' });
 
   const y = Math.max(nameBottom, doc.y) + 10;
   doc.rect(left, y, width, 2).fill(BRAND);
@@ -101,7 +99,7 @@ const fieldColumns = (doc: PDFKit.PDFDocument, blocks: Array<{ heading: string; 
 };
 
 // width is a fraction of the content width
-type Column = { label: string; width: number; align?: 'left' | 'right' | 'center' };
+export type Column = { label: string; width: number; align?: 'left' | 'right' | 'center' };
 
 const drawTable = (doc: PDFKit.PDFDocument, columns: Column[], rows: string[][], total?: [string, string]) => {
   const left = doc.page.margins.left;
@@ -272,4 +270,124 @@ export const buildWorkoutSlip = (doc: PDFKit.PDFDocument, data: SlipData) => {
   }
 
   note(doc, 'Please warm up before exercising and consult a trainer for correct form.');
+};
+
+// A list as a printable table: what it covers and its totals on top, rows below.
+export const buildReport = (
+  doc: PDFKit.PDFDocument,
+  data: { heading: string; title: string; about: Field[]; totals: Field[]; columns: Column[]; rows: string[][]; note?: string | undefined },
+) => {
+  drawHeader(doc, data.heading, data.title);
+  fieldColumns(doc, [
+    { heading: 'Report', fields: data.about },
+    ...(data.totals.length ? [{ heading: 'Totals', fields: data.totals }] : []),
+  ]);
+  if (data.rows.length) drawTable(doc, data.columns, data.rows);
+  else note(doc, 'No records for this period.');
+  if (data.note) note(doc, data.note);
+};
+
+type PayslipData = {
+  payslipId: string;
+  gymName: string;
+  gymAddress?: string | null;
+  employeeName: string;
+  employeeEmail: string;
+  role: string;
+  month: number;
+  year: number;
+  basicSalary: number;
+  bonuses: number;
+  deductions: number;
+  netPay: number;
+  status: string;
+  paidAt?: Date | null;
+  paymentMethod?: string | null;
+  notes?: string | null;
+};
+
+export const buildPayslip = (doc: PDFKit.PDFDocument, data: PayslipData) => {
+  drawHeader(doc, data.gymName, 'Payslip');
+  const slip: Field[] = [
+    ['Payslip No.', data.payslipId.slice(0, 8).toUpperCase()],
+    ['Pay period', new Date(Date.UTC(data.year, data.month - 1, 15)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })],
+    ['Status', data.status],
+    ['Paid on', data.status === 'PAID' ? fmtDate(data.paidAt) : '-'],
+  ];
+  if (data.paymentMethod) slip.push(['Paid by', data.paymentMethod.replace(/_/g, ' ')]);
+  const employee: Field[] = [['Name', data.employeeName], ['Email', data.employeeEmail], ['Role', data.role]];
+  if (data.gymAddress) employee.push(['Gym address', data.gymAddress]);
+  fieldColumns(doc, [
+    { heading: 'Employee', fields: employee },
+    { heading: 'Payslip details', fields: slip },
+  ]);
+  drawTable(
+    doc,
+    [
+      { label: 'Description', width: 0.4 },
+      { label: 'Earnings', width: 0.3, align: 'right' },
+      { label: 'Deductions', width: 0.3, align: 'right' },
+    ],
+    [
+      ['Basic salary', money(data.basicSalary), ''],
+      ['Bonuses', money(data.bonuses), ''],
+      ['Deductions', '', money(data.deductions)],
+    ],
+    ['Net pay', money(data.netPay)],
+  );
+  if (data.notes) note(doc, `Notes: ${data.notes}`);
+};
+
+type InvoiceData = {
+  invoiceNumber: string;
+  gymName: string;
+  ownerName: string;
+  billingAddress?: string | null;
+  gstin?: string | null;
+  planName: string;
+  billingPeriod: string;
+  subtotal: number;
+  taxRate: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  discount: number;
+  total: number;
+  status: string;
+  transactionId?: string | null;
+  issueDate: Date;
+  dueDate: Date;
+};
+
+export const buildSubscriptionInvoice = (doc: PDFKit.PDFDocument, data: InvoiceData) => {
+  drawHeader(doc, 'Kavach Fitness', 'Subscription Invoice');
+  const billed: Field[] = [['Gym', data.gymName], ['Owner', data.ownerName]];
+  if (data.billingAddress) billed.push(['Address', data.billingAddress]);
+  if (data.gstin) billed.push(['GSTIN', data.gstin]);
+  const details: Field[] = [
+    ['Invoice No.', data.invoiceNumber],
+    ['Issued', fmtDate(data.issueDate)],
+    ['Due', fmtDate(data.dueDate)],
+    ['Status', data.status],
+  ];
+  if (data.transactionId) details.push(['Transaction ID', data.transactionId]);
+  fieldColumns(doc, [
+    { heading: 'Billed to', fields: billed },
+    { heading: 'Invoice details', fields: details },
+  ]);
+  const half = data.taxRate / 2;
+  const rows = [[`${data.planName} plan, ${data.billingPeriod}`, money(data.subtotal)]];
+  if (data.discount) rows.push(['Discount', `- ${money(data.discount)}`]);
+  if (data.cgst) rows.push([`CGST ${half}%`, money(data.cgst)]);
+  if (data.sgst) rows.push([`SGST ${half}%`, money(data.sgst)]);
+  if (data.igst) rows.push([`IGST ${data.taxRate}%`, money(data.igst)]);
+  drawTable(
+    doc,
+    [
+      { label: 'Description', width: 0.65 },
+      { label: 'Amount', width: 0.35, align: 'right' },
+    ],
+    rows,
+    [data.status === 'PAID' ? 'Total paid' : 'Amount due', money(data.total)],
+  );
 };

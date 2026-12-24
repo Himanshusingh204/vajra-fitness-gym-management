@@ -5,6 +5,7 @@ import { prisma } from '../utils/prisma';
 import { createNotification } from '../services/notification.service';
 import { decideRequest, ApprovalError, registrationKey } from '../services/approval.service';
 import { redis, isRedisAvailable } from '../utils/redis';
+import { APP_TIMEZONE, startOfMonthIn, endOfMonthIn } from '../utils/time';
 
 const PLATFORM_ANALYTICS_CACHE_KEY = 'platform-analytics';
 const PLATFORM_ANALYTICS_CACHE_TTL_SECONDS = 30;
@@ -227,7 +228,7 @@ export const getPlatformAnalytics = async (req: AuthRequest, res: Response) => {
     
     // New subscriptions this month
     const newSubscriptionsThisMonth = allSubscriptions.filter(s => 
-      new Date(s.createdAt) >= new Date(now.getFullYear(), now.getMonth(), 1)
+      s.createdAt >= startOfMonthIn(now)
     ).length;
     
     // Trial to paid conversion — cohort is every subscription that STARTED a
@@ -251,7 +252,7 @@ export const getPlatformAnalytics = async (req: AuthRequest, res: Response) => {
       prisma.paymentOrder.count({
         where: {
           status: 'FAILED',
-          createdAt: { gte: new Date(now.getFullYear(), now.getMonth(), 1) }
+          createdAt: { gte: startOfMonthIn(now) }
         }
       }),
 
@@ -261,8 +262,8 @@ export const getPlatformAnalytics = async (req: AuthRequest, res: Response) => {
       // MRR/ARR figures above (which correctly count subscriptions only).
       Promise.all(Array.from({ length: 6 }, async (_, index) => {
         const i = 5 - index;
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const endOfMonth = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+        const startOfMonth = startOfMonthIn(now, i);
+        const endOfMonth = endOfMonthIn(now, i);
 
         const monthSubscriptions = await prisma.gymSubscription.findMany({
           where: {
@@ -284,7 +285,7 @@ export const getPlatformAnalytics = async (req: AuthRequest, res: Response) => {
         }, 0);
 
         return {
-          month: startOfMonth.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }),
+          month: startOfMonth.toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: APP_TIMEZONE }),
           total: subscriptionRevenue,
         };
       })),

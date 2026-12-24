@@ -3,7 +3,6 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import argon2 from 'argon2';
 import { logAudit } from '../utils/audit';
 import { prisma } from '../utils/prisma';
-import { getOrSetJSON } from '../utils/cache';
 import { generateSecureToken, hashToken, TOKEN_TTL } from '../utils/tokens';
 import { FRONTEND_URL } from '../utils/env';
 import { logger } from '../utils/logger';
@@ -247,26 +246,22 @@ export const getMembers = async (req: AuthRequest, res: Response) => {
       where.branchId = branchId;
     }
 
-    // Frontend polls this every 30s across several dashboard tabs — cache
-    // briefly so repeat polls hit Redis instead of the DB (same pattern as
-    // gym-stats). Keyed on isOwner too since the included PII differs.
-    const members = await getOrSetJSON(`members:${gymId}:${branchId ?? 'all'}:${isOwner}`, 15, () =>
-      prisma.memberDetails.findMany({
-        where,
-        include: {
-          user: {
-            select: isOwner
-              ? { id: true, username: true, email: true, phone: true }
-              : { id: true, username: true },
-          },
-          membershipPlan: true,
-          branch: { select: { id: true, name: true } },
+    const members = await prisma.memberDetails.findMany({
+      where,
+      include: {
+        user: {
+          select: isOwner
+            ? { id: true, username: true, email: true, phone: true }
+            : { id: true, username: true },
         },
-        orderBy: { joiningDate: 'desc' },
-        take: 1000,
-      }),
-    );
-    res.json(members);
+        membershipPlan: true,
+        branch: { select: { id: true, name: true } },
+      },
+      orderBy: { joiningDate: 'desc' },
+      take: 1000,
+    });
+    // Home address, birth date and emergency number are for the owner only.
+    res.json(isOwner ? members : members.map(({ address: _a, dateOfBirth: _d, emergencyContact: _e, ...m }) => m));
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch members' });
   }
@@ -439,6 +434,17 @@ export const getMember = async (req: AuthRequest, res: Response) => {
   }
 };
 
+const notifyJoinRequest = async (gym: { id: string; name: string }, userId: string) => {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { username: true } });
+  await notifyGymOwner({
+    gymId: gym.id,
+    type: 'INFO',
+    title: 'New membership request',
+    message: `${user?.username} asked to join ${gym.name}. Review their request.`,
+    link: '/owner/members',
+  });
+};
+
 // Let a logged-in member join a gym / submit a membership request
 export const enrollMember = async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
@@ -475,6 +481,7 @@ export const enrollMember = async (req: AuthRequest, res: Response) => {
           ...(preferredPaymentMethod !== undefined ? { preferredPaymentMethod: preferredPaymentMethod || null } : {}),
         },
       });
+      if (existing.status !== 'PENDING') await notifyJoinRequest(gym, userId);
       return res.json({ message: 'Membership request updated, pending approval.', member: updated });
     }
 
@@ -487,11 +494,18 @@ export const enrollMember = async (req: AuthRequest, res: Response) => {
         ...(preferredPaymentMethod !== undefined ? { preferredPaymentMethod: preferredPaymentMethod || null } : {}),
       },
     });
+    await notifyJoinRequest(gym, userId);
     res.status(201).json({ message: 'Membership request submitted, pending approval.', member });
   } catch {
     res.status(500).json({ error: 'Failed to submit membership request' });
   }
 };
+
+// What a member may see of their gym. GST, owner and domain details stay with the owner.
+const MEMBER_GYM = {
+  id: true, name: true, address: true, city: true, state: true, location: true, phone: true, email: true,
+  openingHours: true, logoUrl: true, imageUrl: true, brandColor: true, facilities: true, slug: true,
+} as const;
 
 export const getMyProfile = async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
@@ -500,7 +514,7 @@ export const getMyProfile = async (req: AuthRequest, res: Response) => {
   try {
     const profile = await findMemberProfile(userId, requestedGymId(req));
     const memberDetails = profile
-      ? await prisma.memberDetails.findUnique({ where: { id: profile.id }, include: { gym: true, membershipPlan: true } })
+      ? await prisma.memberDetails.findUnique({ where: { id: profile.id }, include: { gym: { select: MEMBER_GYM }, membershipPlan: true } })
       : null;
 
     if (!memberDetails) return res.status(404).json({ error: 'Profile not found' });

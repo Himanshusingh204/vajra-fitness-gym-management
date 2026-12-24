@@ -3,7 +3,8 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
 import { redis, isRedisAvailable } from '../utils/redis';
-import { APP_TIMEZONE, startOfDayIn as startOfDay, endOfDayIn as endOfDay, startOfMonthIn, endOfMonthIn, monthIndexIn } from '../utils/time';
+import { APP_TIMEZONE, startOfDayIn as startOfDay, endOfDayIn as endOfDay, startOfMonthIn, endOfMonthIn, monthIndexIn, formatDay } from '../utils/time';
+import { toCsv } from '../utils/csv';
 
 // Analytics is heavy (a dozen+ queries) and polled every 60s by the
 // dashboard, which already tolerates that much staleness — cache the
@@ -91,29 +92,14 @@ export const revenueReport = async (req: AuthRequest, res: Response) => {
     };
 
     if (format === 'csv') {
-      const escapeCsv = (v: unknown) => {
-        const s = String(v ?? '');
-        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
       const header = ['Date', 'Receipt', 'Member', 'Amount', 'Status', 'Method', 'Transaction'];
       const rows = fees.map((f) =>
-        [
-          new Date(f.paymentDate).toISOString().slice(0, 10),
-          f.id.slice(0, 8),
-          f.member.user.username,
-          f.amount,
-          f.status,
-          f.paymentMethod ?? '',
-          f.transactionId ?? '',
-        ]
-          .map(escapeCsv)
-          .join(',')
+        [formatDay(f.paymentDate), f.id.slice(0, 8), f.member.user.username, f.amount.toFixed(2), f.status, f.paymentMethod, f.transactionId]
       );
-      const csv = [header.join(','), ...rows].join('\n');
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="revenue-${gymId.slice(0, 8)}.csv"`);
       res.setHeader('Cache-Control', 'no-store');
-      return res.send(`\uFEFF${csv}`);
+      return res.send(toCsv([header, ...rows]));
     }
 
     res.json(report);
@@ -480,7 +466,7 @@ export const trainerPerformance = async (req: AuthRequest, res: Response) => {
     const { from, to } = req.query as { from?: string; to?: string };
 
     const trainers = await prisma.trainerDetails.findMany({
-      where: { gymId },
+      where: { gymId, status: { notIn: ['PENDING', 'REJECTED'] } },
       include: { user: { select: { username: true, email: true } } }
     });
 

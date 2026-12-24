@@ -7,24 +7,31 @@ import { logger } from '../utils/logger';
 import { canAccessGym } from '../utils/tenant';
 import { getOrSetJSON, dropCached } from '../utils/cache';
 import { logAudit } from '../utils/audit';
-import { startOfDayIn } from '../utils/time';
+import { startOfDayIn, startOfMonthIn } from '../utils/time';
 import { findDuplicateGym } from '../utils/duplicateGym';
 import { withRatings } from '../services/review.service';
 import { protectedChanges, submitGymChange } from '../services/approval.service';
 
 const num = z.coerce.number();
+// Several choices arrive in one param: ?city=Pune,Indore
+const manyOf = z
+  .string()
+  .max(600)
+  .transform((v) => [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 20))
+  .optional();
 const listQuery = z
   .object({
     q: z.string().trim().max(80).optional(),
-    city: z.string().trim().max(80).optional(),
+    city: manyOf,
     category: z.string().trim().max(60).optional(),
-    facility: z.string().trim().max(60).optional(),
+    facility: manyOf,
+    minRating: num.min(1).max(5).optional(),
     minPrice: num.min(0).optional(),
     maxPrice: num.min(0).optional(),
     lat: num.min(-90).max(90).optional(),
     lng: num.min(-180).max(180).optional(),
     radiusKm: num.positive().max(500).default(25),
-    sort: z.enum(['relevance', 'price', 'distance', 'newest']).default('relevance'),
+    sort: z.enum(['relevance', 'price', 'distance', 'newest', 'rating']).default('relevance'),
     page: z.coerce.number().int().min(1).max(1000000).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(12),
     paged: z.enum(['1']).optional(),
@@ -53,9 +60,9 @@ export const listPublicGyms = async (req: Request, res: Response) => {
     const result = await getOrSetJSON(key, 60, async () => {
       const geo = f.lat !== undefined && f.lng !== undefined;
       const where: Prisma.GymWhereInput = { status: 'APPROVED' };
-      if (f.city) where.city = { equals: f.city, mode: 'insensitive' };
+      if (f.city?.length) where.AND = { OR: f.city.map((c) => ({ city: { equals: c, mode: 'insensitive' as const } })) };
       if (f.category) where.category = { equals: f.category, mode: 'insensitive' };
-      if (f.facility) where.facilities = { has: f.facility };
+      if (f.facility?.length) where.facilities = { hasEvery: f.facility };
       if (geo) {
         const dLat = f.radiusKm / 111;
         const dLng = f.radiusKm / (111 * Math.max(Math.cos((f.lat! * Math.PI) / 180), 0.01));
@@ -101,7 +108,7 @@ export const listPublicGyms = async (req: Request, res: Response) => {
       // The common unfiltered directory request can be paginated by Postgres.
       // Fetching every approved gym before slicing makes even the first page
       // consume memory and database bandwidth proportional to the entire site.
-      if (f.paged && !geo && !f.q && f.minPrice === undefined && f.maxPrice === undefined && (f.sort === 'relevance' || f.sort === 'newest')) {
+      if (f.paged && !geo && !f.q && f.minRating === undefined && f.minPrice === undefined && f.maxPrice === undefined && (f.sort === 'relevance' || f.sort === 'newest')) {
         const [rows, total] = await Promise.all([
           prisma.gym.findMany({ where, select, orderBy: [{ createdAt: f.sort === 'newest' ? 'desc' : 'asc' }, { id: 'asc' }], skip: (f.page - 1) * f.limit, take: f.limit }),
           prisma.gym.count({ where }),
@@ -119,7 +126,11 @@ export const listPublicGyms = async (req: Request, res: Response) => {
       const priceOf = (g: (typeof rows)[number]) => (g.membershipPlans[0] ? Number(g.membershipPlans[0].price) : null);
       const rank = (name: string) => (!q ? 0 : name.toLowerCase().startsWith(q) ? 0 : name.toLowerCase().includes(q) ? 1 : 2);
 
-      let list = rows
+      // Ratings are read up front only when they decide the result; otherwise just for the page shown.
+      const byRating = f.minRating !== undefined || f.sort === 'rating';
+      const rated = byRating ? await withRatings(rows) : rows.map((g) => ({ ...g, ratingAvg: 0, ratingCount: 0 }));
+
+      let list = rated
         .map((g) => ({
           ...g,
           distanceKm: geo && g.lat !== null && g.lng !== null ? haversineKm(f.lat!, f.lng!, g.lat, g.lng) : null,
@@ -129,17 +140,19 @@ export const listPublicGyms = async (req: Request, res: Response) => {
           const price = priceOf(g);
           if (f.minPrice !== undefined && (price === null || price < f.minPrice)) return false;
           if (f.maxPrice !== undefined && (price === null || price > f.maxPrice)) return false;
+          if (f.minRating !== undefined && g.ratingAvg < f.minRating) return false;
           return !geo || (g.distanceKm !== null && g.distanceKm <= f.radiusKm);
         });
 
       if (f.sort === 'price') list.sort((a, b) => (priceOf(a) ?? Infinity) - (priceOf(b) ?? Infinity));
       else if (f.sort === 'distance' && geo) list.sort((a, b) => a.distanceKm! - b.distanceKm!);
       else if (f.sort === 'newest') list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      else if (f.sort === 'rating') list.sort((a, b) => b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount);
       else if (q) list.sort((a, b) => rank(a.name) - rank(b.name));
 
       const slim = list.map(({ lat, lng, createdAt, ...g }) => ({ ...g, distanceKm: g.distanceKm === null ? null : Math.round(g.distanceKm * 10) / 10 }));
       const start = (f.page - 1) * f.limit;
-      return f.paged ? { items: await withRatings(slim.slice(start, start + f.limit)), total: slim.length, page: f.page } : slim;
+      return f.paged ? { items: await withRatings(slim.slice(start, start + f.limit)), total: slim.length, page: f.page } : withRatings(slim);
     });
     res.json(result);
   } catch (error) {
@@ -158,6 +171,25 @@ export const listGymCities = async (_req: Request, res: Response) => {
   } catch (error) {
     logger.errorWith('public gym cities failed', error);
     res.status(500).json({ error: 'Failed to fetch cities' });
+  }
+};
+
+// What the directory can be filtered by, with how many gyms each choice has.
+export const listGymFilters = async (_req: Request, res: Response) => {
+  try {
+    const filters = await getOrSetJSON('gyms:public:filters', 300, async () => {
+      const gyms = await prisma.gym.findMany({ where: { status: 'APPROVED' }, select: { city: true, facilities: true } });
+      const count = (values: string[]) => {
+        const seen = new Map<string, number>();
+        for (const v of values) if (v) seen.set(v, (seen.get(v) ?? 0) + 1);
+        return [...seen].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+      };
+      return { cities: count(gyms.map((g) => g.city)), facilities: count(gyms.flatMap((g) => [...new Set(g.facilities)])) };
+    });
+    res.json(filters);
+  } catch (error) {
+    logger.errorWith('public gym filters failed', error);
+    res.status(500).json({ error: 'Failed to fetch filters' });
   }
 };
 
@@ -274,9 +306,7 @@ export const getGymStats = async (req: AuthRequest, res: Response) => {
       const todayStart = startOfDayIn(new Date());
       const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
 
-      const monthStart = new Date();
-      monthStart.setDate(1);
-      monthStart.setHours(0, 0, 0, 0);
+      const monthStart = startOfMonthIn(new Date());
 
       const [totalMembers, activeMembers, pendingMembers, trainers, staff, totalFeesPaid, monthFeesPaid, pendingFees, attendanceToday, plans, notices] = await Promise.all([
         prisma.memberDetails.count({ where: { gymId } }),

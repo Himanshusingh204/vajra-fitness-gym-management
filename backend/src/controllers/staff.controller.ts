@@ -3,7 +3,6 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import argon2 from 'argon2';
 import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
-import { getOrSetJSON } from '../utils/cache';
 import { generateSecureToken, hashToken, TOKEN_TTL } from '../utils/tokens';
 import { FRONTEND_URL } from '../utils/env';
 import { createNotification, notifyGymOwner } from '../services/notification.service';
@@ -30,24 +29,19 @@ export const getStaff = async (req: AuthRequest, res: Response) => {
       where.branchId = branchId;
     }
 
-    // Frontend polls this every 30s — cache briefly so repeat polls hit
-    // Redis instead of the DB (same pattern as gym-stats).
-    const result = await getOrSetJSON(`staff:${gymId}:${branchId ?? 'all'}`, 15, async () => {
-      const [trainers, staff] = await Promise.all([
-        // Applications that are pending or rejected have their own endpoint.
-        prisma.trainerDetails.findMany({
-          where: { ...where, status: 'ACTIVE' },
-          include: { user: { select: { id: true, username: true, email: true, phone: true } }, branch: { select: { id: true, name: true } } }
-        }),
-        prisma.staffDetails.findMany({
-          where,
-          include: { user: { select: { id: true, username: true, email: true, phone: true } }, branch: { select: { id: true, name: true } } }
-        }),
-      ]);
-      return { trainers, staff };
-    });
+    const [trainers, staff] = await Promise.all([
+      // Applications that are pending or rejected have their own endpoint.
+      prisma.trainerDetails.findMany({
+        where: { ...where, status: 'ACTIVE' },
+        include: { user: { select: { id: true, username: true, email: true, phone: true } }, branch: { select: { id: true, name: true } } }
+      }),
+      prisma.staffDetails.findMany({
+        where,
+        include: { user: { select: { id: true, username: true, email: true, phone: true } }, branch: { select: { id: true, name: true } } }
+      }),
+    ]);
 
-    res.json(result);
+    res.json({ trainers, staff });
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch staff' });
   }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { endOfDayIn, startOfDayIn } from './time';
 export { z };
 
 // ---- Indian mobile number validation ----
@@ -63,10 +64,7 @@ const pastOrTodayDate = z
   .trim()
   .refine((s) => !Number.isNaN(Date.parse(s)), { message: 'Invalid date' })
   .refine((s) => {
-    const d = new Date(s);
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    return d <= today;
+    return new Date(s) <= endOfDayIn(new Date());
   }, { message: 'Date cannot be in the future' });
 
 // Future date (for dueDate, membership end dates, expiry, etc.).
@@ -75,10 +73,7 @@ const futureDate = z
   .trim()
   .refine((s) => !Number.isNaN(Date.parse(s)), { message: 'Invalid date' })
   .refine((s) => {
-    const d = new Date(s);
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    return d >= now;
+    return new Date(s) >= startOfDayIn(new Date());
   }, { message: 'Date must be today or in the future' });
 const uuid = z.string().uuid('A valid id is required');
 
@@ -179,8 +174,18 @@ const gstNumber = z
   .optional()
   .nullable();
 
+const RESERVED_HANDLES = ['admin', 'administrator', 'support', 'help', 'kavach', 'kavachfitness', 'official', 'owner', 'staff', 'system'];
+// Unique username. Lower-cased so Asha and asha are the same person.
+const handle = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z][a-z0-9_]{2,19}$/, 'Use 3 to 20 letters, numbers or _, starting with a letter')
+  .refine((v) => !RESERVED_HANDLES.includes(v), 'This username is not available');
+
 export const registerVendorSchema = z.object({
   username,
+  handle: handle.optional(),
   email: registrationEmail,
   password,
   gymName: sanitize(120).pipe(z.string().min(2, 'Gym name must be at least 2 characters')),
@@ -195,6 +200,7 @@ export const registerVendorSchema = z.object({
 
 export const registerMemberSchema = z.object({
   username,
+  handle: handle.optional(),
   email: registrationEmail,
   password,
   phone: optionalIndianPhone(),
@@ -219,6 +225,7 @@ export const acceptInviteSchema = z.object({
 
 export const registerTrainerSchema = z.object({
   username,
+  handle: handle.optional(),
   email: registrationEmail,
   password,
   phone: indianPhone().transform((v) => normalizeIndianMobile(v)!),
@@ -231,9 +238,14 @@ export const registerTrainerSchema = z.object({
 
 // Only the fields a user may change about themselves. strict() turns any
 // extra key (role, email, isActive...) into a 400 instead of silently dropping it.
+// Blank text is stored as null.
+const optionalText = (max: number) => sanitize(max).transform((v) => v || null).nullable();
+
 export const updateProfileSchema = z
   .object({
     username: username.optional(),
+    // Accepted only while the account has none.
+    handle: handle.optional(),
     // An empty string or null clears the number.
     phone: z
       .union([
@@ -242,12 +254,44 @@ export const updateProfileSchema = z
         z.null(),
       ])
       .optional(),
+    personal: z
+      .object({
+        gender: z.enum(['MALE', 'FEMALE', 'OTHER']).nullable(),
+        dateOfBirth: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date of birth')
+          .refine((v) => {
+            const age = (Date.now() - new Date(v).getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+            return age >= 10 && age <= 110;
+          }, 'Enter a valid date of birth')
+          .transform((v) => new Date(v))
+          .nullable(),
+      })
+      .partial()
+      .strict()
+      .optional(),
+    trainer: z
+      .object({
+        specialization: optionalText(120),
+        bio: optionalText(1000),
+        city: optionalText(80),
+        experienceYears: z.number().int().min(0).max(60).nullable(),
+      })
+      .partial()
+      .strict()
+      .optional(),
   })
   .strict()
-  .refine((v) => v.username !== undefined || v.phone !== undefined, { message: 'Nothing to update' });
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to update' });
+
+export const emailChangeSchema = z.object({
+  email: registrationEmail,
+  password: z.string().min(1, 'Enter your password').max(128),
+});
 
 export const loginSchema = z.object({
-  email: email,
+  // An email or a username.
+  email: z.string().trim().toLowerCase().min(1, 'Enter your email or username').max(254),
   password: z.string().min(1).max(128),
   rememberMe: z.boolean().optional(),
 });
@@ -811,6 +855,23 @@ export const onboardingDraftSchema = z.object({
   imageUrl: imageRef.optional().nullable(),
   galleryUrls: z.array(imageRef).max(12, 'Up to 12 gallery photos').optional(),
   plans: z.array(onboardingPlanSchema).max(20, 'Up to 20 plans').optional(),
+  details: z
+    .object({
+      ownerName: draftText(60),
+      ownerRole: draftText(60),
+      ownerPhone: z.union([indianPhone('Owner phone'), z.literal('').transform(() => null)]).optional().nullable(),
+      businessName: draftText(120),
+      businessType: draftText(60),
+      website: z.union([httpUrl, z.literal('').transform(() => null)]).optional().nullable(),
+      instagram: draftText(60),
+      audience: z.enum(['EVERYONE', 'WOMEN_ONLY', 'MEN_ONLY', 'SEPARATE_HOURS']).optional().nullable(),
+      areaSqft: z.number().int().min(50, 'Floor area must be at least 50 sq ft').max(1_000_000).optional().nullable(),
+      capacity: z.number().int().min(1).max(10_000).optional().nullable(),
+      trainerCount: z.number().int().min(0).max(500).optional().nullable(),
+      safety: z.array(sanitize(60)).max(20).optional(),
+    })
+    .strict()
+    .optional(),
 });
 
 export const onboardingSubmitSchema = z.object({
@@ -820,7 +881,19 @@ export const onboardingSubmitSchema = z.object({
   city: z.string().trim().min(2, 'Add the city'),
   state: z.string().trim().min(2, 'Add the state'),
   postalCode: z.string({ message: 'Add the pincode' }).regex(/^[1-9][0-9]{5}$/, 'Pincode must be exactly 6 digits'),
+  category: z.string({ message: 'Choose the type of gym' }).min(1, 'Choose the type of gym'),
+  description: z.string({ message: 'Write a few lines about your gym' }).trim().min(30, 'Write at least 30 characters about your gym'),
+  openingHours: z.string({ message: 'Add your opening hours' }).trim().min(3, 'Add your opening hours'),
   facilities: z.array(z.string()).min(1, 'Pick at least one facility'),
-  galleryUrls: z.array(z.string()).min(1, 'Add at least one photo'),
+  galleryUrls: z.array(z.string()).min(3, 'Add at least 3 photos'),
+  details: z.object({
+    ownerName: z.string({ message: "Add the owner's full name" }),
+    ownerRole: z.string({ message: 'Say what your role at the gym is' }),
+    ownerPhone: z.string({ message: "Add the owner's phone number" }),
+    businessType: z.string({ message: 'Choose the type of business' }),
+    audience: z.string({ message: 'Say who the gym is for' }),
+    areaSqft: z.number({ message: 'Add the floor area' }),
+    capacity: z.number({ message: 'Add how many people fit at one time' }),
+  }),
   plans: z.array(z.unknown()).min(1, 'Add at least one membership plan'),
 });

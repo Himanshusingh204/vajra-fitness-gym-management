@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
-import { notifyGymOwner } from './notification.service';
+import { createNotification, notifyGymOwner } from './notification.service';
 import { findDuplicateGym } from '../utils/duplicateGym';
 
 // Approval engine rules. Requests move only along TRANSITIONS; anything else
@@ -96,6 +96,35 @@ const createRequest = async (tx: Prisma.TransactionClient, data: Prisma.Approval
   });
 };
 
+const emailChangeKey = (userId: string) => `ACCOUNT_EMAIL_CHANGE:User:${userId}`;
+
+export const findOpenEmailChange = (userId: string) =>
+  prisma.approvalRequest.findUnique({ where: { openKey: emailChangeKey(userId) }, select: { ref: true, proposedValue: true, submittedAt: true } });
+
+// The email is the login, so a new one waits for the platform admin. Asking again replaces the waiting request.
+export const submitEmailChange = async (user: { id: string; role: string; email: string }, email: string) => {
+  const open = await prisma.approvalRequest.findUnique({ where: { openKey: emailChangeKey(user.id) } });
+  if (open) {
+    return prisma.approvalRequest.update({ where: { id: open.id }, data: { proposedValue: { email }, submittedAt: new Date() } });
+  }
+  return prisma.$transaction((tx) =>
+    createRequest(tx, {
+      ref: `tmp-${user.id}-${Date.now()}`,
+      type: 'ACCOUNT_EMAIL_CHANGE',
+      resourceType: 'User',
+      resourceId: user.id,
+      status: 'PENDING_REVIEW',
+      openKey: emailChangeKey(user.id),
+      currentValue: { email: user.email },
+      proposedValue: { email },
+      requesterId: user.id,
+      requesterRole: user.role,
+      submittedAt: new Date(),
+      events: { create: { toStatus: 'PENDING_REVIEW', actorId: user.id } },
+    }),
+  );
+};
+
 export const registrationKey = (gymId: string) => `GYM_REGISTRATION:Gym:${gymId}`;
 
 // A new gym's application. The first submit opens the request; a resubmit after
@@ -171,6 +200,15 @@ export const decideRequest = async (id: string, decision: Decision, reviewerId: 
       await tx.gym.update({ where: { id: request.resourceId }, data });
     }
 
+    if (decision === 'APPROVED' && request.type === 'ACCOUNT_EMAIL_CHANGE') {
+      const { email } = request.proposedValue as { email: string };
+      const taken = await tx.user.findUnique({ where: { email }, select: { id: true } });
+      if (taken && taken.id !== request.resourceId) throw new ApprovalError(409, 'EMAIL_TAKEN', 'Another account already uses this email');
+      await tx.user.update({ where: { id: request.resourceId }, data: { email } });
+      // Links already mailed to the old address must stop working.
+      await tx.passwordResetToken.deleteMany({ where: { userId: request.resourceId } });
+    }
+
     return tx.approvalRequest.update({
       where: { id },
       data: {
@@ -185,7 +223,14 @@ export const decideRequest = async (id: string, decision: Decision, reviewerId: 
     });
   });
 
-  if (result.gymId) {
+  if (result.type === 'ACCOUNT_EMAIL_CHANGE') {
+    const { email } = result.proposedValue as { email: string };
+    await createNotification(
+      decision === 'APPROVED'
+        ? { userId: result.requesterId, type: 'SUCCESS', title: 'Email changed', message: `Log in with ${email} from now on.`, link: null }
+        : { userId: result.requesterId, type: 'WARNING', title: 'Email change not approved', message: note || 'Your email stays the same. Contact support if you need help.', link: null },
+    );
+  } else if (result.gymId) {
     await notifyGymOwner({ gymId: result.gymId, ...ownerMessage(result.type, decision, result.ref, note) });
   }
   return result;

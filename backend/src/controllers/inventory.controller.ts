@@ -239,6 +239,7 @@ export const createSale = async (req: AuthRequest, res: Response) => {
       saleItems.push({ productId: product.id, quantity: item.quantity, unitPrice: product.sellingPrice.toNumber(), total: itemTotal });
     }
 
+    if ((discount || 0) > total) return res.status(400).json({ error: 'The discount is more than the sale total' });
     const finalAmount = total - (discount || 0) + (tax || 0);
 
     // Create sale and deduct stock atomically

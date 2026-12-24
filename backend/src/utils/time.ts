@@ -44,3 +44,14 @@ export const startOfMonthIn = (d: Date, monthsBack = 0, timeZone = APP_TIMEZONE)
 
 export const endOfMonthIn = (d: Date, monthsBack = 0, timeZone = APP_TIMEZONE) =>
   new Date(startOfMonthIn(d, monthsBack - 1, timeZone).getTime() - 1);
+
+// "24 Dec 2026": reads the same to everyone and spreadsheets still parse it as a date.
+export const formatDay = (d: Date, timeZone = APP_TIMEZONE) => {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, day: '2-digit', month: 'short', year: 'numeric' }).formatToParts(d);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value;
+  return `${part('day')} ${part('month')} ${part('year')}`;
+};
+
+// "24 Dec 2026 18:05"
+export const formatDayTime = (d: Date, timeZone = APP_TIMEZONE) =>
+  `${formatDay(d, timeZone)} ${new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' }).format(d)}`;

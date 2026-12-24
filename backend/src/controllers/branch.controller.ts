@@ -3,7 +3,7 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
 import { logAudit } from '../utils/audit';
-import { assertGymCapacity, isFeatureEnabled } from '../services/entitlements.service';
+import { assertGymCapacity } from '../services/entitlements.service';
 import { createNotification } from '../services/notification.service';
 
 const requireSuperAdmin = (req: AuthRequest, res: Response): boolean => {
@@ -48,9 +48,7 @@ export const getBranches = async (req: AuthRequest, res: Response) => {
   }
 };
 
-// Submit a new branch for approval (Gym Admin / Super Admin). The first
-// branch is allowed on every plan (it is the gym's home location);
-// additional branches require the MULTI_BRANCH feature and fit within the
+// Submit a new branch for approval (Gym Admin / Super Admin), within the
 // plan's maxBranches limit. New branches start PENDING and inactive — a
 // Super Admin must approve them before members/staff/classes can be assigned.
 export const createBranch = async (req: AuthRequest, res: Response) => {
@@ -60,12 +58,6 @@ export const createBranch = async (req: AuthRequest, res: Response) => {
 
     if (!(await canAccessGym(req.user, gymId))) {
       return res.status(403).json({ error: 'Unauthorized' });
-    }
-
-    const activeBranchCount = await prisma.branch.count({ where: { gymId, isActive: true } });
-
-    if (activeBranchCount > 0 && !(await isFeatureEnabled(gymId, 'MULTI_BRANCH'))) {
-      return res.status(403).json({ error: 'Multi-branch support requires an upgraded plan' });
     }
 
     try {
@@ -210,10 +202,6 @@ export const approveBranch = async (req: AuthRequest, res: Response) => {
     if (!branch) return res.status(404).json({ error: 'Branch not found' });
     if (branch.status !== 'PENDING') return res.status(400).json({ error: 'This branch has already been reviewed' });
 
-    const activeBranchCount = await prisma.branch.count({ where: { gymId: branch.gymId, isActive: true } });
-    if (activeBranchCount > 0 && !(await isFeatureEnabled(branch.gymId, 'MULTI_BRANCH'))) {
-      return res.status(402).json({ error: "This gym's plan doesn't include multi-branch support — ask them to upgrade before approving." });
-    }
     try {
       await assertGymCapacity(branch.gymId, { addBranches: 1 });
     } catch (err: any) {

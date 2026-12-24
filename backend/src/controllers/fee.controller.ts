@@ -2,7 +2,6 @@ import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../utils/prisma';
 import { canAccessGym } from '../utils/tenant';
-import { getOrSetJSON } from '../utils/cache';
 import { sendPdf, buildFeeReceipt } from '../utils/pdf';
 import { createNotification } from '../services/notification.service';
 
@@ -17,19 +16,15 @@ export const getFees = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    // Frontend polls this every 30s — cache briefly so repeat polls hit
-    // Redis instead of the DB (same pattern as gym-stats).
-    const fees = await getOrSetJSON(`fees:${gymId}`, 15, () =>
-      prisma.fee.findMany({
-        where: { gymId },
-        include: {
-          member: {
-            include: { user: { select: { username: true, email: true } } }
-          }
-        },
-        orderBy: { dueDate: 'desc' }
-      }),
-    );
+    const fees = await prisma.fee.findMany({
+      where: { gymId },
+      include: {
+        member: {
+          include: { user: { select: { username: true, email: true } } }
+        }
+      },
+      orderBy: { dueDate: 'desc' }
+    });
     res.json(fees);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch fees' });
@@ -40,7 +35,7 @@ export const getFees = async (req: AuthRequest, res: Response) => {
 export const recordFee = async (req: AuthRequest, res: Response) => {
   try {
     const gymId = req.params.gymId as string;
-    const { memberId, amount, paymentDate, dueDate, status, paymentMethod, transactionId, notes, membershipId } =
+    const { memberId, amount, paymentDate, dueDate, status = 'PAID', paymentMethod, transactionId, notes, membershipId } =
       req.body;
 
     const gym = await prisma.gym.findUnique({ where: { id: gymId } });
@@ -68,7 +63,7 @@ export const recordFee = async (req: AuthRequest, res: Response) => {
         amount,
         paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
         dueDate: new Date(dueDate),
-        status: status || 'PAID',
+        status,
         paymentMethod: paymentMethod ?? null,
         transactionId: transactionId ?? null,
         notes: notes ?? null,
@@ -86,7 +81,7 @@ export const recordFee = async (req: AuthRequest, res: Response) => {
       message:
         status === 'PAID'
           ? `A payment of ₹${amount} has been recorded.`
-          : `A fee of ₹${amount} has been recorded with status ${status ?? 'PAID'}.`,
+          : `A fee of ₹${amount} has been recorded with status ${status}.`,
       link: '/dashboard',
     });
 
@@ -119,6 +114,8 @@ export const updateFeeStatus = async (req: AuthRequest, res: Response) => {
       where: { id },
       data: {
         status,
+        // The money came in today, not on the day the fee was raised.
+        ...(status === 'PAID' && fee.status !== 'PAID' ? { paymentDate: new Date() } : {}),
         ...(paymentMethod !== undefined ? { paymentMethod } : {}),
         ...(transactionId !== undefined ? { transactionId } : {}),
         ...(notes !== undefined ? { notes } : {}),

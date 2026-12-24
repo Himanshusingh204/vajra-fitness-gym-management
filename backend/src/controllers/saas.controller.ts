@@ -18,6 +18,8 @@ import {
 } from '../services/subscription.service';
 import { getGymSubscriptionSummary } from '../services/entitlements.service';
 import { clearSubscriptionCache } from '../middlewares/subscription.middleware';
+import { canAccessGym } from '../utils/tenant';
+import { buildSubscriptionInvoice, sendPdf } from '../utils/pdf';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -529,6 +531,25 @@ export const getInvoices = async (req: AuthRequest, res: Response) => {
   } catch {
     res.status(500).json({ error: 'Failed to fetch invoices' });
   }
+};
+
+// GET /api/saas/invoices/:id/pdf: the gym's owner or a Super Admin.
+export const getInvoicePDF = async (req: AuthRequest, res: Response) => {
+  const invoice = await prisma.subscriptionInvoice.findUnique({ where: { id: req.params.id as string } });
+  if (!invoice || !(await canAccessGym(req.user, invoice.gymId))) return res.status(404).json({ error: 'Invoice not found' });
+
+  sendPdf(res, `${invoice.invoiceNumber}.pdf`, (doc) =>
+    buildSubscriptionInvoice(doc, {
+      ...invoice,
+      subtotal: invoice.subtotal.toNumber(),
+      taxRate: invoice.taxRate.toNumber(),
+      cgst: invoice.cgst.toNumber(),
+      sgst: invoice.sgst.toNumber(),
+      igst: invoice.igst.toNumber(),
+      discount: invoice.discount.toNumber(),
+      total: invoice.total.toNumber(),
+    }),
+  );
 };
 
 export const generateInvoiceHandler = async (req: AuthRequest, res: Response) => {

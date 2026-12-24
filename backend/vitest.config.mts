@@ -25,6 +25,9 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: TEST_DB,
+      // Prisma loads backend/.env, so blank the live services it may name.
+      REDIS_URL: '',
+      SMTP_HOST: '',
       JWT_SECRET: 'test-secret-that-is-at-least-32-characters-long!!',
       FRONTEND_URL: 'http://localhost:5173',
       UPLOAD_DIR: path.join(os.tmpdir(), 'kavach-test-uploads'),

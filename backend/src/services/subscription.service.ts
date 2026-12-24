@@ -1,6 +1,7 @@
 import { prisma } from '../utils/prisma';
 import { createNotification } from './notification.service';
 import { logAudit } from '../utils/audit';
+import { APP_TIMEZONE, formatDay } from '../utils/time';
 import { clearSubscriptionCache } from '../middlewares/subscription.middleware';
 import { DAY_MS, GRACE_PERIOD_DAYS, getGraceEnd } from './entitlements.service';
 
@@ -41,7 +42,7 @@ export const activateSubscription = async (subscriptionId: string) => {
     userId: sub.gym.ownerId,
     type: 'SUCCESS',
     title: 'Subscription activated',
-    message: `Your ${sub.plan.name} subscription is now active until ${sub.endDate.toLocaleDateString('en-IN')}.`,
+    message: `Your ${sub.plan.name} subscription is now active until ${formatDay(sub.endDate)}.`,
     link: '/admin/gym',
   });
 
@@ -215,7 +216,7 @@ export const extendSubscription = async (subscriptionId: string, days: number, a
     userId: sub.gym.ownerId,
     type: 'SUCCESS',
     title: 'Subscription extended',
-    message: `Your ${sub.plan.name} subscription has been extended by ${days} days until ${newEnd.toLocaleDateString('en-IN')}.`,
+    message: `Your ${sub.plan.name} subscription has been extended by ${days} days until ${formatDay(newEnd)}.`,
     link: '/admin/gym',
   });
 
@@ -385,7 +386,7 @@ export const downgradeSubscription = async (gymId: string, newPlanId: string, us
   return subscription;
 };
 
-// generateSaaSInvoice — creates SubscriptionInvoice with GST breakdown (CGST, SGST, IGST) and unique invoice number
+// One invoice per subscription. The plan price already includes GST, so the total is what the gym was charged.
 export const generateSaaSInvoice = async (subscriptionId: string) => {
   const sub = await prisma.gymSubscription.findUnique({
     where: { id: subscriptionId },
@@ -395,6 +396,16 @@ export const generateSaaSInvoice = async (subscriptionId: string) => {
     },
   });
   if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
+  const status = sub.status === 'ACTIVE' ? 'PAID' : 'PENDING';
+
+  const existing = await prisma.subscriptionInvoice.findFirst({ where: { subscriptionId } });
+  if (existing) {
+    if (existing.status !== 'PENDING' || status !== 'PAID') return existing;
+    return prisma.subscriptionInvoice.update({
+      where: { id: existing.id },
+      data: { status, paidAt: sub.paidAt, paymentMethod: sub.paymentMethod, transactionId: sub.razorpayPaymentId },
+    });
+  }
 
   const gymOwner = await prisma.user.findUnique({
     where: { id: sub.gym.ownerId },
@@ -405,16 +416,15 @@ export const generateSaaSInvoice = async (subscriptionId: string) => {
   const timestamp = Date.now().toString(36).toUpperCase();
   const invoiceNumber = `INV-${sub.gymId.slice(0, 4).toUpperCase()}-${timestamp}`;
 
-  const subtotal = sub.amount.toNumber();
-  const taxRate = Number(process.env.GST_RATE) || 18;
-  const isInterstate = false; // Simplified: assume intrastate
-  const taxAmount = (subtotal * taxRate) / 100;
-  const cgst = isInterstate ? 0 : taxAmount / 2;
-  const sgst = isInterstate ? 0 : taxAmount / 2;
-  const igst = isInterstate ? taxAmount : 0;
-  const total = subtotal + taxAmount;
+  // shortcut: always CGST + SGST; use IGST once the platform's own GST state is known.
+  const taxRate = process.env.GST_RATE ? Number(process.env.GST_RATE) : 18;
+  const total = sub.amount;
+  const subtotal = total.div(1 + taxRate / 100).toDecimalPlaces(2);
+  const taxAmount = total.minus(subtotal);
+  const cgst = taxAmount.div(2).toDecimalPlaces(2);
+  const sgst = taxAmount.minus(cgst);
 
-  const billingPeriod = `${sub.startDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`;
+  const billingPeriod = `${sub.startDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: APP_TIMEZONE })}`;
 
   const invoice = await prisma.subscriptionInvoice.create({
     data: {
@@ -430,10 +440,10 @@ export const generateSaaSInvoice = async (subscriptionId: string) => {
       taxAmount,
       cgst,
       sgst,
-      igst,
       discount: 0,
       total,
-      status: sub.status === 'ACTIVE' ? 'PAID' : 'PENDING',
+      status,
+      paidAt: sub.paidAt,
       paymentMethod: sub.paymentMethod,
       transactionId: sub.razorpayPaymentId,
       dueDate: sub.endDate,

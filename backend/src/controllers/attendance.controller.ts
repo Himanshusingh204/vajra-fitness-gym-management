@@ -51,8 +51,8 @@ export const getAttendance = async (req: AuthRequest, res: Response) => {
     if (search) {
       searchFilter = {
         OR: [
-          { member: { user: { username: { contains: search as string } } } },
-          { staff: { user: { username: { contains: search as string } } } },
+          { member: { user: { username: { contains: String(search), mode: 'insensitive' } } } },
+          { staff: { user: { username: { contains: String(search), mode: 'insensitive' } } } },
         ],
       };
     }

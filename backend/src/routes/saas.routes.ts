@@ -16,6 +16,7 @@ import {
   upgradeSubscriptionHandler,
   downgradeSubscriptionHandler,
   getInvoices,
+  getInvoicePDF,
   generateInvoiceHandler,
 } from '../controllers/saas.controller';
 import { authenticate, authorize, AuthRequest } from '../middlewares/auth.middleware';
@@ -60,6 +61,7 @@ router.post('/downgrade', authenticate, authorize(['SUPER_ADMIN']), validate(sub
 
 // Gym Admin: view invoices
 router.get('/invoices', authenticate, authorize(['GYM_ADMIN']), asyncHandler(getInvoices));
+router.get('/invoices/:id/pdf', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(idParams, ['params']), asyncHandler(getInvoicePDF));
 
 // Super Admin: plan management
 router.post('/plans', authenticate, authorize(['SUPER_ADMIN']), validate(saasPlanSchema), asyncHandler(createSaaSPlan));

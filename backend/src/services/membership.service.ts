@@ -1,4 +1,5 @@
 import { prisma } from '../utils/prisma';
+import { formatDay } from '../utils/time';
 import { createNotification, notifyGymOwner } from './notification.service';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -151,7 +152,7 @@ export const createMembership = async (input: CreateMembershipInput) => {
     userId: member.userId,
     type: 'SUCCESS',
     title: 'Membership activated',
-    message: `Your ${plan?.name ?? 'membership'} is now active until ${endDate.toLocaleDateString('en-IN')}.`,
+    message: `Your ${plan?.name ?? 'membership'} is now active until ${formatDay(endDate)}.`,
     link: '/dashboard',
   });
 
@@ -234,7 +235,7 @@ export const renewMembership = async (input: RenewMembershipInput) => {
     userId: prev.member.userId,
     type: 'SUCCESS',
     title: 'Membership renewed',
-    message: `Your ${plan?.name ?? 'membership'} has been renewed until ${endDate.toLocaleDateString('en-IN')}.`,
+    message: `Your ${plan?.name ?? 'membership'} has been renewed until ${formatDay(endDate)}.`,
     link: '/dashboard',
   });
 

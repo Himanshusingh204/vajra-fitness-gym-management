@@ -103,6 +103,9 @@ export const requireValidSubscription = async (req: SubscriptionRequest, res: Re
   }
 };
 
+// Still open without a paid plan, so an owner can keep the public page right and answer leads.
+const ALWAYS_WRITABLE = /^\/api\/(gym\/my-branch|enquiries\/[\w-]+)\/?$/;
+
 // Middleware: Block write operations when subscription is expired/suspended.
 // Read-only requests (GET/HEAD/OPTIONS) always pass so dashboards stay viewable
 // in read-only mode; mutations are blocked until the subscription is renewed.
@@ -111,6 +114,8 @@ export const requireWriteAccess = (req: SubscriptionRequest, res: Response, next
 
   const method = req.method.toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return next();
+
+  if (ALWAYS_WRITABLE.test(req.originalUrl.split('?')[0] ?? '')) return next();
 
   const noPlan = !!req.gymId && !req.subscription;
   if (noPlan || req.subscription?.isReadonly) {

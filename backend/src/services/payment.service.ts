@@ -5,6 +5,8 @@ import { logAudit } from '../utils/audit';
 import { createNotification, notifyGymOwner } from './notification.service';
 import { settleMarketplaceOrder, markOrderFailed } from './order.service';
 import { markPayoutPaid, markPayoutFailed } from './payout.service';
+import { generateSaaSInvoice } from './subscription.service';
+import { logger } from '../utils/logger';
 
 // Razorpay credentials. Online payments are fully disabled (UI + API) until a
 // key pair is configured — this keeps the app functional without an API key.
@@ -307,6 +309,10 @@ export const settleSaaSOrder = async (subscriptionId: string, paymentId: string)
     return { subscription: { ...sub, status: 'ACTIVE' as const }, alreadyActive: false };
   });
 
+  if (!alreadyActive) {
+    // The payment stands even if the invoice fails; an admin can create it again.
+    await generateSaaSInvoice(subscriptionId).catch((err) => logger.errorWith('subscription invoice failed', err));
+  }
   return { subscription, alreadyActive };
 };
 
