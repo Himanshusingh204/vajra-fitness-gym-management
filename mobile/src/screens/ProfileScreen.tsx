@@ -15,6 +15,7 @@ import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
 import { FormError } from '../components/States';
 import { Text } from '../components/Text';
+import { desktop } from '../lib/desktop';
 import { roleName, workGymId } from '../lib/roles';
 import { name, optionalPhone } from '../lib/validation';
 import { useAuth, useUser } from '../providers/AuthProvider';
@@ -147,7 +148,9 @@ export default function ProfileScreen() {
       <Button label="Sign out" variant="danger" icon="log-out-outline" onPress={confirmSignOut} />
 
       <Text variant="small" muted style={styles.center}>
-        Kavach Fitness {Constants.expoConfig?.version ?? ''}
+        {desktop
+          ? 'Ctrl+Shift+K opens quick check-in from anywhere. Ctrl+1 to Ctrl+9 switch sections. Start with Windows is in the icon near the clock.'
+          : `Kavach Fitness ${Constants.expoConfig?.version ?? ''}`}
       </Text>
     </Screen>
   );

@@ -75,6 +75,7 @@ export default function FindGyms() {
 
   return (
     <QueryList
+      cards
       title="Find gyms"
       subtitle="Compare gyms and plans near you."
       query={gyms}

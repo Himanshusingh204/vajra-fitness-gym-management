@@ -21,6 +21,7 @@ export default function ManageLayout() {
       <Stack.Screen name="bookings" options={{ title: 'Bookings' }} />
       <Stack.Screen name="plans" options={{ title: 'Plans' }} />
       <Stack.Screen name="team" options={{ title: 'Team' }} />
+      <Stack.Screen name="reports" options={{ title: 'Reports' }} />
       <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
     </Stack>
   );

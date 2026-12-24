@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { joinGym, searchGyms } from '@/api/gym';
+import { checkInMyself, joinGym, searchGyms } from '@/api/gym';
 import { ActionGrid } from '@/components/ActionGrid';
 import { BellButton } from '@/components/BellButton';
 import { Button } from '@/components/Button';
@@ -16,8 +16,8 @@ import { Segmented } from '@/components/Segmented';
 import { ErrorState, FormError, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
 import { WorkoutCard } from '@/components/WorkoutCard';
-import { useMemberProfile, useMyFees, useMyGyms, useMyMemberships, useMyWorkouts, useSwitchGym } from '@/hooks/useMemberData';
-import { daysLeftLabel, daysUntil, formatDate, formatMoney, isOverdue, nextDueFee } from '@/lib/format';
+import { useMemberProfile, useMyAttendance, useMyFees, useMyGyms, useMyMemberships, useMyWorkouts, useSwitchGym } from '@/hooks/useMemberData';
+import { daysLeftLabel, daysUntil, formatDate, formatMoney, isOverdue, localDateKey, nextDueFee } from '@/lib/format';
 import { useUser } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { onPhoto, radius, space } from '@/theme';
@@ -73,6 +73,30 @@ const usedShare = (m: { startDate: string; endDate: string }) => {
   const length = new Date(m.endDate).getTime() - start;
   return length > 0 ? Math.min(Math.max((Date.now() - start) / length, 0), 1) : 1;
 };
+
+function CheckIn() {
+  const queryClient = useQueryClient();
+  const attendance = useMyAttendance(true);
+  const checkIn = useMutation({
+    mutationFn: checkInMyself,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['member', 'attendance'] }),
+  });
+  const last = attendance.data?.records[0]?.checkIn;
+  const here = !!last && localDateKey(new Date(last)) === localDateKey();
+  return (
+    <>
+      <FormError error={here ? null : checkIn.error} />
+      <Button
+        label={here ? 'Checked in today' : 'Check in'}
+        icon={here ? 'checkmark-circle' : 'enter-outline'}
+        variant="secondary"
+        onPress={() => checkIn.mutate()}
+        loading={checkIn.isPending}
+        disabled={here || attendance.isPending}
+      />
+    </>
+  );
+}
 
 export default function MemberHome() {
   const user = useUser();
@@ -135,6 +159,7 @@ export default function MemberHome() {
               <Text variant="small" color={onPhoto.soft}>
                 {formatDate(current.startDate)} to {formatDate(current.endDate)}
               </Text>
+              {profile.data.status === 'ACTIVE' && (days ?? -1) >= 0 && <CheckIn />}
             </>
           ) : (
             <Text color={onPhoto.soft}>No membership yet. Your gym sets this up once you are approved.</Text>

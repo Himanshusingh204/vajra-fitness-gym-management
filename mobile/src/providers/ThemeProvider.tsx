@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, useColorScheme } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import { AccessibilityInfo, useColorScheme } from 'react-native';
+import { storage } from '../lib/storage';
 import { palettes, type Palette } from '../theme';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -22,13 +22,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') {
-      SecureStore.getItemAsync(KEY)
-        .then((saved) => {
-          if (saved === 'light' || saved === 'dark' || saved === 'system') setPref(saved);
-        })
-        .catch(() => {});
-    }
+    storage
+      .get(KEY)
+      .then((saved) => {
+        if (saved === 'light' || saved === 'dark' || saved === 'system') setPref(saved);
+      })
+      .catch(() => {});
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
     return () => sub.remove();
@@ -43,7 +42,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       reduceMotion,
       setPreference: (p) => {
         setPref(p);
-        if (Platform.OS !== 'web') SecureStore.setItemAsync(KEY, p).catch(() => {});
+        storage.set(KEY, p).catch(() => {});
       },
     };
   }, [preference, system, reduceMotion]);

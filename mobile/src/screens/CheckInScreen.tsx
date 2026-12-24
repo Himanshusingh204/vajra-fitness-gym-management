@@ -9,6 +9,7 @@ import { QueryList } from '../components/QueryList';
 import { FormError } from '../components/States';
 import { Text } from '../components/Text';
 import { useWorkGym } from '../hooks/useWorkGym';
+import { desktop } from '../lib/desktop';
 import { localDateKey } from '../lib/format';
 import { useTheme } from '../providers/ThemeProvider';
 
@@ -41,6 +42,11 @@ export default function CheckInScreen() {
   const q = search.trim().toLowerCase();
   const items = members.data?.filter((m) => m.status === 'ACTIVE' && m.user.username.toLowerCase().includes(q));
 
+  const checkInFirst = () => {
+    const next = q && !checkIn.isPending ? items?.find((m) => !inToday.has(m.id)) : undefined;
+    if (next) checkIn.mutate(next.id, { onSuccess: () => setSearch('') });
+  };
+
   return (
     <QueryList
       title="Check-in"
@@ -50,7 +56,9 @@ export default function CheckInScreen() {
       keyExtractor={(m) => m.id}
       header={
         <>
-          <Field label="Search members" placeholder="Name" value={search} onChangeText={setSearch} autoCorrect={false} />
+          <Field label="Search members" placeholder="Name" value={search} onChangeText={setSearch} autoCorrect={false}
+            // On the front desk computer: type a name, press Enter.
+            autoFocus={!!desktop} submitBehavior="submit" onSubmitEditing={checkInFirst} />
           {notice ? (
             <Text color={colors.success} accessibilityLiveRegion="polite">
               {notice}

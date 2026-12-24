@@ -76,6 +76,7 @@ export default function PartnerToday() {
           { label: 'Plans', icon: 'pricetags-outline', href: '/manage/plans' },
           { label: 'Team', icon: 'people-outline', href: '/manage/team' },
           { label: 'Expenses', icon: 'wallet-outline', href: '/manage/expenses' },
+          { label: 'Reports', icon: 'document-text-outline', href: '/manage/reports' },
         ]}
       />
 

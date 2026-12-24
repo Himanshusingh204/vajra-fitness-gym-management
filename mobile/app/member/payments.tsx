@@ -6,7 +6,7 @@ import { QueryList } from '@/components/QueryList';
 import { Text } from '@/components/Text';
 import { useMemberProfile, useMyFees } from '@/hooks/useMemberData';
 import { formatDate, formatMoney, isOverdue, isOutstandingFee } from '@/lib/format';
-import { openReceipt } from '@/lib/receipt';
+import { saveFile } from '@/lib/saveFile';
 import { space } from '@/theme';
 
 export default function MemberPayments() {
@@ -51,8 +51,8 @@ export default function MemberPayments() {
             f.status === 'PAID'
               ? () => {
                   setReceiptError(null);
-                  openReceipt(f.id)
-                    .then((opened) => !opened && setReceiptError('Receipts open from the Kavach Fitness website on the web version.'))
+                  saveFile(`/fees/${f.id}/receipt`, `receipt-${f.id.slice(0, 8)}`, 'pdf')
+                    .then((opened) => !opened && setReceiptError('Receipts open in the phone or Windows app, and on the website.'))
                     .catch(setReceiptError);
                 }
               : undefined

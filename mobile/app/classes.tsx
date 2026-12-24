@@ -22,6 +22,7 @@ export default function Classes() {
 
   return (
     <QueryList
+      cards
       edges={['bottom']}
       query={gymId ? classes : profile}
       items={classes.data?.filter((c) => c.isActive)}

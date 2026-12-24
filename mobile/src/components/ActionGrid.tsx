@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useWide } from '../hooks/useWide';
 import { useTheme } from '../providers/ThemeProvider';
 import { radius, space } from '../theme';
 import { PressScale } from './Motion';
@@ -11,6 +12,8 @@ export type Action = { label: string; icon: keyof typeof Ionicons.glyphMap; href
 export function ActionGrid({ actions }: { actions: Action[] }) {
   const { colors } = useTheme();
   const router = useRouter();
+  // The sidebar already lists these.
+  if (useWide()) return null;
   return (
     <View style={styles.grid}>
       {actions.map((a) => (

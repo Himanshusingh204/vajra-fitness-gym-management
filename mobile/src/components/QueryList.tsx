@@ -1,8 +1,9 @@
 import type { ReactElement, ReactNode } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { useWide } from '../hooks/useWide';
 import { useTheme } from '../providers/ThemeProvider';
-import { maxContentWidth, space } from '../theme';
+import { maxContentWidth, space, wideContentWidth } from '../theme';
 import { Rise } from './Motion';
 import { EmptyState, ErrorState, SkeletonRows } from './States';
 import { Text } from './Text';
@@ -22,13 +23,18 @@ type Props<T> = {
   edges?: Edge[];
   onEndReached?: () => void;
   footer?: ReactElement;
+  // Cards side by side when there is room.
+  cards?: boolean;
 };
 
-export function QueryList<T>({ query, items, renderItem, keyExtractor, title, subtitle, header, empty, edges = ['top'], onEndReached, footer }: Props<T>) {
+export function QueryList<T>({ query, items, renderItem, keyExtractor, title, subtitle, header, empty, edges = ['top'], onEndReached, footer, cards }: Props<T>) {
   const { colors } = useTheme();
+  const wide = useWide();
+  const width = { maxWidth: wide ? wideContentWidth : maxContentWidth };
+  const columns = wide && cards ? 2 : 1;
 
   const top = (
-    <View style={styles.top}>
+    <View style={[styles.top, width]}>
       {title ? (
         <View style={styles.heading}>
           <Text variant="title">{title}</Text>
@@ -47,10 +53,14 @@ export function QueryList<T>({ query, items, renderItem, keyExtractor, title, su
   return (
     <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: colors.background }]}>
       <FlatList
+        // FlatList can't change its number of columns in place.
+        key={columns}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? [styles.pair, width] : undefined}
         data={query.isPending ? [] : (items ?? [])}
         keyExtractor={keyExtractor}
         renderItem={({ item, index }) => (
-          <Rise index={index} style={styles.item}>
+          <Rise index={index} style={columns > 1 ? styles.half : [styles.item, width]}>
             {renderItem(item)}
           </Rise>
         )}
@@ -74,12 +84,14 @@ export function QueryList<T>({ query, items, renderItem, keyExtractor, title, su
   );
 }
 
-const column = { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center' } as const;
+const column = { width: '100%', alignSelf: 'center' } as const;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingHorizontal: space.lg, paddingVertical: space.lg, flexGrow: 1 },
   top: { ...column, gap: space.lg, marginBottom: space.md },
   heading: { gap: space.xs },
+  pair: { ...column, gap: space.md },
+  half: { flex: 1, maxWidth: (wideContentWidth - space.md) / 2, marginBottom: space.sm },
   item: { ...column, marginBottom: space.sm },
 });

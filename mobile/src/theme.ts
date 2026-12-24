@@ -74,5 +74,6 @@ export const minTouch = 44;
 
 // Content stops growing past this on tablets so lines stay readable.
 export const maxContentWidth = 640;
+export const wideContentWidth = 980;
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'accent';
