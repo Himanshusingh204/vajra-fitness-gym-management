@@ -6,8 +6,8 @@ A desktop app for a person's own daily work. It has its own screens and doesn't 
 | --- | --- | --- |
 | For | Everyone, including visitors | People who already have an account |
 | Opens on | Public pages | Your own work, still signed in |
-| Does | Sign up a gym, buy plans, full management, platform admin | Check-ins, members, fees, bookings, reminders, expenses, reports; or your plan, workouts, classes and progress |
-| Only here | Payments, gym site, settings | Tray icon, Windows alerts, Ctrl+Shift+K quick check-in, Ctrl+1 to Ctrl+9, My tasks with reminders, start with Windows |
+| Does | Sign up a gym, buy plans, full management, platform admin | Check-ins, members, fees, enquiries, bookings, messages, shop, supplier orders, profit and loss, expenses, reports; or your plan, workouts, classes and progress |
+| Only here | Payments, gym site, settings | Tray icon, Windows alerts, Ctrl+Shift+K quick check-in, Ctrl+1 to Ctrl+9, My tasks with reminders, start with Windows, works without internet |
 
 ## How it works
 
@@ -15,6 +15,8 @@ A desktop app for a person's own daily work. It has its own screens and doesn't 
 - `main.js` serves them at `app://kavach` and passes `/api` calls to the site, so the server needs no extra allowed origin.
 - `preload.js` is the only bridge to Windows. In the screens it is `mobile/src/lib/desktop.ts`.
 - Sign-in, theme and tasks are kept in one file encrypted for the Windows user. Tasks never leave the computer.
+- Without internet it shows the last saved screens, and keeps check-ins and expenses until they can be sent (docs, "Working Offline").
+- Live updates come over a WebSocket from the always-on server.
 - Closing the window keeps the app near the clock so alerts keep coming. Quit from that icon.
 
 ## Working on it

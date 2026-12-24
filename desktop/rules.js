@@ -28,9 +28,12 @@ const fileFor = (root, pathname) => {
 };
 
 /** What the screens may keep on this computer. */
-const isStoreKey = (key) => typeof key === 'string' && /^(vf\.[A-Za-z]+|tasks\.[\w-]{1,64})$/.test(key);
+const isStoreKey = (key) => typeof key === 'string' && /^(vf\.[A-Za-z]+|(tasks|outbox)\.[\w-]{1,64})$/.test(key);
+
+/** Saved screens need more room than a sign-in or a task list. */
+const storeLimit = (key) => (key === 'vf.copies' ? 4_000_000 : 200_000);
 
 /** Reports and receipts only: a plain file name ending in .pdf or .csv. */
 const isSavable = (name) => typeof name === 'string' && /^[\w -]{1,100}\.(pdf|csv)$/.test(name);
 
-module.exports = { APP, isApp, isExternal, fileFor, isStoreKey, isSavable };
+module.exports = { APP, isApp, isExternal, fileFor, isStoreKey, storeLimit, isSavable };

@@ -1,7 +1,7 @@
 const { app, BrowserWindow, Menu, Notification, Tray, dialog, globalShortcut, ipcMain, nativeImage, net, protocol, safeStorage, session, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { APP, isApp, isExternal, fileFor, isStoreKey, isSavable } = require('./rules');
+const { APP, isApp, isExternal, fileFor, isStoreKey, storeLimit, isSavable } = require('./rules');
 
 // The app has its own screens (built from ../mobile). Only the data comes from the website's API.
 const SITE = new URL(process.env.KAVACH_URL || require('./package.json').siteUrl).origin;
@@ -13,8 +13,9 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.ttf': 'font/ttf',
   '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
 };
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; "
-  + `img-src 'self' data: blob: https: ${SITE}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' "
+  // Live updates come straight from the always-on server.
+  + `${SITE.replace(/^http/, 'ws')} wss://*.onrender.com; img-src 'self' data: blob: https: ${SITE}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 const FORWARDED = ['accept', 'content-type', 'authorization', 'x-client', 'x-gym-id', 'idempotency-key'];
 
 let win;
@@ -168,7 +169,7 @@ function handleRequests() {
   const trusted = (event) => isApp(event.senderFrame?.url ?? '');
   ipcMain.handle('store:get', (event, key) => (trusted(event) && isStoreKey(key) ? store.data.get(key) ?? null : null));
   ipcMain.handle('store:set', async (event, key, value) => {
-    if (trusted(event) && isStoreKey(key) && (value === null || (typeof value === 'string' && value.length < 200_000))) await store.set(key, value);
+    if (trusted(event) && isStoreKey(key) && (value === null || (typeof value === 'string' && value.length <= storeLimit(key)))) await store.set(key, value);
   });
   ipcMain.on('notify', (event, note) => {
     if (!trusted(event)) return;

@@ -23,6 +23,8 @@ test('files outside the app folder are refused', () => {
 test('storage keys and file names are limited', () => {
   assert.ok(isStoreKey('vf.refreshToken'));
   assert.ok(isStoreKey('tasks.6f4408eb-986e-4884-919f-2d6002907afb'));
+  assert.ok(isStoreKey('vf.copies'));
+  assert.ok(isStoreKey('outbox.6f4408eb-986e-4884-919f-2d6002907afb'));
   assert.ok(!isStoreKey('__proto__'));
   assert.ok(isSavable('members-2026-12-24.csv'));
   for (const name of ['a.exe', '..\\a.pdf', 'C:\\a.pdf', 'a.pdf.exe', '']) assert.ok(!isSavable(name));
