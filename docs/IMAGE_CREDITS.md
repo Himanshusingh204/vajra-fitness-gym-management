@@ -11,6 +11,12 @@ Photos are served from `frontend/public`. The Pexels photos are used under the [
 | `gym/1.webp` | Trainer sign up, gyms without a photo | Sharath G. | [32543165](https://www.pexels.com/photo/close-up-of-dumbbells-in-a-modern-gym-32543165/) |
 | `gym/2.webp` | Member sign up, membership plans | Victor Freitas | [841130](https://www.pexels.com/photo/person-holding-barbell-841130/) |
 
+The pictures in `samples/` stand in for products, equipment and classes until a gym adds its own photo. All are from Pexels; the number is the photo's id (`https://www.pexels.com/photo/<id>/`):
+
+`supplement` 13779103, `bar` 14513406, `shaker` 16513595, `bottle` 8611350, `gloves` 7991941, `dumbbells` 32543165, `plates` 27810162, `treadmill` 12250460, `bench` 40371837, `cable` 40371833, `rope` 4164762, `balls` 6389513, `yoga` 8436583, `dance` 39205165, `cycling` 11870826, `hiit` 9958670, `aerobics` 7894538.
+
+To replace one, save a new file under the same name in `frontend/public/samples` and `mobile/assets/samples`. Which picture an item gets is decided by words in its name, in `frontend/src/utils/samplePhoto.ts` and `mobile/src/lib/samplePhoto.ts` (keep the two alike).
+
 The phone app ships copies of three of these in `mobile/assets/photos`: `member.webp` (`auth-member`), `trainer.webp` (`auth-trainer`) and `gym.webp` (`auth-owner`).
 
 `gym/hero.webp`, `images/about-team.webp` and `images/auth-atmosphere.webp` were added with the site design and have no recorded source. Confirm where they came from before using them in advertising.

@@ -121,6 +121,11 @@ flowchart LR
   API --> SM
   RN["Render service<br/>(same Express app, runs the job queue)"] --> PG
   RN --> RD
+  API -.->|"NOTIFY kavach_live"| PG
+  PG -.->|LISTEN| RN
+  RN ==>|"WebSocket /api/live"| W
+  RN ==>|WebSocket| DK
+  RN ==>|WebSocket| M
 ```
 
 ### Architecture Decisions
@@ -133,7 +138,9 @@ flowchart LR
 | Job queue in Postgres, not a message broker | Jobs commit together with the data they belong to, and there is nothing extra to run | Jobs reach thousands a minute |
 | Redis is optional | A cache failure must not take the site down | Several API replicas need strict shared limits |
 | Exports are built on the server | CSV, PDF and print come from one query with one permission check | PDFs need more than 2,000 rows; build them in the job queue |
-| The Windows app reuses the phone app's screens, with its own shell | People get a real app for daily work with one login and one subscription check, and no third set of screens | Gyms need to work offline |
+| The Windows app reuses the phone app's screens, with its own shell | People get a real app for daily work with one login and one subscription check, and no third set of screens | The two need clearly different screens |
+| Live updates run on Render and travel through Postgres `NOTIFY` | Vercel functions can't hold a connection open, and both servers already share the database | Thousands of people are connected at once; move the messages to Redis |
+| Offline work covers check-ins and expenses only | Sending them late is safe: a day has one check-in, and an expense carries its own id. Payments and stock depend on the current state | People ask for more, and each new kind can be sent twice without harm |
 
 ### Network Path
 
@@ -141,7 +148,9 @@ flowchart LR
 2. `/assets/*` is served from the CDN with a one-year immutable cache; file names change with their content.
 3. `/api/*` goes to the Express function in Singapore. Web, API and cookies share one origin, so there is no CORS on the web and the refresh cookie stays `SameSite=Strict`.
 4. The function reaches Neon through its connection pooler and Redis over TLS. Neither is called from the browser.
-5. The browser itself only talks to this site, Google Fonts, Google Maps and Razorpay. The Content-Security-Policy in `vercel.json` blocks everything else except images over HTTPS.
+5. Public answers (`/api/public/*`, `/api/gym`, its cities and filters) are the same for everyone, so they carry `s-maxage=60, stale-while-revalidate=300` (`CDN_CACHE` in `backend/src/utils/cache.ts`) and the CDN answers most of them without waking the API or the database. An edit to a gym shows up within about a minute. Signed-in requests carry an `Authorization` header and are never cached there. Photos and fonts are kept by browsers for a day.
+6. Signed-in screens open one WebSocket to the Render service (`LIVE_URL`).
+7. The browser itself only talks to this site, the live-updates server, Google Fonts, Google Maps and Razorpay. The Content-Security-Policy in `vercel.json` blocks everything else except images over HTTPS.
 
 ### Request Flow, Availability & Scaling
 
@@ -171,6 +180,92 @@ sequenceDiagram
 - **Connections and shutdown:** The long-running server keeps idle connections open for 120 seconds, longer than the proxy in front of it, so the proxy never reuses a socket the server has just closed (that shows up as random 502s). On `SIGTERM` it stops taking work, finishes open requests and exits, with a 25 second limit. The web client gives up on a request after 60 seconds.
 - **Background queue:** Slow work (reminder emails, scheduled reminders, payouts) goes in the Postgres `Job` table and is claimed with `FOR UPDATE SKIP LOCKED`, so several instances can run it without sending twice. The server checks every minute and keeps going until the queue is empty. Failed jobs retry with growing delays. Finished jobs are deleted after 30 days.
 - **Observability and recovery:** `/api/health` reports database/cache dependency status, `/api/ready` checks database readiness, and API responses carry a request ID for log correlation. Alert on health failures, elevated 5xx/latency, Redis fallback, Neon connection exhaustion and webhook failures; test backup restore and migration rollback procedures before production releases.
+
+### Live Updates (WebSocket)
+
+```mermaid
+sequenceDiagram
+  participant D as Front desk
+  participant A as API (Vercel or Render)
+  participant P as Postgres
+  participant L as Render, /api/live
+  participant O as Owner's screens
+  O->>L: open WebSocket, first message { token }
+  L->>P: check the token, find this person's gyms
+  L-->>O: ready
+  D->>A: POST /attendance (check-in)
+  A->>P: save, then NOTIFY { gymId, userId }
+  A-->>D: 201
+  P-->>L: notification
+  L-->>O: { type: "changed" }
+  O->>A: load what is on screen again
+```
+
+- Server: `backend/src/utils/live.ts`. `announceChanges` runs after every successful write; `createNotification` announces to the person it is for. Clients: `connectLive` in `frontend/src/utils/live.ts` and the same file in `mobile/src/lib/live.ts` (keep the two alike).
+- A message never carries data, only "something changed". The client asks the API again, so access checks stay in one place. Owners, staff and approved trainers hear about their gym; members only about themselves.
+- The token travels as the first message, not in the address. A connection without a valid one closes with code 4401, and an expired one is closed so the client returns with a new token. At most 10 connections per person.
+- Screens still refresh on their timer. If Render sleeps or `LIVE_URL` is empty, updates arrive later but nothing breaks.
+- `LISTEN` needs the direct Neon address (`DIRECT_URL`), not the pooled one. The listener reconnects by itself after 5 seconds.
+
+### Working Offline (Windows and phone apps)
+
+- Every answer to a GET is kept on the device (`mobile/src/lib/copies.ts`, up to 30 days and about 3 MB; encrypted on Windows). When the server can't be reached the last copy is shown, with a bar saying how old it is. A refusal such as 403 is never replaced by a copy. Signing out deletes them.
+- Check-ins and expenses made offline wait in an outbox (`mobile/src/lib/outbox.ts`), survive a restart, and are sent in order when the server answers again. The API accepts a check-in up to 7 days late with its real time, and an expense with the id the app chose, so a repeat does nothing.
+- What the server refuses stays in the list with the reason until the person removes it or tries again. Everything else needs internet and says so.
+- `My tasks` never leaves the computer.
+
+### Business Tools (ERP)
+
+```mermaid
+flowchart LR
+  S[Supplier] --> PO[Purchase order]
+  PO -->|received| ST[Stock]
+  PO -->|paid| OUT[Money out]
+  ST --> POS[Shop sale]
+  POS --> IN[Money in]
+  F[Member fees] --> IN
+  E[Expenses] --> OUT
+  PAY[Payroll] --> OUT
+  IN --> PL[Profit and loss]
+  OUT --> PL
+```
+
+`GET /api/reports/gym/:gymId/business?monthsBack=0` adds these up per month in the gym's time zone. It counts money on the day it moved: fees by payment date, sales by sale date, payslips and supplier bills by the day they were paid. It is a cash view, not a statutory account. Salaries entered both as an expense and through Payroll count twice.
+
+Purchase orders: `GET|POST /api/inventory/gym/:gymId/purchases`, then `POST /api/inventory/purchases/:id/receive`, `/pay` or `/cancel`. Each step happens once even if pressed twice. Receiving adds the stock and sets the product's cost to the latest price.
+
+Sales: `GET /api/inventory/sales/:id/receipt` (PDF) and `POST /api/inventory/sales/:id/refund`. A refund is for the whole sale, happens once, puts the items back in stock and takes the sale out of the month it was made in.
+
+### Photos and Motion in the Dashboards
+
+- Products, equipment and classes have an optional `imageUrl`. Owners upload it in the edit form (`PhotoField`, stored through `/api/uploads?kind=GALLERY`, up to 3 MB); until then `samplePhoto()` picks a stand-in from `public/samples`. These photos are public to anyone with the link, so members' faces are not among them: people get coloured initials.
+- Ctrl+K searches pages, and members for a gym owner. `/owner/members?open=<id>` opens a member's panel.
+- Animations live in one block of `index.css` ("Dashboards: small movements"). They run only when the visitor has not asked for reduced motion.
+
+### Dashboard Wireframes
+
+```text
+Website, gym owner                              Windows app
++-----------+-------------------------------+   +-----------+---------------------------+
+| Gym name  | logo        alerts  theme  me |   | logo      | (bar: no internet, 2 to   |
+|-----------|-------------------------------|   | Today     |  send)              View  |
+| Daily     | [ in ] [ out ] [profit] [due] |   | Check-in  |---------------------------|
+|  Overview |-------------------------------|   | Members   | Collected this month      |
+|  Members  | six month chart | profit and  |   | Fees      | [ins] [active] [wait][due]|
+|  Fees     |                 | loss lines  |   | Enquiries | + member  payment message |
+| Your gym  |-------------------------------|   | Profit    | Recent check-ins          |
+| Reports   | how paid | to pay | low stock |   | Shop      | Open enquiries            |
+| More      |          |        |           |   | My tasks  | Overdue fees              |
++-----------+-------------------------------+   +-----------+---------------------------+
+
+Every list                                      Phone
++-------------------------------------------+   +-------------------+
+| Title (count)          CSV  PDF  Print    |   | title       alerts|
+| [ search ] [ any status v ]  Clear        |   | cards, one column |
+| rows ................... status  actions  |   | shortcuts grid    |
++-------------------------------------------+   | tabs: 5           |
+                                                +-------------------+
+```
 
 ### Monorepo & Single-Origin Hosting
 KavachFitness operates as a monorepo configured with `npm workspaces` for `frontend` and `backend`:
@@ -427,6 +522,7 @@ Security vulnerabilities should be reported privately:
 | `FRONTEND_URL` | Yes | Canonical public URL of the web platform |
 | `TRUST_PROXY` | Yes | Set to `1` behind Vercel reverse proxy |
 | `REDIS_URL` | Recommended | Upstash Redis connection string for distributed caching |
+| `LIVE_URL` | Recommended | `wss://<render service>/api/live`, on Vercel and Render. Turns on live updates. A host outside `*.onrender.com` must also be added to `connect-src` in `vercel.json` and `desktop/main.js` |
 | `RAZORPAY_KEY_ID` | Optional | Razorpay public key ID |
 | `RAZORPAY_KEY_SECRET` | Optional | Razorpay private API secret |
 | `CRON_SECRET` | Required on Vercel | Bearer secret for `/api/internal/cron`. Vercel Cron calls it daily at 03:00 UTC (see `vercel.json`) |
