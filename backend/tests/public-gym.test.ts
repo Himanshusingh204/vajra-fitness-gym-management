@@ -133,7 +133,7 @@ describe('Sitemap', () => {
     }
     expect(xml).toMatch(new RegExp(`<loc>${base}/gyms/[a-z0-9-]+-${gym.id.slice(0, 8)}</loc><lastmod>\\d{4}-\\d{2}-\\d{2}T`));
     expect(xml).not.toContain(hidden.id);
-    expect(xml.match(/<url>/g)).toHaveLength(16);
+    expect(xml.match(/<url>/g)).toHaveLength(33);
   });
 
   it('uses PUBLIC_SITE_URL when set', async () => {

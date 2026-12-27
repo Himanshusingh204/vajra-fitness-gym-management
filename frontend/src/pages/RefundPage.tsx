@@ -1,48 +1,62 @@
-import SupportLink from '../components/SupportLink';
-import React from 'react';
-import { Link } from 'react-router';
-import { usePageMeta } from '../hooks/usePageMeta';
+import LegalPage, { type LegalSection } from '../components/LegalPage';
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="mb-10">
-    <h2 className="text-xl font-bold text-[var(--color-primary)] mb-3">{title}</h2>
-    <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-3">{children}</div>
-  </section>
-);
+const SHORT = [
+  'For a gym membership, the gym decides on refunds.',
+  'For a gym owner\'s Kavach plan, you can cancel any time, but the current period is not refunded.',
+  'If you were charged twice or by mistake, tell us and we will put it right.',
+  'Approved refunds go back to the way you paid.',
+];
 
-const RefundPage = () => {
-  usePageMeta(undefined, undefined, '/refund');
-  return (
-  <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">
-      <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-3">Refund & Cancellation Policy</h1>
-      <p className="text-gray-500 dark:text-gray-400 mb-12 text-sm">
-        Last updated: 1 August 2026 · Governs all Kavach Fitness subscription and membership transactions
-      </p>
+const SECTIONS: LegalSection[] = [
+  {
+    title: 'Two kinds of payment',
+    body: [
+      'Members pay a **gym** for a membership. Gym owners pay **Kavach** for the software. The rules are different, so check which one applies to you.',
+    ],
+  },
+  {
+    title: 'Gym memberships',
+    body: [
+      'Each gym has its own refund and cancellation rules. Ask before you pay, especially for a long plan. Kavach does not decide these refunds.',
+    ],
+    list: [
+      '**Paid at the gym**: ask the front desk. The gym returns the money itself.',
+      '**Paid online through Kavach**: ask for a refund from Payments on your dashboard. The request goes to the gym, which approves or declines it.',
+      '**Part refunds**: a gym may return part of the amount, for example for the time you have not used.',
+    ],
+  },
+  {
+    title: 'Plans for gym owners',
+    body: [
+      'You can cancel at any time. Your plan stays active until the end of the period you paid for. Once a billing period has started, monthly and yearly plans are not refunded, in full or in part. Use the free trial to check that Kavach suits your gym.',
+    ],
+  },
+  {
+    title: 'Double or wrong charges',
+    body: [
+      'Were you charged twice, or charged for something that never started? Write to {support} within 7 days, if you can. We check it and process a valid refund within 5 to 7 business days.',
+    ],
+    list: [
+      'The date and amount of the payment',
+      'The payment ID or a screenshot from your bank or UPI app',
+      'The email address on your Kavach account',
+      'Never send your card number, PIN or OTP. We do not need them.',
+    ],
+  },
+  {
+    title: 'When the money arrives',
+    body: [
+      'Refunds for online payments go back to the same card, bank account or UPI ID. After approval it usually takes 5 to 10 working days, depending on your bank.',
+    ],
+  },
+  {
+    title: 'If you disagree',
+    body: [
+      'Talk to the gym first about a membership. If you cannot agree, or the problem is with Kavach, use the [[/contact|contact page]] and tell us what happened. This policy does not limit your rights under Indian consumer law.',
+    ],
+  },
+];
 
-      <Section title="1. SaaS Platform Subscriptions (Gym Owners)">
-        <p>Monthly and annual platform subscriptions are non-refundable once the billing cycle has commenced. Gym owners may cancel their subscription at any time — cancellation takes effect at the end of the current paid period with no pro-rated refunds.</p>
-        <p>If a subscription charge was incorrectly debited due to a platform error, a full refund will be processed within <strong>5–7 business days</strong>.</p>
-      </Section>
-
-      <Section title="2. Member Gym Memberships">
-        <p>Membership fee refund eligibility is determined by the individual gym branch and their own cancellation policy. Kavach Fitness platform does not directly control member refund decisions — please contact your enrolled gym branch directly.</p>
-      </Section>
-
-      <Section title="3. Duplicate or Failed Payments">
-        <p>In the event of a duplicate charge or a payment deducted where the service was not activated, raise a request at <SupportLink /> within 7 days. We will verify and process the refund within 5 business days.</p>
-      </Section>
-
-      <Section title="4. Refund Process">
-        <p>Approved refunds are credited back to the original payment source (UPI, bank account, or card). Processing time depends on your bank and typically takes 5–10 working days post-approval.</p>
-      </Section>
-
-      <Section title="5. Contact for Disputes">
-        <p>Raise a ticket at <Link to="/contact" className="text-[var(--color-primary)] underline underline-offset-2">Contact Us</Link> or email <SupportLink />. All disputes are subject to applicable legal jurisdiction in India.</p>
-      </Section>
-    </div>
-  </div>
-  );
-};
+const RefundPage = () => <LegalPage path="/refund" title={'Refund & Cancellation Policy'} updated="27 December 2026" short={SHORT} sections={SECTIONS} />;
 
 export default RefundPage;

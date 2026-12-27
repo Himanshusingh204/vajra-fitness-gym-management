@@ -1,5 +1,7 @@
 // Title and description of each public static page. usePageMeta reads these in the browser and
 // vite.config.ts writes them into one HTML file per page, so link previews see them without JavaScript.
+import { DOCS } from './docsIndex.js';
+
 export const PAGE_META: Record<string, { title: string; description: string; canonical?: string }> = {
   '/': {
     title: 'Kavach Fitness: Find a Gym or Manage Your Own',
@@ -35,6 +37,11 @@ export const PAGE_META: Record<string, { title: string; description: string; can
     description: 'Answers to common questions about Kavach Fitness: memberships, payments, bookings and account help. Search the FAQ or raise a support ticket.',
     canonical: '/help',
   },
+  '/docs': {
+    title: 'Documentation | Kavach Fitness',
+    description: 'Everything about Kavach Fitness explained in plain words: accounts, memberships, fees, running a gym, apps, security and your data.',
+  },
+  ...Object.fromEntries(DOCS.map((d) => [`/docs/${d.slug}`, { title: `${d.title} | Kavach Fitness Docs`, description: d.summary }])),
   '/guide': {
     title: 'User Guide | Kavach Fitness',
     description: 'Step-by-step help with pictures for members, gym owners, trainers and staff: join a gym, pay fees, track your day and run your gym.',

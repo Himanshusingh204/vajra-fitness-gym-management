@@ -37,6 +37,8 @@ Releasing before the migrations breaks sign-in, sign-up and profiles.
 - Each public page is built with its own title, description and link preview (`frontend/src/utils/pageMeta.ts`). All other addresses fall back to `app.html`. Gym pages still share a generic link preview.
 - Gym pages have readable addresses (`/gyms/iron-valley-gym-indore-7b986b86`). Only the last 8 characters matter, so old links and renamed gyms keep working.
 - `/guide` is the user guide with pictures (`frontend/public/guide`, taken from demo data with emails hidden). `/download` has steps for Android, iPhone, Windows, Mac and Linux.
+- `/docs` is the public documentation, 16 articles (`frontend/src/utils/docsIndex.ts` for the list, `frontend/src/pages/docs/content.ts` for the text). A new article also goes in `SITEMAP_PAGES`.
+- The policy pages were rewritten to match what the system does (`components/LegalPage.tsx`). Before ads: have a lawyer read them, and add the registered business name, address and a grievance contact.
 - Sign-up and password forms show a tick when an entry is accepted.
 - Form labels, contrast and tap targets fixed across the dashboards.
 - Not tested: the tracker on a real phone.

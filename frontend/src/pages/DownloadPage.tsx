@@ -1,10 +1,11 @@
-import { useEffect, type ReactNode } from 'react';
-import { Link } from 'react-router';
-import { Apple, ArrowRight, BookOpen, Check, Download, Laptop, Monitor, Smartphone, Tablet, Terminal, type LucideIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { ArrowRight, BookOpen, Check, Download, Laptop, Minus, Monitor, Smartphone, Tablet, Terminal, type LucideIcon } from 'lucide-react';
 import { Reveal } from '../components/Reveal';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
-import { ANDROID_DOWNLOAD_URL, DESKTOP_DOWNLOAD_URL } from '../utils/constants';
+import { ANDROID_DOWNLOAD_URL, DESKTOP_DOWNLOAD_URL, SITE_URL } from '../utils/constants';
 import { ROUTES } from '../utils/routes';
 
 type Platform = {
@@ -54,87 +55,133 @@ const PLATFORMS: Platform[] = [
   },
 ];
 
-const FACTS = [
-  ['One login everywhere', 'Use the same email and password as on this website. There is no second account to make.'],
-  ['Your plan comes along', "Your gym's subscription works the same on every device. Renew once and you are done."],
-  ['Always up to date', 'Apps added from the browser update by themselves. For Windows, come back here for new versions.'],
+const detect = () => {
+  const ua = navigator.userAgent;
+  if (/android/i.test(ua)) return 'android';
+  // An iPad calls itself a Mac, but a Mac has no touch screen.
+  if (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/macintosh/i.test(ua)) return 'mac';
+  return /linux|cros/i.test(ua) ? 'linux' : 'windows';
+};
+
+// Feature, then: added from the browser, Windows app.
+const COMPARE: [string, boolean, boolean][] = [
+  ['Same login and records as the website', true, true],
+  ['Opens in its own window', true, true],
+  ['Updates by itself', true, false],
+  ['Shows your last data without internet', false, true],
+  ['Saves check-ins offline and sends them later', false, true],
+  ['Check-in shortcut, Ctrl+Shift+K', false, true],
 ];
 
-const Frame = ({ wide, children }: { wide?: boolean; children: ReactNode }) => (
-  <div className={`mx-auto overflow-hidden bg-black shadow-2xl ring-1 ring-white/20 ${wide ? 'w-full max-w-xl rounded-xl p-2' : 'w-52 rounded-[2rem] p-2 sm:w-60'}`}>{children}</div>
-);
+const QUESTIONS = [
+  ['Do I need a new account?', 'No. Use the same email and password as on this website.'],
+  ['Does it cost anything?', 'The app is free. Gym owners pay for their gym plan, and it covers every device.'],
+  ['Will it fill up my phone?', 'No. Added from the browser, it takes very little space.'],
+  ['How do I update it?', 'Added from the browser, it updates by itself. For the Windows app, download the new version from this page and install it over the old one.'],
+  ['How do I remove it?', 'On a phone, press and hold the icon and choose Remove. On Windows, open Settings, then Apps, and uninstall Kavach Fitness. Your account and records stay safe.'],
+];
+
+const Mark = ({ yes }: { yes: boolean }) => (yes
+  ? <><Check className="h-5 w-5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" /><span className="sr-only">Yes</span></>
+  : <><Minus className="h-5 w-5 text-[var(--color-muted)]" aria-hidden="true" /><span className="sr-only">No</span></>);
 
 export default function DownloadPage() {
   usePageMeta(undefined, undefined, '/download');
-  // Opened from another page, the browser looks for the chapter before this page has loaded.
+  // Opened from another page, the browser looks for the device before this page has loaded.
   useEffect(() => { document.getElementById(window.location.hash.slice(1))?.scrollIntoView(); }, []);
   const install = useInstallPrompt();
+  const navigate = useNavigate();
+  const hash = useLocation().hash.slice(1);
+  const [mine] = useState(detect);
+  const p = PLATFORMS.find((x) => x.id === hash) ?? PLATFORMS.find((x) => x.id === mine)!;
+  const own = PLATFORMS.find((x) => x.id === mine)!;
 
   return (
-    <div className="overflow-x-clip bg-[var(--color-base)]">
-      <header className="under-nav relative overflow-hidden px-4 pb-14 pt-32 text-center sm:px-6 md:pt-40">
-        <img src="/gym/hero.webp" srcSet="/gym/hero-960.webp 960w, /gym/hero.webp 1600w" sizes="100vw" alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" />
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[var(--color-base)]/60 to-[var(--color-base)]" />
-        <div className="relative mx-auto max-w-3xl">
-          <Reveal><span className="eyebrow">Get the app</span></Reveal>
-          <Reveal delay={80}>
-            <h1 className="display mt-4 text-4xl leading-[1.02] sm:text-6xl">Your gym, <span className="text-[var(--color-primary)]">on every screen.</span></h1>
-          </Reveal>
-          <Reveal delay={150}>
-            <p className="mx-auto mt-4 max-w-xl text-lg text-[var(--color-muted)]">Pick your device below. Each one has four short steps, and most people finish in about a minute.</p>
-            {install && <button type="button" onClick={install} className="btn-primary mt-6 min-h-11"><Download className="h-4 w-4" aria-hidden="true" /> Install on this device now</button>}
-          </Reveal>
-          <Reveal delay={220}>
-            <nav aria-label="Choose your device" className="mt-8 flex flex-wrap justify-center gap-3">
-              {PLATFORMS.map(({ id, name, icon: Icon, tint }) => (
-                <a key={id} href={`#${id}`} className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-gradient-to-br px-5 text-sm font-semibold text-white transition-transform motion-safe:hover:-translate-y-0.5 ${tint}`}>
-                  {id === 'ios' ? <Apple className="h-4 w-4" aria-hidden="true" /> : <Icon className="h-4 w-4" aria-hidden="true" />} {name}
-                </a>
-              ))}
-            </nav>
-          </Reveal>
+    <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 md:pt-14 lg:px-8">
+      <header className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div>
+          <h1 className="display text-4xl leading-[1.02] sm:text-6xl">Kavach on your <span className="text-[var(--color-primary)]">phone and computer</span></h1>
+          <p className="mt-4 max-w-lg text-lg text-[var(--color-muted)]">Follow your plan, check people in or run the front desk from one icon, with the login you already have.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {own.href
+              ? <a href={own.href} className="btn-primary min-h-12 px-6"><Download className="h-5 w-5" aria-hidden="true" /> {own.button}</a>
+              : install
+                ? <button type="button" onClick={install} className="btn-primary min-h-12 px-6"><Download className="h-5 w-5" aria-hidden="true" /> Install on this device</button>
+                : <a href={`#${own.id}`} className="btn-primary min-h-12 px-6">Steps for {own.name} <ArrowRight className="h-5 w-5" aria-hidden="true" /></a>}
+            <Link to="/guide" className="btn-outline min-h-12 px-6"><BookOpen className="h-5 w-5" aria-hidden="true" /> User guide</Link>
+          </div>
+          <div className="mt-8 hidden items-center gap-4 lg:flex">
+            <span className="rounded-lg bg-white p-2 ring-1 ring-[var(--color-border)]"><QRCodeSVG value={`${SITE_URL}/download`} size={88} title="QR code for this page" /></span>
+            <p className="max-w-[16rem] text-sm text-[var(--color-muted)]"><strong className="block text-[var(--color-deepgray)]">Want it on your phone?</strong> Point your phone camera at the code to open this page there.</p>
+          </div>
         </div>
+        <Reveal variant="right" className="relative pb-6 pr-2 sm:pl-10">
+          <img src="/guide/owner-home.webp" alt="Gym owner dashboard on a computer" width={1200} height={750} className="h-auto w-full rounded-xl border-4 border-zinc-900 shadow-2xl" />
+          <img src="/guide/tracker.webp" alt="Daily tracker on a phone" width={540} height={1080} className="absolute bottom-0 left-0 h-auto w-[24%] rounded-2xl border-4 border-zinc-900 shadow-2xl" />
+        </Reveal>
       </header>
 
-      <div className="mx-auto max-w-6xl space-y-8 px-4 pb-16 sm:px-6 lg:px-8">
-        {PLATFORMS.map((p, i) => (
-          <Reveal key={p.id}>
-            <section id={p.id} aria-labelledby={`${p.id}-title`} className={`grid scroll-mt-28 items-center gap-8 overflow-hidden rounded-3xl bg-gradient-to-br p-6 text-white sm:p-10 lg:grid-cols-2 ${p.tint}`}>
-              <div className={i % 2 ? 'lg:order-2' : ''}>
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15"><p.icon className="h-6 w-6" aria-hidden="true" /></span>
-                <h2 id={`${p.id}-title`} className="mt-4 text-3xl font-extrabold tracking-tight text-white!">{p.name}</h2>
-                <p className="mt-2 text-white/90">{p.intro}</p>
-                {p.href && <a href={p.href} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 font-bold text-zinc-900 transition-transform motion-safe:hover:-translate-y-0.5"><Download className="h-5 w-5" aria-hidden="true" /> {p.button}</a>}
-                <ol className="mt-6 space-y-3">
-                  {p.steps.map((step, n) => (
-                    <li key={step} className="flex gap-3">
-                      <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold">{n + 1}</span>
-                      <span className="pt-0.5">{step}</span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-6 rounded-xl bg-black/25 p-4 text-sm"><strong>Stuck?</strong> {p.tip}</p>
-              </div>
-              <Frame wide={p.wide}>
-                <img src={`/guide/${p.image}.webp`} alt={p.alt} loading="lazy" width={p.wide ? 1200 : 540} height={p.wide ? 750 : 1080} className={`h-auto w-full ${p.wide ? 'rounded-lg' : 'rounded-[1.5rem]'}`} />
-              </Frame>
-            </section>
-          </Reveal>
-        ))}
+      <section aria-labelledby="steps-title" className="mt-16">
+        <h2 id="steps-title" className="text-3xl font-extrabold tracking-tight text-[var(--color-deepgray)]">Pick your device</h2>
+        <div className="mt-6 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+          <div role="group" aria-label="Device" className="grid grid-cols-2 gap-2 self-start sm:grid-cols-3 lg:grid-cols-1">
+            {PLATFORMS.map(({ id, name, icon: Icon }) => (
+              <button key={id} type="button" aria-pressed={id === p.id} onClick={() => navigate(`#${id}`, { replace: true, preventScrollReset: true })}
+                className={`flex min-h-14 items-center gap-3 rounded-xl border px-4 text-left text-sm font-semibold transition-colors ${id === p.id ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-primary)]' : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-charcoal)] hover:border-[var(--color-primary)]'}`}>
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span>{name}{id === mine && <span className="block text-xs font-medium text-[var(--color-muted)]">This device</span>}</span>
+              </button>
+            ))}
+          </div>
 
-        <ul className="grid gap-4 pt-4 md:grid-cols-3">
-          {FACTS.map(([title, text], i) => (
-            <Reveal key={title} as="li" delay={i * 80} className="card p-6">
-              <Check className="h-6 w-6 text-[var(--color-primary)]" aria-hidden="true" />
-              <h2 className="mt-3 font-bold dark:text-white">{title}</h2>
-              <p className="mt-1 text-[var(--color-muted)]">{text}</p>
-            </Reveal>
-          ))}
-        </ul>
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-4 text-center">
-          <Link to="/guide" className="btn-primary min-h-11"><BookOpen className="h-4 w-4" aria-hidden="true" /> Read the full guide</Link>
-          <Link to={ROUTES.register} className="btn-outline min-h-11">Make an account <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+          <div key={p.id} id={p.id} className={`panel-in grid scroll-mt-28 gap-8 overflow-hidden rounded-2xl bg-gradient-to-br p-6 text-white sm:p-8 ${p.wide ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]' : 'md:grid-cols-[minmax(0,1fr)_14rem]'} ${p.tint}`}>
+            <div>
+              <h3 className="text-2xl font-extrabold tracking-tight text-white!">{p.name}</h3>
+              <p className="mt-2 text-white/90">{p.intro}</p>
+              {p.href && <a href={p.href} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-lg bg-white px-5 font-bold text-zinc-900 transition-colors hover:bg-zinc-100"><Download className="h-5 w-5" aria-hidden="true" /> {p.button}</a>}
+              <ol className="mt-6 space-y-3">
+                {p.steps.map((step, n) => (
+                  <li key={step} className="flex gap-3">
+                    <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold">{n + 1}</span>
+                    <span className="pt-0.5">{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-6 border-l-2 border-white/40 pl-4 text-sm text-white/90"><strong className="text-white">Stuck?</strong> {p.tip}</p>
+            </div>
+            <img src={`/guide/${p.image}.webp`} alt={p.alt} loading="lazy" width={p.wide ? 1200 : 540} height={p.wide ? 750 : 1080} className={`h-auto self-center border-4 border-black/60 shadow-2xl ${p.wide ? 'w-full rounded-xl' : 'w-44 rounded-3xl md:w-full'}`} />
+          </div>
         </div>
+      </section>
+
+      <div className="mt-16 grid gap-12 lg:grid-cols-2">
+        <Reveal as="section">
+          <h2 className="text-2xl font-extrabold tracking-tight text-[var(--color-deepgray)]">What you get</h2>
+          <table className="mt-4 w-full text-left text-sm">
+            <thead><tr className="border-b border-[var(--color-border)] text-[var(--color-muted)]"><td /><th scope="col" className="px-2 py-3 font-semibold">From the browser</th><th scope="col" className="px-2 py-3 font-semibold">Windows app</th></tr></thead>
+            <tbody>
+              {COMPARE.map(([what, web, win]) => (
+                <tr key={what} className="border-b border-[var(--color-border)]">
+                  <th scope="row" className="py-3 pr-3 font-medium text-[var(--color-charcoal)]">{what}</th>
+                  <td className="px-2"><Mark yes={web} /></td><td className="px-2"><Mark yes={win} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Reveal>
+        <Reveal as="section" delay={80}>
+          <h2 className="text-2xl font-extrabold tracking-tight text-[var(--color-deepgray)]">Good to know</h2>
+          <div className="mt-4 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+            {QUESTIONS.map(([question, answer]) => (
+              <details key={question} className="group">
+                <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-4 font-semibold text-[var(--color-deepgray)]">{question}<ArrowRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" /></summary>
+                <p className="pb-4 text-[var(--color-muted)]">{answer}</p>
+              </details>
+            ))}
+          </div>
+          <p className="mt-5 text-[var(--color-muted)]">No account yet? <Link to={ROUTES.register} className="font-semibold text-[var(--color-primary)] underline underline-offset-4">Make one here</Link>. More on this in <Link to="/docs/apps-and-offline" className="font-semibold text-[var(--color-primary)] underline underline-offset-4">Apps and working offline</Link>.</p>
+        </Reveal>
       </div>
     </div>
   );

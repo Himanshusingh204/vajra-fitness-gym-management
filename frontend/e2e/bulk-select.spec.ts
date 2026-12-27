@@ -27,5 +27,5 @@ test('owner can select several members, narrow them with search and message them
 
   await page.locator('a[href*="/owner/reminders?to="][href*=","]').click();
   await expect(page).toHaveURL(/reminders\?to=/);
-  expect(await page.locator('input[type=checkbox]:checked').count()).toBeGreaterThan(1);
+  await expect.poll(() => page.locator('input[type=checkbox]:checked').count()).toBeGreaterThan(1);
 });

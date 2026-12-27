@@ -1,66 +1,65 @@
-import SupportLink from '../components/SupportLink';
-import React from 'react';
-import { Link } from 'react-router';
-import { usePageMeta } from '../hooks/usePageMeta';
+import LegalPage, { type LegalSection } from '../components/LegalPage';
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="mb-10">
-    <h2 className="text-xl font-bold text-[var(--color-primary)] mb-3">{title}</h2>
-    <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-3">{children}</div>
-  </section>
-);
+const SHORT = [
+  'We use a few essential cookies, so you can stay signed in.',
+  'We do not use advertising or tracking cookies.',
+  'You can clear them in your browser at any time. You will need to sign in again.',
+];
 
-const CookiesPage = () => {
-  usePageMeta(undefined, undefined, '/cookies');
-  return (
-    <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">
-        <h1 className="text-4xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-3">Cookie Policy</h1>
-        <p className="text-gray-500 dark:text-gray-400 mb-12 text-sm">Last updated: August 2026</p>
+const SECTIONS: LegalSection[] = [
+  {
+    title: 'What a cookie is',
+    body: [
+      'A cookie is a small note that a website saves in your browser. Browsers can also keep small settings in a place called local storage. We use both, and list them all here.',
+    ],
+  },
+  {
+    title: 'Cookies we set',
+    list: [
+      '**refreshToken** keeps you signed in. It lasts up to 7 days if you choose Remember me, or until you close the browser if you do not. Scripts on the page cannot read it.',
+      '**sessionOnly** remembers that you did not choose Remember me.',
+    ],
+  },
+  {
+    title: 'Settings saved in your browser',
+    list: [
+      '**vf-theme** remembers light or dark mode.',
+      '**vf-cookie-consent** remembers that you closed the cookie notice.',
+      '**vf-member-gym** remembers which gym you were looking at, if you belong to several.',
+    ],
+  },
+  {
+    title: 'What we do not do',
+    body: [
+      'We set no advertising cookies, and we do not follow you across other websites. We count page views and measure speed with a tool that works without cookies.',
+    ],
+  },
+  {
+    title: 'Other companies',
+    body: [
+      'Some parts of the site come from other companies, which may set their own cookies:',
+    ],
+    list: [
+      'Razorpay, when you open an online payment.',
+      'Google Maps, on gym pages that show a map.',
+      'Google Fonts sends the lettering to your browser and sees your IP address when it does.',
+      'Vercel, our host, may use a short check to tell people from bots when you sign up or sign in.',
+    ],
+  },
+  {
+    title: 'Managing cookies',
+    body: [
+      'You can block or clear cookies in your browser settings. If you block ours, you can still read the public pages, but you cannot stay signed in.',
+    ],
+  },
+  {
+    title: 'Changes and questions',
+    body: [
+      'If we ever want to use other kinds of cookies, we will ask you first and update this page. Questions? Write to {support}, or read the [[/privacy|privacy policy]].',
+    ],
+  },
+];
 
-        <Section title="1. What cookies do we use?">
-          <p>Kavach Fitness sets only <strong>essential cookies</strong> required for the platform to function:</p>
-          <ul className="list-disc pl-6 space-y-2">
-            <li><strong>refreshToken</strong> — an httpOnly, SameSite=Strict cookie that keeps you signed in. It never stores your password and cannot be read by JavaScript.</li>
-            <li><strong>vf-theme</strong> — remembers your light/dark theme preference on this device.</li>
-            <li><strong>vf-cookie-consent</strong> — remembers that you have acknowledged this notice.</li>
-          </ul>
-        </Section>
-
-        <Section title="2. Do we use tracking or advertising cookies?">
-          <p>
-            No. By default we do not set advertising, analytics, or cross-site tracking cookies.
-            If analytics are enabled for the platform, they are privacy-respecting and do not use
-            cross-site tracking cookies.
-          </p>
-        </Section>
-
-        <Section title="3. Third-party cookies">
-          <p>
-            Certain features (such as embedded font delivery from Google Fonts) may contact
-            third-party servers. These services may set their own cookies governed by their
-            respective privacy policies.
-          </p>
-        </Section>
-
-        <Section title="4. Managing cookies">
-          <p>
-            Essential cookies cannot be disabled without breaking sign-in and core functionality.
-            You can clear cookies anytime through your browser settings. See our{' '}
-            <Link to="/privacy" className="text-[var(--color-primary)] underline underline-offset-2">Privacy Policy</Link>{' '}
-            for more information about how we handle your data.
-          </p>
-        </Section>
-
-        <Section title="5. Contact">
-          <p>
-            Questions about cookies? Write to us at{' '}
-            <SupportLink />.
-          </p>
-        </Section>
-      </div>
-    </div>
-  );
-};
+const CookiesPage = () => <LegalPage path="/cookies" title={'Cookie Policy'} updated="27 December 2026" short={SHORT} sections={SECTIONS} />;
 
 export default CookiesPage;

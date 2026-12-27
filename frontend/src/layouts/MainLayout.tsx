@@ -7,15 +7,19 @@ import PageTransition from '../components/PageTransition';
 import { MapPin, Phone, Mail, ArrowUpRight } from 'lucide-react';
 
 const FOOTER_LINKS = {
-  'Quick Links': [
-    ['Home', '/'],
-    ['Gyms', '/gyms'],
+  Explore: [
+    ['Find a Gym', '/gyms'],
     ['Membership', '/membership'],
+    ['List Your Gym', ROUTES.listYourGym],
+    ['Plans for Gyms', '/subscription'],
+    ['About Us', '/about'],
+  ],
+  'Help & Docs': [
+    ['Documentation', '/docs'],
     ['User Guide', '/guide'],
     ['Help Center', '/help'],
-    ['Contact', '/contact'],
-    ['Download the App', '/download'],
-    ['List Your Gym', ROUTES.listYourGym],
+    ['Install the App', '/download'],
+    ['Security', '/docs/security'],
   ],
   Legal: [
     ['Terms & Conditions', '/terms'],
@@ -45,9 +49,9 @@ const MainLayout = () => {
       <footer className="bg-[var(--color-section-dark)] text-white relative overflow-hidden">        <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-[var(--color-primary)] to-transparent" />
         <div className="absolute -top-32 right-0 w-[500px] h-[500px] bg-[var(--color-primary)] rounded-full blur-3xl opacity-10 pointer-events-none" />
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-2 gap-10 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
 
-          <div>
+          <div className="col-span-2 lg:col-span-1">
             <Link to="/" className="flex items-center gap-3 mb-4 w-fit">
               <img src="/logo.svg" alt="Kavach Fitness" width="36" height="36" className="h-8 w-auto drop-shadow-[0_2px_6px_rgba(225,29,72,0.25)]" />
               <span className="text-xl font-extrabold tracking-tight">
@@ -55,8 +59,7 @@ const MainLayout = () => {
               </span>
             </Link>
             <p className="text-gray-400 text-sm leading-relaxed">
-              Premium gym management platform for Indian fitness businesses. Building the modern
-              operating system for gyms.
+              Find a gym, follow your membership, or run your own gym. Made for India.
             </p>
           </div>
 

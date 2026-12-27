@@ -82,7 +82,7 @@ const SECTIONS: Section[] = [
     id: 'safety', title: 'Stay safe', icon: ShieldCheck, intro: 'A few habits that protect your account.',
     topics: [
       { title: 'Protect your account',
-        steps: ['Never share your password. Nobody from Kavach will ask for it.', 'Use a password you do not use anywhere else.', 'Turn on two-step sign in from your account page, if you see it there.', 'Sign out when you use a shared computer.'] },
+        steps: ['Never share your password. Nobody from Kavach will ask for it.', 'Use a password you do not use anywhere else.', 'Sign out when you use a shared computer.'] },
     ],
   },
 ];
@@ -143,8 +143,9 @@ export default function GuidePage() {
           ))}
           <Reveal className="card flex flex-wrap items-center gap-4 p-6">
             <HelpCircle className="h-7 w-7 text-[var(--color-primary)]" aria-hidden="true" />
-            <p className="min-w-0 flex-1 font-semibold text-[var(--color-deepgray)]">Still stuck? Search the common questions or write to us.</p>
-            <Link to="/help" className="btn-primary min-h-11">Open Help Center</Link>
+            <p className="min-w-0 flex-1 font-semibold text-[var(--color-deepgray)]">Still stuck? Read the documentation or write to us.</p>
+            <Link to="/docs" className="btn-primary min-h-11">Documentation</Link>
+            <Link to="/help" className="btn-outline min-h-11">Help Center</Link>
           </Reveal>
         </div>
       </div>

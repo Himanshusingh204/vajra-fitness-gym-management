@@ -69,3 +69,11 @@ test('guide opens at the chapter in the link and fits a phone', async ({ page })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   }
 });
+
+test('documentation can be searched and links to its articles', async ({ page }) => {
+  await page.goto('/docs');
+  await page.getByRole('searchbox', { name: 'Search the documentation' }).fill('waiting list');
+  await page.getByRole('navigation', { name: 'Articles' }).getByRole('link', { name: 'Classes and personal training' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Classes and personal training');
+  await expect(page).toHaveTitle(/Classes and personal training/);
+});

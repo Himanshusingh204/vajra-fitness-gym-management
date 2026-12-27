@@ -14,6 +14,7 @@ const NAV_LINKS = [
   ['Membership', '/membership'],
   ['About', '/about'],
   ['Contact', '/contact'],
+  ['Docs', '/docs'],
   ['Help', '/help'],
 ] as const;
 
