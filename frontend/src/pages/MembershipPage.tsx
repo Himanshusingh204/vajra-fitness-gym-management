@@ -32,11 +32,7 @@ const PERKS = [
 ];
 
 const MembershipPage = () => {
-  usePageMeta(
-    'Gym Memberships & Plans',
-    'Explore verified gyms and flexible membership plans — monthly, quarterly or annual. Register, get approved, and start training with Kavach Fitness.',
-    '/membership',
-  );
+  usePageMeta(undefined, undefined, '/membership');
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-clip">
       {/* HERO */}

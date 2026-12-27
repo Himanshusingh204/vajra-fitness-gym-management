@@ -148,6 +148,10 @@ const HomePage = () => {
         <div className="absolute inset-0 z-0">
           <img
             src="/gym/hero.webp"
+            srcSet="/gym/hero-960.webp 960w, /gym/hero.webp 1672w"
+            sizes="(max-width: 767px) 320px, 100vw"
+            width={1672}
+            height={941}
             alt="Gym interior"
             fetchPriority="high"
             className="w-full h-full object-cover opacity-30"
@@ -378,7 +382,7 @@ const HomePage = () => {
           <Reveal className="max-w-3xl mx-auto text-center mb-16">
             <span className="eyebrow">Testimonials</span>
             <h2 className="section-title mt-4">
-              {!statsLoading && stats && stats.gyms > 0 ? `Trusted by ${stats.gyms}+ Gyms` : 'What Gym Owners Say'}
+              What Gym Owners Say
             </h2>
             <p className="section-lead">See what fitness business owners are saying about Kavach Fitness.</p>
           </Reveal>

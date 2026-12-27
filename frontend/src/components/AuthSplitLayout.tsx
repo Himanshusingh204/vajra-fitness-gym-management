@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import type { ReactNode } from 'react';
 
 export type AuthRole = 'member' | 'trainer' | 'owner' | 'admin';
@@ -100,6 +101,9 @@ const AuthSplitLayout = ({ role, variant = 'login', title, subtitle, top, wide =
               </div>
             </div>
           )}
+          <p className="mt-6 text-center text-sm text-[var(--color-muted)]">
+            Not sure what to do? <Link to="/guide#start" className="inline-flex min-h-11 items-center font-semibold text-[var(--color-primary)] hover:underline">See the steps with pictures</Link>
+          </p>
         </div>
       </section>
     </div>

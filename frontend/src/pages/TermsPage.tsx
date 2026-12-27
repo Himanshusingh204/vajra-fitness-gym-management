@@ -29,11 +29,7 @@ const SECTIONS = [
 ];
 
 const TermsPage = () => {
-  usePageMeta(
-    'Terms & Conditions',
-    'The terms and conditions governing your use of the Kavach Fitness platform, accounts, and services.',
-    '/terms',
-  );
+  usePageMeta(undefined, undefined, '/terms');
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)] overflow-x-hidden">
       <div className="relative pt-8 pb-20 md:pt-12 overflow-hidden">

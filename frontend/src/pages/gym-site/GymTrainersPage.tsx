@@ -1,3 +1,4 @@
+import { gymPath } from '../../utils/routes';
 import { Navigate } from 'react-router';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useGymSite } from './gymData';
@@ -5,7 +6,7 @@ import { GymPageIntro, JoinBand, Section, Timetable, TrainerList } from './share
 
 export default function GymTrainersPage() {
   const { gym, base, joinUrl } = useGymSite();
-  usePageMeta(`Trainers at ${gym.name}`, `Meet the trainers and see the class timetable at ${gym.name} in ${gym.city}.`, `/gyms/${gym.id}/trainers`);
+  usePageMeta(`Trainers at ${gym.name}`, `Meet the trainers and see the class timetable at ${gym.name} in ${gym.city}.`, `${gymPath(gym)}/trainers`);
   if (gym.trainers.length === 0) return <Navigate to={base} replace />;
 
   return (

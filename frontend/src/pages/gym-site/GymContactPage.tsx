@@ -1,3 +1,4 @@
+import { gymPath } from '../../utils/routes';
 import { useState } from 'react';
 import { Clock, Mail, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -6,7 +7,7 @@ import { GymPageIntro, EnquiryForm } from './shared';
 
 export default function GymContactPage() {
   const { gym, phone } = useGymSite();
-  usePageMeta(`Contact ${gym.name}`, `Address, phone and enquiry form for ${gym.name} in ${gym.city}.`, `/gyms/${gym.id}/contact`);
+  usePageMeta(`Contact ${gym.name}`, `Address, phone and enquiry form for ${gym.name} in ${gym.city}.`, `${gymPath(gym)}/contact`);
   const address = fullAddress(gym);
   const mapQuery = gym.lat != null && gym.lng != null ? `${gym.lat},${gym.lng}` : address;
   const [showMap, setShowMap] = useState(false);

@@ -271,12 +271,12 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
               }}
             >
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Name</label>
-                <input className="input-field" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} required />
+                <label htmlFor="inventorytab-1" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Name</label>
+                <input id="inventorytab-1" className="input-field" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">SKU</label>
-                <input className="input-field" value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} />
+                <label htmlFor="inventorytab-2" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">SKU</label>
+                <input id="inventorytab-2" className="input-field" value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Supplier
@@ -287,8 +287,8 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                 </label>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Category</label>
-                <select className="input-field" value={productForm.categoryId} onChange={(e) => setProductForm({ ...productForm, categoryId: e.target.value })}>
+                <label htmlFor="inventorytab-3" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Category</label>
+                <select id="inventorytab-3" className="input-field" value={productForm.categoryId} onChange={(e) => setProductForm({ ...productForm, categoryId: e.target.value })}>
                   <option value="">Uncategorized</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -300,24 +300,24 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                 </div>
               </div>
               <div className="sm:col-span-2 lg:col-span-1">
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Description</label>
-                <input className="input-field" value={productForm.description} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} placeholder="Optional" />
+                <label htmlFor="inventorytab-4" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Description</label>
+                <input id="inventorytab-4" className="input-field" value={productForm.description} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} placeholder="Optional" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Purchase Price (₹)</label>
-                <input className="input-field" type="number" min={0} step="0.01" value={productForm.purchasePrice} onChange={(e) => setProductForm({ ...productForm, purchasePrice: Number(e.target.value) })} required />
+                <label htmlFor="inventorytab-5" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Purchase Price (₹)</label>
+                <input id="inventorytab-5" className="input-field" type="number" min={0} step="0.01" value={productForm.purchasePrice} onChange={(e) => setProductForm({ ...productForm, purchasePrice: Number(e.target.value) })} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Selling Price (₹)</label>
-                <input className="input-field" type="number" min={0} step="0.01" value={productForm.sellingPrice} onChange={(e) => setProductForm({ ...productForm, sellingPrice: Number(e.target.value) })} required />
+                <label htmlFor="inventorytab-6" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Selling Price (₹)</label>
+                <input id="inventorytab-6" className="input-field" type="number" min={0} step="0.01" value={productForm.sellingPrice} onChange={(e) => setProductForm({ ...productForm, sellingPrice: Number(e.target.value) })} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Stock</label>
-                <input className="input-field" type="number" min={0} value={productForm.stock} onChange={(e) => setProductForm({ ...productForm, stock: Number(e.target.value) })} required />
+                <label htmlFor="inventorytab-7" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Stock</label>
+                <input id="inventorytab-7" className="input-field" type="number" min={0} value={productForm.stock} onChange={(e) => setProductForm({ ...productForm, stock: Number(e.target.value) })} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Minimum Stock</label>
-                <input className="input-field" type="number" min={0} value={productForm.minimumStock} onChange={(e) => setProductForm({ ...productForm, minimumStock: Number(e.target.value) })} required />
+                <label htmlFor="inventorytab-8" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Minimum Stock</label>
+                <input id="inventorytab-8" className="input-field" type="number" min={0} value={productForm.minimumStock} onChange={(e) => setProductForm({ ...productForm, minimumStock: Number(e.target.value) })} required />
               </div>
               <div className="sm:col-span-2 lg:col-span-4"><PhotoField value={productForm.imageUrl} onChange={(imageUrl) => setProductForm((f) => ({ ...f, imageUrl }))} name={productForm.name} kind="product" gymId={gymId} /></div>
               <button type="submit" className="btn-primary justify-center sm:col-span-2 lg:col-span-4" disabled={createProductMut.isPending}>
@@ -407,8 +407,8 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
           <div className="px-6 py-5 space-y-4">
             <div className="grid sm:grid-cols-[1fr_auto_auto] gap-3 items-end">
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Product</label>
-                <select className="input-field" value={saleProductId} onChange={(e) => setSaleProductId(e.target.value)}>
+                <label htmlFor="inventorytab-9" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Product</label>
+                <select id="inventorytab-9" className="input-field" value={saleProductId} onChange={(e) => setSaleProductId(e.target.value)}>
                   <option value="">Select product…</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>{p.name} (₹{p.sellingPrice.toLocaleString('en-IN')}, stock {p.stock})</option>
@@ -416,8 +416,8 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                 </select>
               </div>
               <div className="w-28">
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Qty</label>
-                <input className="input-field" type="number" min={1} value={saleQuantity} onChange={(e) => setSaleQuantity(Number(e.target.value))} />
+                <label htmlFor="inventorytab-10" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Qty</label>
+                <input id="inventorytab-10" className="input-field" type="number" min={1} value={saleQuantity} onChange={(e) => setSaleQuantity(Number(e.target.value))} />
               </div>
               <button type="button" onClick={addSaleItem} className="btn-outline px-4 py-3" disabled={!saleProductId}>
                 <Plus className="w-4 h-4" /> Add Item
@@ -463,16 +463,16 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
 
             <div className="grid sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Payment Method</label>
-                <select className="input-field" value={salePaymentMethod} onChange={(e) => setSalePaymentMethod(e.target.value)}>
+                <label htmlFor="inventorytab-11" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Payment Method</label>
+                <select id="inventorytab-11" className="input-field" value={salePaymentMethod} onChange={(e) => setSalePaymentMethod(e.target.value)}>
                   {paymentMethods.map((m) => (
                     <option key={m} value={m}>{m.replace('_', ' ')}</option>
                   ))}
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Notes</label>
-                <input className="input-field" value={saleNotes} onChange={(e) => setSaleNotes(e.target.value)} placeholder="Optional" maxLength={1000} />
+                <label htmlFor="inventorytab-12" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Notes</label>
+                <input id="inventorytab-12" className="input-field" value={saleNotes} onChange={(e) => setSaleNotes(e.target.value)} placeholder="Optional" maxLength={1000} />
               </div>
             </div>
 
@@ -555,12 +555,12 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
               }}
             >
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Name</label>
-                <input className="input-field" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} required />
+                <label htmlFor="inventorytab-13" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Name</label>
+                <input id="inventorytab-13" className="input-field" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">SKU</label>
-                <input className="input-field" value={editForm.sku} onChange={(e) => setEditForm({ ...editForm, sku: e.target.value })} />
+                <label htmlFor="inventorytab-14" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">SKU</label>
+                <input id="inventorytab-14" className="input-field" value={editForm.sku} onChange={(e) => setEditForm({ ...editForm, sku: e.target.value })} />
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Supplier
@@ -571,8 +571,8 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                 </label>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Category</label>
-                <select className="input-field" value={editForm.categoryId} onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}>
+                <label htmlFor="inventorytab-15" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Category</label>
+                <select id="inventorytab-15" className="input-field" value={editForm.categoryId} onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}>
                   <option value="">Uncategorized</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -580,24 +580,24 @@ export default function InventoryTab({ gymId }: { gymId: string }) {
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Description</label>
-                <input className="input-field" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} placeholder="Optional" />
+                <label htmlFor="inventorytab-16" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Description</label>
+                <input id="inventorytab-16" className="input-field" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} placeholder="Optional" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Purchase Price (₹)</label>
-                <input className="input-field" type="number" min={0} step="0.01" value={editForm.purchasePrice} onChange={(e) => setEditForm({ ...editForm, purchasePrice: Number(e.target.value) })} required />
+                <label htmlFor="inventorytab-17" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Purchase Price (₹)</label>
+                <input id="inventorytab-17" className="input-field" type="number" min={0} step="0.01" value={editForm.purchasePrice} onChange={(e) => setEditForm({ ...editForm, purchasePrice: Number(e.target.value) })} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Selling Price (₹)</label>
-                <input className="input-field" type="number" min={0} step="0.01" value={editForm.sellingPrice} onChange={(e) => setEditForm({ ...editForm, sellingPrice: Number(e.target.value) })} required />
+                <label htmlFor="inventorytab-18" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Selling Price (₹)</label>
+                <input id="inventorytab-18" className="input-field" type="number" min={0} step="0.01" value={editForm.sellingPrice} onChange={(e) => setEditForm({ ...editForm, sellingPrice: Number(e.target.value) })} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Stock</label>
-                <input className="input-field" type="number" min={0} value={editForm.stock} onChange={(e) => setEditForm({ ...editForm, stock: Number(e.target.value) })} required />
+                <label htmlFor="inventorytab-19" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Stock</label>
+                <input id="inventorytab-19" className="input-field" type="number" min={0} value={editForm.stock} onChange={(e) => setEditForm({ ...editForm, stock: Number(e.target.value) })} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Minimum Stock</label>
-                <input className="input-field" type="number" min={0} value={editForm.minimumStock} onChange={(e) => setEditForm({ ...editForm, minimumStock: Number(e.target.value) })} required />
+                <label htmlFor="inventorytab-20" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Minimum Stock</label>
+                <input id="inventorytab-20" className="input-field" type="number" min={0} value={editForm.minimumStock} onChange={(e) => setEditForm({ ...editForm, minimumStock: Number(e.target.value) })} required />
               </div>
               <div className="sm:col-span-2"><PhotoField value={editForm.imageUrl} onChange={(imageUrl) => setEditForm((f) => ({ ...f, imageUrl }))} name={editForm.name} kind="product" gymId={gymId} /></div>
               <div className="sm:col-span-2 flex gap-2 pt-2">

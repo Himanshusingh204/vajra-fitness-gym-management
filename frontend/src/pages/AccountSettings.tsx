@@ -1,3 +1,4 @@
+import { PasswordRules } from './auth/formParts';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { changePassword, deleteAccount, forgotPassword, getMyAccount, requestEmailChange, resendVerification } from '../api/auth.api';
@@ -64,7 +65,7 @@ function PasswordForm({ email }: { email: string }) {
     <div className="space-y-4">
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (form.next === form.confirm) change.mutate(); }}>
         <Field label="Current password" wide><input type="password" required autoComplete="current-password" className="input-field" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} /></Field>
-        <Field label="New password"><input type="password" required minLength={8} autoComplete="new-password" placeholder="8+ characters" className="input-field" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} /></Field>
+        <Field label="New password"><input type="password" required minLength={8} autoComplete="new-password" placeholder="8+ characters" className="input-field" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} /><PasswordRules id="next-password-rules" value={form.next} /></Field>
         <Field label="Repeat new password"><input type="password" required autoComplete="new-password" className="input-field" aria-invalid={mismatch} value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} /></Field>
         {mismatch && <p role="alert" className="text-sm text-red-600 dark:text-red-400 sm:col-span-2">Passwords do not match.</p>}
         {change.isError && <Problem error={change.error} />}

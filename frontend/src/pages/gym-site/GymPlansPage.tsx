@@ -1,3 +1,4 @@
+import { gymPath } from '../../utils/routes';
 import { Navigate } from 'react-router';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useGymSite } from './gymData';
@@ -5,7 +6,7 @@ import { GymPageIntro, JoinBand, PlanGrid } from './shared';
 
 export default function GymPlansPage() {
   const { gym, base, joinUrl } = useGymSite();
-  usePageMeta(`Membership plans at ${gym.name}`, `Prices and durations for every membership plan at ${gym.name} in ${gym.city}.`, `/gyms/${gym.id}/plans`);
+  usePageMeta(`Membership plans at ${gym.name}`, `Prices and durations for every membership plan at ${gym.name} in ${gym.city}.`, `${gymPath(gym)}/plans`);
   if (gym.plans.length === 0) return <Navigate to={base} replace />;
 
   return (

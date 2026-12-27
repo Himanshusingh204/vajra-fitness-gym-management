@@ -13,6 +13,12 @@ export const ROUTES = {
   trainerRegister: '/trainer/register',
 } as const;
 
+// Readable gym address. The server finds the gym by the last 8 characters, so a renamed gym keeps its old links.
+export const gymPath = (g: { id: string; name: string; city: string }) => {
+  const words = `${g.name} ${g.city}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
+  return `/gyms/${words ? `${words}-${g.id.slice(0, 8)}` : g.id}`;
+};
+
 export type LoginRole = 'SUPER_ADMIN' | 'GYM_ADMIN' | 'MEMBER' | 'TRAINER' | 'STAFF';
 
 const HOME: Record<string, string> = {

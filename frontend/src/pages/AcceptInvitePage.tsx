@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { acceptTrainerInvite } from '../api/auth.api';
@@ -9,8 +9,8 @@ import { useNotificationStore } from '../store/useNotificationStore';
 import { usePageMeta } from '../hooks/usePageMeta';
 import AuthSplitLayout from '../components/AuthSplitLayout';
 import PasswordInput from './auth/PasswordInput';
-import { Banner, Field, SubmitButton } from './auth/formParts';
-import { a11y, accountFields, errorInput, mismatch, passwordsMatch } from './auth/authForm';
+import { Banner, Field, SubmitButton, PasswordRules } from './auth/formParts';
+import { a11y, accountFields, errorInput, mismatch, passwordsMatch, passwordOk } from './auth/authForm';
 import { dashboardFor } from '../utils/routes';
 
 const schema = z
@@ -29,9 +29,12 @@ const AcceptInvitePage = () => {
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
+
+  const [password, confirmPassword] = useWatch({ control, name: ['password', 'confirmPassword'] });
 
   const onSubmit = async (data: FormValues) => {
     setError('');
@@ -58,10 +61,11 @@ const AcceptInvitePage = () => {
           <Field id="invite-name" label="Full name" error={errors.username}>
             <input {...a11y('invite-name', errors.username)} autoComplete="name" {...register('username')} className={`input-field ${errors.username ? errorInput : ''}`} />
           </Field>
-          <Field id="password" label="Password" error={errors.password}>
+          <Field id="password" label="Password" error={errors.password} ok={passwordOk(password)}>
             <PasswordInput {...a11y('password', errors.password)} autoComplete="new-password" {...register('password')} className={errors.password ? errorInput : ''} placeholder="8+ characters" />
+            <PasswordRules id="password-rules" value={password} />
           </Field>
-          <Field id="confirm-password" label="Confirm password" error={errors.confirmPassword}>
+          <Field id="confirm-password" label="Confirm password" error={errors.confirmPassword} ok={passwordOk(password) && confirmPassword === password}>
             <PasswordInput {...a11y('confirm-password', errors.confirmPassword)} autoComplete="new-password" {...register('confirmPassword')} className={errors.confirmPassword ? errorInput : ''} />
           </Field>
           <SubmitButton busy={isSubmitting} busyLabel="Joining...">Accept invitation</SubmitButton>

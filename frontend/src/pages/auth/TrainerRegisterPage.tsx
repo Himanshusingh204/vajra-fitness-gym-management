@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import api from '../../services/api';
@@ -43,6 +43,7 @@ const TrainerRegisterPage = () => {
 
   const {
     register,
+    control,
     handleSubmit,
     setError: setFieldError,
     formState: { errors, isSubmitting },
@@ -52,6 +53,7 @@ const TrainerRegisterPage = () => {
     shouldFocusError: false,
   });
 
+  const values = useWatch({ control });
   const onSubmit = async ({ username, handle, email, phone, password, gymId, specialization }: z.output<typeof schema>) => {
     setError('');
     try {
@@ -80,7 +82,7 @@ const TrainerRegisterPage = () => {
       <form onSubmit={handleSubmit(onSubmit, focusFirstError)} className="space-y-5" noValidate>
         <section aria-labelledby="trainer-account-heading">
           <h2 id="trainer-account-heading" className="mb-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--color-muted)]">Your account</h2>
-          <AccountFields register={register} errors={errors} />
+          <AccountFields register={register} errors={errors} values={values} />
         </section>
         <section aria-labelledby="trainer-profile-heading">
           <h2 id="trainer-profile-heading" className="mb-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--color-muted)]">Your coaching profile</h2>

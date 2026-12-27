@@ -39,11 +39,7 @@ const PRIORITY_STYLES: Record<string, string> = {
 };
 
 const HelpCenterPage = () => {
-  usePageMeta(
-    'Help Center & FAQ',
-    'Answers to common questions about Kavach Fitness — memberships, payments, bookings, and account help. Search the FAQ or raise a support ticket.',
-    '/help',
-  );
+  usePageMeta(undefined, undefined, '/help');
   const user = useAuthStore((s) => s.user);
   const qc = useQueryClient();
   const [openFaq, setOpenFaq] = useState<string | null>(null);
@@ -106,6 +102,7 @@ const HelpCenterPage = () => {
             <Reveal delay={200}>
               <p className="section-lead max-w-xl mx-auto">
                 Browse common questions or raise a support ticket — we typically respond within 24 hours.
+                {' '}New to Kavach? <Link to="/guide" className="font-semibold text-[var(--color-primary)] underline underline-offset-4">Read the guide with pictures</Link>.
               </p>
             </Reveal>
           </div>

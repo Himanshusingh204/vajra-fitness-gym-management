@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const publicRoutes = [
-  '/', '/about', '/gyms', '/membership', '/contact', '/help', '/faq',
+  '/', '/about', '/gyms', '/membership', '/contact', '/help', '/faq', '/guide', '/download',
   '/terms', '/privacy', '/refund', '/cookies', '/login', '/forgot-password',
   '/reset-password', '/activate', '/register/member', '/partner/login',
   '/partner/register', '/trainer/login', '/trainer/register', '/admin/login', '/register',

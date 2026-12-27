@@ -22,7 +22,7 @@ const STEPS = [
 ];
 
 export default function ListYourGymPage() {
-  usePageMeta('List your gym', 'Put your gym on Kavach Fitness. See what you need and how the review works.', ROUTES.listYourGym);
+  usePageMeta(undefined, undefined, ROUTES.listYourGym);
   const user = useAuthStore((s) => s.user);
   const start = user?.role === 'GYM_ADMIN' ? ROUTES.partnerApply : ROUTES.partnerRegister;
 
@@ -47,7 +47,8 @@ export default function ListYourGymPage() {
             <Reveal delay={200}>
               <p className="mt-6 text-lg leading-relaxed text-white/80">
                 Fill one application with your gym details, photos, plans and documents. Our team reviews it, and once approved
-                members can find your gym on Kavach Fitness.
+                members can find your gym on Kavach Fitness.{' '}
+                <Link to="/guide#owners" className="font-semibold text-white underline underline-offset-4">See how it works</Link>
               </p>
             </Reveal>
             <Reveal delay={300} className="mt-8 flex flex-col items-start gap-3 sm:flex-row">

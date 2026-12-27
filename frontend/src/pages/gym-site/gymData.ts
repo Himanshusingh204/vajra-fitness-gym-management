@@ -1,3 +1,4 @@
+import { gymPath } from '../../utils/routes';
 import { useEffect, type CSSProperties } from 'react';
 import { useOutletContext } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -65,7 +66,7 @@ export function useGymJsonLd(gym?: PublicGym, phone?: string | null, siteUrl?: s
       '@type': ['HealthClub', 'LocalBusiness'],
       name: gym.name,
       description: gym.tagline ?? undefined,
-      url: `${siteUrl}/gyms/${gym.id}`,
+      url: `${siteUrl}${gymPath(gym)}`,
       image: gym.imageUrl ?? gym.logoUrl ?? undefined,
       telephone: phone ?? undefined,
       aggregateRating: gym.ratingCount ? { '@type': 'AggregateRating', ratingValue: gym.ratingAvg, reviewCount: gym.ratingCount } : undefined,

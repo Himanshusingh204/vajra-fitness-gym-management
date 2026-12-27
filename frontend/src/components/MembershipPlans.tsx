@@ -1,3 +1,4 @@
+import { gymPath } from '../utils/routes';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -58,7 +59,7 @@ export function MembershipPlans({ gymId }: { gymId?: string }) {
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {plans.slice(0, shown).map(({ gym, plan }) => (
             <li key={plan.id} className="group flex flex-col overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-[var(--color-border-strong)] hover:shadow-[0_20px_45px_-32px_rgba(0,0,0,0.45)]">
-              <Link to={`/gyms/${gym.id}`} aria-label={`View ${gym.name}`} className="relative block h-36 overflow-hidden bg-[var(--color-section-dark)]">
+              <Link to={gymPath(gym)} aria-label={`View ${gym.name}`} className="relative block h-36 overflow-hidden bg-[var(--color-section-dark)]">
                 <img src={gym.imageUrl || '/gym/2.webp'} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
               </Link>
               <div className="flex flex-1 flex-col p-5 pt-0">
@@ -67,7 +68,7 @@ export function MembershipPlans({ gymId }: { gymId?: string }) {
                   <RatingBadge avg={gym.ratingAvg} count={gym.ratingCount} />
                 </div>
                 <h3 className="mt-3 flex items-center gap-1.5 text-lg font-extrabold leading-tight text-[var(--color-deepgray)]">
-                  <Link to={`/gyms/${gym.id}`} className="min-w-0 truncate hover:text-[var(--color-primary)]">{gym.name}</Link>
+                  <Link to={gymPath(gym)} className="min-w-0 truncate hover:text-[var(--color-primary)]">{gym.name}</Link>
                   <BadgeCheck aria-label="Verified gym" className="h-4 w-4 shrink-0 text-[var(--color-secondary)]" />
                 </h3>
                 <ul className="mt-2 space-y-1 text-sm text-[var(--color-muted)]">

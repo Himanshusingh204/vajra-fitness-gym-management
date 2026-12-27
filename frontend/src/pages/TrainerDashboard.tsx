@@ -293,8 +293,9 @@ const TrainerDashboard = () => {
         {activeTab === 'progress' && (
           <div className="space-y-6">
             <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] p-6">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Select a member</label>
-              <select
+              <label htmlFor="trainerdashboard-1" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Select a member</label>
+              <select id="trainerdashboard-1"
+                aria-label="Select a member"
                 className="input-field bg-white! dark:bg-[#1a1a1a]! max-w-sm"
                 value={progressMemberId}
                 onChange={(e) => setProgressMemberId(e.target.value)}
@@ -583,8 +584,8 @@ const CreateSlipForm = ({ members, gymId, onSuccess }: { members: any[], gymId?:
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Member *</label>
-          <select required name="memberId" className="input-field" value={form.memberId} onChange={(e) => setForm({...form, memberId: e.target.value})}>
+          <label htmlFor="trainerdashboard-2" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Member *</label>
+          <select id="trainerdashboard-2" required name="memberId" aria-label="Member" className="input-field" value={form.memberId} onChange={(e) => setForm({...form, memberId: e.target.value})}>
             <option value="">-- Select Member --</option>
             {members.map((m: any) => (
               <option key={m.id} value={m.id}>{m.user?.username}</option>
@@ -592,8 +593,8 @@ const CreateSlipForm = ({ members, gymId, onSuccess }: { members: any[], gymId?:
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title</label>
-          <input name="title" autoComplete="off" className="input-field" value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} placeholder="e.g. Strength Week 1, Upper Body…" />
+          <label htmlFor="trainerdashboard-3" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title</label>
+          <input id="trainerdashboard-3" name="title" autoComplete="off" className="input-field" value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} placeholder="e.g. Strength Week 1, Upper Body…" />
         </div>
       </div>
       <div>
@@ -602,8 +603,8 @@ const CreateSlipForm = ({ members, gymId, onSuccess }: { members: any[], gymId?:
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valid Until</label>
-          <input type="date" name="validUntil" className="input-field" value={form.validUntil} onChange={(e) => setForm({...form, validUntil: e.target.value})} />
+          <label htmlFor="trainerdashboard-4" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valid Until</label>
+          <input id="trainerdashboard-4" type="date" name="validUntil" aria-label="Valid until" className="input-field" value={form.validUntil} onChange={(e) => setForm({...form, validUntil: e.target.value})} />
         </div>
         <button type="submit" disabled={loading || !gymId} className="btn-primary w-full flex items-center justify-center gap-2">
           <Plus className="w-4 h-4" aria-hidden="true" /> {loading ? 'Creating…' : 'Create Slip'}

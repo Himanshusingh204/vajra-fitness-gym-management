@@ -1,9 +1,6 @@
 import { useEffect } from 'react';
 import { SITE_NAME, SITE_URL } from '../utils/constants';
-
-const DEFAULT_TITLE = 'Kavach Fitness - Enterprise Gym Management Platform';
-const DEFAULT_DESCRIPTION =
-  'Enterprise gym management platform for Indian fitness businesses. Manage memberships, automate payments, assign workout slips, and scale.';
+import { PAGE_META } from '../utils/pageMeta';
 
 const setMeta = (attr: 'name' | 'property', key: string, content: string) => {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -25,13 +22,13 @@ const setCanonical = (href: string) => {
   el.setAttribute('href', href);
 };
 
-// Lightweight per-page SEO. Call with a title (with or without the site name)
-// and an optional description; everything else derives from it. Safe to call
-// from any client-rendered public page.
+// Per-page SEO. Static public pages pass only their path and get their text from PAGE_META;
+// other pages pass a title (with or without the site name) and a description.
 export function usePageMeta(title?: string, description?: string, path = '') {
   useEffect(() => {
-    const fullTitle = title ? (title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`) : DEFAULT_TITLE;
-    const desc = description || DEFAULT_DESCRIPTION;
+    const page = PAGE_META[path] ?? PAGE_META['/'];
+    const fullTitle = title ? (title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`) : page.title;
+    const desc = description || page.description;
     const canonical = `${SITE_URL}${path}`;
 
     document.title = fullTitle;

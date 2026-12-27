@@ -1,3 +1,4 @@
+import { gymPath } from '../../utils/routes';
 import { useState } from 'react';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useGymSite } from './gymData';
@@ -6,7 +7,7 @@ import { GymPageIntro, JoinBand } from './shared';
 
 export default function GymGalleryPage() {
   const { gym, images, joinUrl } = useGymSite();
-  usePageMeta(`Photos of ${gym.name}`, `See the training floor and facilities at ${gym.name} in ${gym.city}.`, `/gyms/${gym.id}/gallery`);
+  usePageMeta(`Photos of ${gym.name}`, `See the training floor and facilities at ${gym.name} in ${gym.city}.`, `${gymPath(gym)}/gallery`);
   const [open, setOpen] = useState<number | null>(null);
   // The last photo stretches to close the gap in the final row (two columns on phones, three from md)
   const rest = images.length - 1;

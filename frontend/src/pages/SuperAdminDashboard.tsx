@@ -1695,7 +1695,7 @@ const SuperAdminDashboard = () => {
                               <button
                                 onClick={() => createInvoice.mutate(s.id)}
                                 disabled={createInvoice.isPending}
-                                aria-label={`Invoice for ${s.gym.name}`}
+                                aria-label={`Get invoice for ${s.gym.name}`}
                                 className="btn-outline px-3 py-1.5 text-sm"
                               >
                                 {createInvoice.isPending && createInvoice.variables === s.id ? 'Preparing…' : 'Get invoice'}

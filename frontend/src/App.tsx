@@ -43,6 +43,7 @@ const AboutPage = lazy(() => import('./pages/AboutPage'));
 const FAQPage = lazy(() => import('./pages/FAQPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
+const GuidePage = lazy(() => import('./pages/GuidePage'));
 const DownloadPage = lazy(() => import('./pages/DownloadPage'));
 const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
@@ -126,6 +127,7 @@ function App() {
             <Route path="subscription" element={<SubscriptionPage />} />
             <Route path="contact" element={<ContactPage />} />
             <Route path="help" element={<HelpCenterPage />} />
+            <Route path="guide" element={<GuidePage />} />
             <Route path="download" element={<DownloadPage />} />
             <Route path="faq" element={<FAQPage />} />
             <Route path="terms" element={<TermsPage />} />

@@ -641,3 +641,33 @@ body:has(:is(.side-sheet, .quick-search)[open]) { overflow: hidden; }
   tr, .card { break-inside: avoid; }
   thead { display: table-header-group; }
 }
+
+/* Dashboard contrast (4.5:1) for muted text and tinted badges, and 44px touch targets. */
+.dash { --color-gray-600: color-mix(in srgb, var(--color-steel) 75%, var(--color-deepgray)); }
+.dash .bg-amber-100.text-amber-700 { color: color-mix(in srgb, var(--color-accent) 60%, var(--color-deepgray)); }
+.dash .bg-red-100.text-red-700 { color: color-mix(in srgb, var(--color-primary) 70%, var(--color-deepgray)); }
+.dash .bg-blue-100.text-blue-700 { color: var(--color-charcoal); }
+@media (max-width: 1023px) {
+  .dash header :is(button, a) { min-width: 44px; min-height: 44px; }
+  .dash main :is(input.input-field, select.input-field) { min-height: 44px; }
+}
+
+/* Touch screens: 44px targets on public controls and footer links. */
+@media (max-width: 767px) {
+  .btn-primary, .btn-accent, .btn-outline, .btn-ghost, .input-field { min-height: 44px; }
+  footer a, button[aria-label="Toggle navigation menu"] { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  footer ul { row-gap: 0; }
+  footer ul li { margin-block: 0; }
+}
+/* Dark mode's primary is too light for white text, as on .btn-primary. */
+:where(.dark) .dash button.text-white[class~="bg-[var(--color-primary)]"] { color: #0d0d0d; }
+
+/* Amber text and filled green buttons are too light to read on white. */
+html:not(.dark) .dash :is(.text-amber-500, .text-amber-600) { color: color-mix(in srgb, var(--color-accent) 60%, var(--color-deepgray)); }
+.dash button.bg-green-500 { background-color: #15803d; }
+.dash button.bg-green-500:hover { background-color: #166534; }
+.dash .bg-purple-100.text-purple-700 { color: var(--color-charcoal); }
+@media (prefers-reduced-motion: no-preference) {
+  .tick-in { animation: tick-in 220ms ease-out; }
+}
+@keyframes tick-in { from { opacity: 0; transform: scale(0.8); } }

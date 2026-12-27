@@ -54,7 +54,7 @@ export default function QuickSearch({ links, gymId }: { links: ShellLink[]; gymI
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Search" aria-keyshortcuts="Control+K" className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-transparent px-2.5 text-sm text-[var(--color-muted)] transition-colors hover:bg-[var(--color-border)]/40 md:border-[var(--color-border)] md:pr-2">
+      <button type="button" onClick={() => setOpen(true)} aria-label="Search Ctrl K" aria-keyshortcuts="Control+K" className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-transparent px-2.5 text-sm text-[var(--color-muted)] transition-colors hover:bg-[var(--color-border)]/40 md:border-[var(--color-border)] md:pr-2">
         <Search className="h-4 w-4" aria-hidden="true" />
         <span className="hidden md:inline">Search</span>
         <kbd className="hidden rounded border border-[var(--color-border)] px-1.5 font-sans text-[11px] md:inline">Ctrl K</kbd>

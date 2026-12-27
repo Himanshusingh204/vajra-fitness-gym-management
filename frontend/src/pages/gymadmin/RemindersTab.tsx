@@ -29,10 +29,10 @@ type Member = { id: string; status: string; user: { username: string; email: str
 export default function RemindersTab({ gymId }: { gymId: string }) {
   const queryClient = useQueryClient();
   const addNotification = useNotificationStore((s) => s.addNotification);
-  // "Message" on the members list opens this with that member picked.
+  // "Message" on the members list opens this with those members picked.
   const [params] = useSearchParams();
-  const to = params.get('to');
-  const [form, setForm] = useState(to ? { ...EMPTY, audience: 'SELECTED' as ReminderAudience, memberIds: [to] } : EMPTY);
+  const to = params.get('to')?.split(',') ?? [];
+  const [form, setForm] = useState(to.length ? { ...EMPTY, audience: 'SELECTED' as ReminderAudience, memberIds: to } : EMPTY);
   const [search, setSearch] = useState('');
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -70,7 +70,7 @@ export default function RemindersTab({ gymId }: { gymId: string }) {
   const term = search.trim().toLowerCase();
   const matches = members
     .filter((m) => m.status === 'ACTIVE' && `${m.user.username} ${m.user.email}`.toLowerCase().includes(term))
-    .sort((a, b) => Number(b.id === to) - Number(a.id === to));
+    .sort((a, b) => Number(to.includes(b.id)) - Number(to.includes(a.id)));
   const toggle = (id: string) =>
     setForm((f) => ({ ...f, memberIds: f.memberIds.includes(id) ? f.memberIds.filter((m) => m !== id) : [...f.memberIds, id] }));
 

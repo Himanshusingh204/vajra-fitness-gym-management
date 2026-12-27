@@ -6,7 +6,7 @@ import { ROUTES } from '../utils/routes';
 const heading = 'mt-10 mb-3 text-xl font-bold text-[var(--color-primary)]';
 
 export default function DeleteAccountPage() {
-  usePageMeta('Delete your account', 'How to delete your Kavach Fitness account and what happens to your data.', '/delete-account');
+  usePageMeta(undefined, undefined, '/delete-account');
   return (
     <div className="min-h-screen bg-[var(--color-base)]">
       <div className="mx-auto max-w-3xl px-4 pb-20 pt-8 leading-relaxed text-[var(--color-charcoal)] sm:px-6">

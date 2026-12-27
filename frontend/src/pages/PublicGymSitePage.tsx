@@ -1,3 +1,4 @@
+import { gymPath } from '../utils/routes';
 import { Link, NavLink, Outlet, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Phone, Share2 } from 'lucide-react';
@@ -23,7 +24,7 @@ export default function PublicGymSitePage() {
   const phone = gym?.phone ?? gym?.branches.find((b) => b.phone)?.phone ?? null;
   useGymJsonLd(gym, phone, SITE_URL);
   // Pages set their own title; this keeps the tab sensible while loading
-  usePageMeta(gym?.name, undefined, gym ? `/gyms/${gym.id}` : '');
+  usePageMeta(gym?.name, undefined, gym ? gymPath(gym) : '');
 
   if (isLoading) {
     return (
@@ -50,7 +51,7 @@ export default function PublicGymSitePage() {
     );
   }
 
-  const base = gymId ? `/gyms/${gym.id}` : `/g/${slug}`;
+  const base = gymId ? `/gyms/${gymId}` : `/g/${slug}`;
   const site: GymSite = {
     gym,
     base,

@@ -24,6 +24,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CreditCard, Dumbbell, Calendar, ChevronRight, MapPin, Building2, BadgeCheck, Download, Users, XCircle, Clock, Bell, CalendarDays, Megaphone, ExternalLink, Loader2, TrendingUp, Salad, Trash2, Dumbbell as DumbbellIcon } from 'lucide-react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
 import SavedGyms from './member/SavedGyms';
+import Tracker from './member/Tracker';
 import { NeedsGym, NoGymHome } from './member/NoGym';
 import GymLogo from '../components/GymLogo';
 import StatTile from '../components/ui/StatTile';
@@ -359,7 +360,7 @@ const MemberDashboard = () => {
   };
 
   // Tabs that work without a gym fall through to the normal page below.
-  const worksWithoutGym = ['progress', 'nutrition', 'settings', 'notifications', 'gyms'].includes(activeTab);
+  const worksWithoutGym = ['tracker', 'progress', 'nutrition', 'settings', 'notifications', 'gyms'].includes(activeTab);
   if (profileMissing && !worksWithoutGym) {
     return <div className="p-4 md:p-10">{activeTab === 'overview' ? <NoGymHome name={user?.username} /> : <NeedsGym tab={activeTab} />}</div>;
   }
@@ -647,6 +648,8 @@ const MemberDashboard = () => {
             )}
           </div>
         )}
+
+        {activeTab === 'tracker' && <Tracker />}
 
         {/* PROGRESS TAB */}
         {activeTab === 'progress' && (

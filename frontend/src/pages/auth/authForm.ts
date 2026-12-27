@@ -58,3 +58,11 @@ export const applyServerFieldIssues = <T extends string>(
   if (firstField) requestAnimationFrame(() => document.getElementById(firstField!)?.focus());
   return Boolean(firstField);
 };
+
+// Each rule gets its tick as soon as the typed password meets it. Same rules as accountFields.password.
+export const PASSWORD_RULES: [string, (v: string) => boolean][] = [
+  ['8 characters or more', (v) => v.length >= 8],
+  ['A letter', (v) => /[a-zA-Z]/.test(v)],
+  ['A number', (v) => /[0-9]/.test(v)],
+];
+export const passwordOk = (v = '') => v.length <= 128 && PASSWORD_RULES.every(([, test]) => test(v));

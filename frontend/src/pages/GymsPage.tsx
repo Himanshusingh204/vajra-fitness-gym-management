@@ -5,11 +5,7 @@ import { Reveal } from '../components/Reveal';
 import { usePageMeta } from '../hooks/usePageMeta';
 
 const GymsPage = () => {
-  usePageMeta(
-    'Find a Gym Near You',
-    'Browse verified partner gyms across India, compare membership plans, facilities and locations, and join your nearest training home.',
-    '/gyms',
-  );
+  usePageMeta(undefined, undefined, '/gyms');
   return (
     <div className="overflow-x-clip bg-[var(--color-base)]">
       <section className="under-nav relative overflow-hidden pb-8 pt-32 md:pb-10 md:pt-40">
@@ -41,6 +37,7 @@ const GymsPage = () => {
           <h2 className="sr-only">Partner gyms</h2>
           <GymDirectory />
           <p className="mt-12 text-center text-[var(--color-muted)]">
+            New here? <Link to="/guide#start" className="font-semibold text-[var(--color-primary)] underline-offset-4 hover:underline">See how to join a gym</Link>.{' '}
             Own a gym? <Link to={ROUTES.listYourGym} className="font-semibold text-[var(--color-primary)] underline-offset-4 hover:underline">List it on Kavach Fitness</Link>
           </p>
         </div>

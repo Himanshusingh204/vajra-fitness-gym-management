@@ -11,6 +11,7 @@ const FOOTER_LINKS = {
     ['Home', '/'],
     ['Gyms', '/gyms'],
     ['Membership', '/membership'],
+    ['User Guide', '/guide'],
     ['Help Center', '/help'],
     ['Contact', '/contact'],
     ['Download the App', '/download'],

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
-  Activity, Bell, Building2, CalendarDays, CreditCard, Dumbbell, MapPin, Salad, TrendingUp,
+  Activity, Bell, Building2, CalendarDays, CreditCard, Dumbbell, Footprints, MapPin, Salad, TrendingUp,
   UserCircle, Users,
 } from 'lucide-react';
 import DashboardShell from '../components/shell/DashboardShell';
@@ -73,6 +73,7 @@ export default function MemberLayout() {
         ] },
         { label: 'Training', links: [
           { to: '/dashboard/workouts', id: 'workouts', label: 'Workouts', icon: Dumbbell, hidden },
+          { to: '/dashboard/tracker', id: 'tracker', label: 'Daily tracker', icon: Footprints },
           { to: '/dashboard/progress', id: 'progress', label: 'Progress', icon: TrendingUp },
           { to: '/dashboard/nutrition', id: 'nutrition', label: 'Nutrition', icon: Salad },
         ] },

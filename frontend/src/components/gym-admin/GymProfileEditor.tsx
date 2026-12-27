@@ -1,3 +1,4 @@
+import { gymPath } from '../../utils/routes';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Lock, Plus, Star, Trash2, X } from 'lucide-react';
@@ -211,7 +212,7 @@ function ProfileForm({ gym }: { gym: MyGym }) {
     ? err.issues.map((i: { path: string; message: string }) => `${i.path}: ${i.message}`).join(' · ')
     : err?.error || (save.isError ? 'Could not save. Try again.' : '');
 
-  const publicPath = gym.subdomain ? `/g/${gym.subdomain}` : gym.isApproved ? `/gyms/${gym.id}` : null;
+  const publicPath = gym.subdomain ? `/g/${gym.subdomain}` : gym.isApproved ? gymPath(gym) : null;
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">

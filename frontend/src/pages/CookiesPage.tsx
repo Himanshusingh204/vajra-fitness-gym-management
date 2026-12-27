@@ -11,11 +11,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 const CookiesPage = () => {
-  usePageMeta(
-    'Cookie Policy',
-    'How Kavach Fitness uses cookies. We only set essential cookies to keep you signed in; we do not set advertising or tracking cookies.',
-    '/cookies',
-  );
+  usePageMeta(undefined, undefined, '/cookies');
   return (
     <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">

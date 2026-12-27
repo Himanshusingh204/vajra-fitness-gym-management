@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { ChevronDown, Menu, MonitorDown, Settings, X, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Menu, BookOpen, MonitorDown, Settings, X, type LucideIcon } from 'lucide-react';
 import DashboardSignOut from '../DashboardSignOut';
 import NotificationsBell from '../NotificationsBell';
 import { ThemeSelector } from '../ThemeSelector';
@@ -38,6 +38,8 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 const siteLink =
   'rounded-lg px-3 py-2 text-sm font-semibold text-[var(--color-muted)] hover:bg-[var(--color-border)]/40 hover:text-[var(--color-deepgray)] dark:hover:text-white';
 
+// The chapter of the user guide for each role.
+const GUIDE_PART: Record<string, string> = { MEMBER: 'members', GYM_ADMIN: 'owners', TRAINER: 'trainers', STAFF: 'staff' };
 const accountPage: Record<string, { to: string; label: string }> = {
   MEMBER: { to: '/profile', label: 'Profile' },
   GYM_ADMIN: { to: '/owner/account', label: 'Account' },
@@ -100,6 +102,10 @@ function AccountMenu() {
               {page.label}
             </Link>
           )}
+          <Link to={`/guide#${GUIDE_PART[user?.role ?? ''] ?? 'start'}`} onClick={() => setOpenPath(null)} className={`${siteLink} mb-1 flex items-center gap-2.5`}>
+            <BookOpen className="h-4 w-4" aria-hidden="true" />
+            User guide
+          </Link>
           <Link to="/download" onClick={() => setOpenPath(null)} className={`${siteLink} mb-1 flex items-center gap-2.5`}>
             <MonitorDown className="h-4 w-4" aria-hidden="true" />
             Get the app
@@ -112,7 +118,7 @@ function AccountMenu() {
 }
 
 const PageSkeleton = () => (
-  <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6 sm:py-10 lg:px-8" aria-busy="true" aria-label="Loading">
+  <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6 sm:py-10 lg:px-8" role="status" aria-busy="true" aria-label="Loading">
     <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
       {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-lg bg-gray-100 dark:bg-white/5" />)}
     </div>
@@ -237,7 +243,7 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
           >
             <Menu className="h-5 w-5" />
           </button>
-          <Link to="/" aria-label="Kavach Fitness home" className="flex shrink-0 items-center gap-2 rounded-lg px-1">
+          <Link to="/" aria-label="KavachFitness home" className="flex shrink-0 items-center justify-center gap-2 rounded-lg px-1">
             <img src="/logo.svg" alt="" width="32" height="32" className="h-8 w-auto" />
             <span className="hidden text-base font-extrabold tracking-tight text-[var(--color-deepgray)] dark:text-white xl:inline">
               Kavach<span className="text-[var(--color-primary)]">Fitness</span>

@@ -11,11 +11,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 const PrivacyPage = () => {
-  usePageMeta(
-    'Privacy Policy',
-    'How Kavach Fitness collects, uses, and protects your personal data. Read our privacy policy to understand your rights.',
-    '/privacy',
-  );
+  usePageMeta(undefined, undefined, '/privacy');
   return (
   <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
     <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">

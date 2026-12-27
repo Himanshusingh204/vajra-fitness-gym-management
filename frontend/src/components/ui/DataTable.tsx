@@ -124,7 +124,7 @@ export default function DataTable<T>({
   let body: ReactNode;
   if (loading && !rows) {
     body = (
-      <div aria-busy="true" aria-label={`Loading ${label}`} className="divide-y divide-[var(--color-border)]">
+      <div role="status" aria-busy="true" aria-label={`Loading ${label}`} className="divide-y divide-[var(--color-border)]">
         {Array.from({ length: Math.min(state.pageSize, 6) }, (_, i) => (
           <div key={i} className="flex gap-4 px-4 py-4">
             {columns.slice(0, 4).map((c) => (

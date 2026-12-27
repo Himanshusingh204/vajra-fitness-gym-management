@@ -6,11 +6,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { useSupport } from '../hooks/useSiteContent';
 
 const ContactPage = () => {
-  usePageMeta(
-    'Contact Us',
-    'Get in touch with the Kavach Fitness team. Questions, partnerships, or support — reach us via phone, email, or the contact form.',
-    '/contact',
-  );
+  usePageMeta(undefined, undefined, '/contact');
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);

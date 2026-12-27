@@ -1,17 +1,38 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Circle } from 'lucide-react';
 import type { FieldError } from 'react-hook-form';
-import { footerLink } from './authForm';
+import { PASSWORD_RULES, footerLink } from './authForm';
 
-export const Field = ({ id, label, error, children }: { id: string; label: string; error?: FieldError; children: ReactNode }) => (
+export const Field = ({ id, label, error, ok, children }: { id: string; label: string; error?: FieldError; ok?: boolean; children: ReactNode }) => (
   <div>
-    <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-[var(--color-charcoal)]">
-      {label}
-    </label>
+    <div className="mb-1.5 flex items-center justify-between gap-2">
+      <label htmlFor={id} className="text-sm font-semibold text-[var(--color-charcoal)]">{label}</label>
+      <span role="status" className="flex h-5 items-center">
+        {ok && !error && (
+          <span className="tick-in inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Looks good
+          </span>
+        )}
+      </span>
+    </div>
     {children}
     {error && <p id={`${id}-error`} className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{error.message}</p>}
   </div>
+);
+
+export const PasswordRules = ({ id, value = '' }: { id: string; value?: string }) => (
+  <ul id={id} className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+    {PASSWORD_RULES.map(([text, test]) => {
+      const met = test(value);
+      const Icon = met ? CheckCircle2 : Circle;
+      return (
+        <li key={text} className={`inline-flex items-center gap-1 transition-colors ${met ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'text-[var(--color-muted)]'}`}>
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {text}{met && <span className="sr-only">, done</span>}
+        </li>
+      );
+    })}
+  </ul>
 );
 
 export const Banner = ({ tone = 'error', children }: { tone?: 'error' | 'success'; children: ReactNode }) =>

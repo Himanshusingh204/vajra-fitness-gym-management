@@ -160,7 +160,7 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
               if (form.description.trim() && Number(form.amount) > 0) recordMut.mutate();
             }}
           >
-            <select
+            <select aria-label="Category"
               className="input-field bg-white! dark:bg-[#1a1a1a]!"
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
@@ -171,8 +171,8 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
               ))}
             </select>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Amount (₹)</label>
-              <input
+              <label htmlFor="expensestab-1" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Amount (₹)</label>
+              <input id="expensestab-1"
                 className="input-field"
                 type="number"
                 min={0}
@@ -183,8 +183,8 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Description</label>
-              <input
+              <label htmlFor="expensestab-2" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Description</label>
+              <input id="expensestab-2"
                 className="input-field"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -194,8 +194,8 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Date</label>
-              <input
+              <label htmlFor="expensestab-3" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Date</label>
+              <input id="expensestab-3"
                 className="input-field"
                 type="date"
                 value={form.date}
@@ -215,8 +215,8 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
               </label>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Receipt URL (optional)</label>
-              <input
+              <label htmlFor="expensestab-4" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Receipt URL (optional)</label>
+              <input id="expensestab-4"
                 className="input-field"
                 value={form.receiptUrl}
                 onChange={(e) => setForm({ ...form, receiptUrl: e.target.value })}
@@ -225,8 +225,8 @@ export default function ExpensesTab({ gymId }: { gymId: string }) {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Notes</label>
-              <input
+              <label htmlFor="expensestab-5" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Notes</label>
+              <input id="expensestab-5"
                 className="input-field"
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}

@@ -1,3 +1,4 @@
+import { gymPath } from '../../utils/routes';
 import { useState } from 'react';
 import GymLogo from '../../components/GymLogo';
 import { Link } from 'react-router';
@@ -21,7 +22,7 @@ export default function GymOverviewPage() {
   usePageMeta(
     gym.name,
     `${gym.name} in ${gym.city}. ${gym.tagline ?? 'View membership plans, trainers, class timings and contact details.'}`,
-    `/gyms/${gym.id}`,
+    gymPath(gym),
   );
   const [photo, setPhoto] = useState<number | null>(null);
   const { data: reviews } = useGymReviews(gym.id);

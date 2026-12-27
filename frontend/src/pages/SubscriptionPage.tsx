@@ -42,11 +42,7 @@ const PAYMENT_METHODS = [
 ];
 
 const SubscriptionPage = () => {
-  usePageMeta(
-    'Subscription Plans',
-    'Choose a Kavach Fitness platform plan for your gym — Starter, Professional or Enterprise. Pay by cash, UPI or card.',
-    '/subscription',
-  );
+  usePageMeta(undefined, undefined, '/subscription');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
@@ -228,7 +224,7 @@ const SubscriptionPage = () => {
                   <button
                     key={c.id}
                     onClick={() => setBillingCycle(c.id)}
-                    className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${billingCycle === c.id ? 'bg-[var(--color-primary)] text-white shadow' : 'text-[var(--color-muted)] hover:text-[var(--color-charcoal)] dark:hover:text-white'}`}
+                    className={`min-h-11 px-4 py-2 rounded-lg text-sm font-bold transition-all ${billingCycle === c.id ? 'bg-[var(--color-primary)] text-white shadow' : 'text-[var(--color-muted)] hover:text-[var(--color-charcoal)] dark:hover:text-white'}`}
                   >
                     {c.label}
                   </button>

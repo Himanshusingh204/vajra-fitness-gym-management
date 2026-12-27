@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type * as z from 'zod';
 import api from '../services/api';
@@ -56,6 +56,7 @@ const MemberRegisterPage = () => {
 
   const {
     register,
+    control,
     handleSubmit,
     setError: setFieldError,
     formState: { errors, isSubmitting },
@@ -73,6 +74,7 @@ const MemberRegisterPage = () => {
     return '';
   };
 
+  const values = useWatch({ control });
   const createAccount = async (values: z.output<typeof schema>) => {
     setError('');
     const problem = gymProblem();
@@ -215,7 +217,7 @@ const MemberRegisterPage = () => {
       <form onSubmit={handleSubmit(createAccount)} className="space-y-5" noValidate>
         <section aria-labelledby="member-account-heading">
           <h2 id="member-account-heading" className="mb-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--color-muted)]">Your account</h2>
-          <AccountFields register={register} errors={errors} />
+          <AccountFields register={register} errors={errors} values={values} />
         </section>
         <section aria-labelledby="member-gym-heading">
           <h2 id="member-gym-heading" className="mb-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--color-muted)]">Choose a gym and plan</h2>

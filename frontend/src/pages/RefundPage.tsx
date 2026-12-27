@@ -11,11 +11,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 const RefundPage = () => {
-  usePageMeta(
-    'Refund & Cancellation Policy',
-    'Kavach Fitness refund and cancellation policy for membership plans and payments.',
-    '/refund',
-  );
+  usePageMeta(undefined, undefined, '/refund');
   return (
   <div className="min-h-screen bg-[var(--color-base)] dark:bg-[var(--color-base)]">
     <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12">

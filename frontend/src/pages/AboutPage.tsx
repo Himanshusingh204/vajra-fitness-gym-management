@@ -74,11 +74,7 @@ const FaqItem = ({ q, a, open, onToggle }: { q: string; a: string; open: boolean
 );
 
 const AboutPage = () => {
-  usePageMeta(
-    'About Kavach Fitness',
-    'Learn about Kavach Fitness — the enterprise gym management platform built for Indian fitness businesses. Our story, mission, and vision.',
-    '/about',
-  );
+  usePageMeta(undefined, undefined, '/about');
   const { hash } = useLocation();
   const [openFaq, setOpenFaq] = useState(0);
   const [gymCount, setGymCount] = useState<number | null>(null);

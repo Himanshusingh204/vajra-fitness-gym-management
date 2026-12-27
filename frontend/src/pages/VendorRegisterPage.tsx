@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Building2 } from 'lucide-react';
@@ -44,11 +44,13 @@ const VendorRegisterPage = () => {
 
   const {
     register,
+    control,
     handleSubmit,
     setError: setFieldError,
     formState: { errors, isSubmitting },
   } = useForm<FormValues, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { terms: false }, shouldFocusError: false });
 
+  const values = useWatch({ control });
   const onSubmit = async ({ username, handle, email, phone, password, gymName, city, state, address }: z.output<typeof schema>) => {
     setFormError('');
     try {
@@ -92,7 +94,7 @@ const VendorRegisterPage = () => {
       <form onSubmit={handleSubmit(onSubmit, focusFirstError)} className="space-y-5" noValidate>
         <section aria-labelledby="owner-account-heading">
           <h2 id="owner-account-heading" className="mb-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--color-muted)]">Your account</h2>
-          <AccountFields register={register} errors={errors} />
+          <AccountFields register={register} errors={errors} values={values} />
         </section>
         <section aria-labelledby="owner-gym-heading" className="space-y-5">
           <h2 id="owner-gym-heading" className="mb-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--color-muted)]">Tell us about your gym</h2>

@@ -377,6 +377,23 @@ const GymAdminDashboard = () => {
 
   const pendingMembers = useMemo(() => members.filter((m) => m.status === 'PENDING').length, [members]);
   const memberList = useListFilter(members, { name: 'members', text: (m) => `${m.user?.username} ${m.user?.email} ${m.user?.phone ?? ''}`, group: (m) => m.status });
+  // Bulk actions only ever touch ticked rows that the current search and filter still show.
+  const [tickedMembers, setTickedMembers] = useState<string[]>([]);
+  const chosenMembers = memberList.rows.filter((m) => tickedMembers.includes(m.id));
+  const bulkMemberStatus = useMutation({
+    // shortcut: one request per member, fine under the API's 120 writes a minute; add a bulk endpoint for bigger gyms.
+    mutationFn: async ({ ids, status }: { ids: string[]; status: 'ACTIVE' | 'INACTIVE' }) => {
+      const failed: string[] = [];
+      for (const id of ids) await api.put(`/members/${id}`, { status }).catch(() => failed.push(id));
+      return { failed, done: ids.length - failed.length };
+    },
+    onSuccess: ({ failed, done }) => {
+      setTickedMembers(failed);
+      if (done) useNotificationStore.getState().addNotification('success', `${done} member${done === 1 ? '' : 's'} updated.`);
+      if (failed.length) useNotificationStore.getState().addNotification('error', `${failed.length} not updated. They are still ticked, so you can try again.`);
+      qc.invalidateQueries({ queryKey: ['members', branch?.id] });
+    },
+  });
   const membershipList = useListFilter<any>(memberships, { name: 'memberships', text: (m) => `${m.member?.user?.username} ${m.plan?.name ?? ''}`, group: (m) => m.lifecycleStatus });
   const bookingList = useListFilter<any>(bookings, { name: 'bookings', text: (b) => `${b.user?.username} ${b.trainer?.username} ${b.date}`, group: (b) => b.status });
   const enquiryList = useListFilter<any>(enquiries, { name: 'enquiries', text: (e) => `${e.name} ${e.phone} ${e.email ?? ''}`, group: (e) => e.status });
@@ -639,7 +656,7 @@ const GymAdminDashboard = () => {
   );
 
   const branchFilterSelect = (
-    <select
+    <select aria-label="Filter by branch"
       className="input-field bg-white! dark:bg-[#1a1a1a]! py-2! text-sm w-48"
       value={branchFilter}
       onChange={(e) => setBranchFilter(e.target.value)}
@@ -1095,6 +1112,48 @@ const GymAdminDashboard = () => {
                   <ExportButtons path={`/exports/gym/${branch?.id}/members`} name="members" />
                 </div>
               </div>
+              {memberList.rows.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--color-border)] px-6 py-1 text-sm">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-[var(--color-charcoal)]">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--color-primary)]"
+                      checked={chosenMembers.length === memberList.rows.length}
+                      ref={(el) => { if (el) el.indeterminate = chosenMembers.length > 0 && chosenMembers.length < memberList.rows.length; }}
+                      onChange={(e) => setTickedMembers(e.target.checked ? memberList.rows.map((m) => m.id) : [])}
+                    />
+                    Select all shown
+                  </label>
+                  <span role="status" className="text-[var(--color-muted)]">{chosenMembers.length > 0 && `${chosenMembers.length} selected`}</span>
+                  {chosenMembers.length > 0 && (
+                    <>
+                      {chosenMembers.some((m) => m.status !== 'ACTIVE') && (
+                        <button type="button" disabled={bulkMemberStatus.isPending} onClick={() => bulkMemberStatus.mutate({ ids: chosenMembers.filter((m) => m.status !== 'ACTIVE').map((m) => m.id), status: 'ACTIVE' })} className="min-h-11 font-semibold text-[var(--color-primary)] hover:underline disabled:opacity-50">Approve / activate</button>
+                      )}
+                      {chosenMembers.some((m) => m.status === 'ACTIVE') && (
+                        <>
+                          <Link to={`/owner/reminders?to=${chosenMembers.filter((m) => m.status === 'ACTIVE').map((m) => m.id).join(',')}`} className="inline-flex min-h-11 items-center font-semibold text-[var(--color-primary)] hover:underline">Message</Link>
+                          <button
+                            type="button"
+                            disabled={bulkMemberStatus.isPending}
+                            onClick={() => {
+                              const ids = chosenMembers.filter((m) => m.status === 'ACTIVE').map((m) => m.id);
+                              setConfirmAction({
+                                title: 'Deactivate members',
+                                message: `Deactivate ${ids.length} active member${ids.length === 1 ? '' : 's'}? You can activate them again later.`,
+                                onConfirm: () => { bulkMemberStatus.mutate({ ids, status: 'INACTIVE' }); setConfirmAction(null); },
+                              });
+                            }}
+                            className="min-h-11 font-semibold text-[var(--color-primary)] hover:underline disabled:opacity-50"
+                          >
+                            Deactivate
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
               {membersLoading ? <div className="p-8 text-center text-gray-400">Loading…</div> : (
                 <div className="overflow-x-auto">
                   <table className="table-stack w-full text-sm">
@@ -1111,6 +1170,16 @@ const GymAdminDashboard = () => {
                       ) : memberList.rows.map((m) => (
                         <tr key={m.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
                           <td data-label="Member" className="px-6 py-4">
+                            <div className="flex min-w-0 items-center gap-1">
+                            <label className="-ml-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 accent-[var(--color-primary)]"
+                                aria-label={`Select ${m.user?.username}`}
+                                checked={tickedMembers.includes(m.id)}
+                                onChange={() => setTickedMembers((ids) => (ids.includes(m.id) ? ids.filter((id) => id !== m.id) : [...ids, m.id]))}
+                              />
+                            </label>
                             <button type="button" onClick={() => setParams({ open: m.id })} className="group/name flex min-w-0 items-center gap-3 text-left">
                               <Avatar name={m.user?.username ?? '?'} />
                               <span className="min-w-0">
@@ -1118,11 +1187,12 @@ const GymAdminDashboard = () => {
                                 <span className="block break-all text-xs text-[var(--color-muted)]">{m.user?.email}</span>
                               </span>
                             </button>
+                            </div>
                           </td>
                           <td data-label="Plan" className="px-6 py-4 text-gray-500">{m.membershipPlan?.name || '—'}</td>
                           <td data-label="Branch" className="px-6 py-4">
                             {approvedBranches.length > 0 ? (
-                              <select
+                              <select aria-label={`Branch for ${m.user?.username}`}
                                 className="text-sm border border-[var(--color-border)] rounded-lg px-2 py-1 bg-transparent text-gray-600 dark:text-gray-300"
                                 value={m.branch?.id || ''}
                                 onChange={(e) => assignMemberBranch.mutate({ id: m.id, branchId: e.target.value })}
@@ -1222,14 +1292,14 @@ const GymAdminDashboard = () => {
                 <input className="input-field" placeholder="Full Name" value={addMemberForm.username} onChange={(e) => setAddMemberForm({ ...addMemberForm, username: e.target.value })} required />
                 <input className="input-field" type="email" placeholder="Email" value={addMemberForm.email} onChange={(e) => setAddMemberForm({ ...addMemberForm, email: e.target.value })} required />
                 <input className="input-field" placeholder="Phone" value={addMemberForm.phone} onChange={(e) => setAddMemberForm({ ...addMemberForm, phone: e.target.value })} />
-                <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={addMemberForm.planId} onChange={(e) => setAddMemberForm({ ...addMemberForm, planId: e.target.value })}>
+                <select aria-label="Plan" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={addMemberForm.planId} onChange={(e) => setAddMemberForm({ ...addMemberForm, planId: e.target.value })}>
                   <option value="">No plan</option>
                   {plans.filter((p) => p.isActive).map((p) => (
                     <option key={p.id} value={p.id}>{p.name} — ₹{p.price.toLocaleString('en-IN')}</option>
                   ))}
                 </select>
                 {approvedBranches.length > 0 && (
-                  <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={addMemberForm.branchId} onChange={(e) => setAddMemberForm({ ...addMemberForm, branchId: e.target.value })}>
+                  <select aria-label="Branch" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={addMemberForm.branchId} onChange={(e) => setAddMemberForm({ ...addMemberForm, branchId: e.target.value })}>
                     <option value="">No branch</option>
                     {approvedBranches.map((b) => (
                       <option key={b.id} value={b.id}>{b.name}</option>
@@ -1273,21 +1343,21 @@ const GymAdminDashboard = () => {
                 }}
               >
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Plan Name</label>
-                  <input className="input-field" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} placeholder="e.g. Monthly, Quarterly" required />
+                  <label htmlFor="gymadmindashboard-1" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Plan Name</label>
+                  <input id="gymadmindashboard-1" className="input-field" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} placeholder="e.g. Monthly, Quarterly" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Description</label>
-                  <input className="input-field" value={planForm.description} onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })} placeholder="What's included" />
+                  <label htmlFor="gymadmindashboard-2" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Description</label>
+                  <input id="gymadmindashboard-2" className="input-field" value={planForm.description} onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })} placeholder="What's included" />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Duration (days)</label>
-                    <input className="input-field" type="number" min={1} value={planForm.duration} onChange={(e) => setPlanForm({ ...planForm, duration: Number(e.target.value) })} required />
+                    <label htmlFor="gymadmindashboard-3" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Duration (days)</label>
+                    <input id="gymadmindashboard-3" className="input-field" type="number" min={1} value={planForm.duration} onChange={(e) => setPlanForm({ ...planForm, duration: Number(e.target.value) })} required />
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Price (₹)</label>
-                    <input className="input-field" type="number" min={0} value={planForm.price} onChange={(e) => setPlanForm({ ...planForm, price: Number(e.target.value) })} required />
+                    <label htmlFor="gymadmindashboard-4" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Price (₹)</label>
+                    <input id="gymadmindashboard-4" className="input-field" type="number" min={0} value={planForm.price} onChange={(e) => setPlanForm({ ...planForm, price: Number(e.target.value) })} required />
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -1360,8 +1430,8 @@ const GymAdminDashboard = () => {
                   onSubmit={(e) => { e.preventDefault(); if (membershipForm.memberId) createMembershipMut.mutate(membershipForm); }}
                 >
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Member</label>
-                    <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={membershipForm.memberId} onChange={(e) => setMembershipForm({ ...membershipForm, memberId: e.target.value })} required>
+                    <label htmlFor="gymadmindashboard-5" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Member</label>
+                    <select id="gymadmindashboard-5" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={membershipForm.memberId} onChange={(e) => setMembershipForm({ ...membershipForm, memberId: e.target.value })} required>
                       <option value="">Select member…</option>
                       {members.map((m) => (
                         <option key={m.id} value={m.id}>{m.user?.username} ({m.user?.email})</option>
@@ -1370,8 +1440,8 @@ const GymAdminDashboard = () => {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Plan</label>
-                      <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={membershipForm.planId} onChange={(e) => setMembershipForm({ ...membershipForm, planId: e.target.value })}>
+                      <label htmlFor="gymadmindashboard-6" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Plan</label>
+                      <select id="gymadmindashboard-6" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={membershipForm.planId} onChange={(e) => setMembershipForm({ ...membershipForm, planId: e.target.value })}>
                         <option value="">Select plan…</option>
                         {plans.filter((p) => p.isActive).map((p) => (
                           <option key={p.id} value={p.id}>{p.name} — ₹{p.price.toLocaleString('en-IN')}</option>
@@ -1379,18 +1449,18 @@ const GymAdminDashboard = () => {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Start Date</label>
-                      <input className="input-field" type="date" value={membershipForm.startDate} onChange={(e) => setMembershipForm({ ...membershipForm, startDate: e.target.value })} />
+                      <label htmlFor="gymadmindashboard-7" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Start Date</label>
+                      <input id="gymadmindashboard-7" className="input-field" type="date" value={membershipForm.startDate} onChange={(e) => setMembershipForm({ ...membershipForm, startDate: e.target.value })} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Discount (₹)</label>
-                      <input className="input-field" type="number" min={0} value={membershipForm.discount} onChange={(e) => setMembershipForm({ ...membershipForm, discount: Number(e.target.value) })} />
+                      <label htmlFor="gymadmindashboard-8" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Discount (₹)</label>
+                      <input id="gymadmindashboard-8" className="input-field" type="number" min={0} value={membershipForm.discount} onChange={(e) => setMembershipForm({ ...membershipForm, discount: Number(e.target.value) })} />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Payment Status</label>
-                      <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={membershipForm.paymentStatus} onChange={(e) => setMembershipForm({ ...membershipForm, paymentStatus: e.target.value })}>
+                      <label htmlFor="gymadmindashboard-9" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Payment Status</label>
+                      <select id="gymadmindashboard-9" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={membershipForm.paymentStatus} onChange={(e) => setMembershipForm({ ...membershipForm, paymentStatus: e.target.value })}>
                         <option value="PENDING">Pending</option>
                         <option value="PAID">Paid</option>
                         <option value="PARTIAL">Partial</option>
@@ -1399,8 +1469,8 @@ const GymAdminDashboard = () => {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Payment Method</label>
-                      <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={membershipForm.paymentMethod} onChange={(e) => setMembershipForm({ ...membershipForm, paymentMethod: e.target.value })}>
+                      <label htmlFor="gymadmindashboard-10" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Payment Method</label>
+                      <select id="gymadmindashboard-10" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={membershipForm.paymentMethod} onChange={(e) => setMembershipForm({ ...membershipForm, paymentMethod: e.target.value })}>
                         <option value="">— None —</option>
                         <option value="CASH">Cash</option>
                         <option value="UPI">UPI</option>
@@ -1411,13 +1481,13 @@ const GymAdminDashboard = () => {
                       <p className="text-xs text-gray-400 mt-1.5">Record offline payments here — members can also pay pending fees online via Razorpay.</p>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Transaction ID</label>
-                      <input className="input-field" value={membershipForm.transactionId} onChange={(e) => setMembershipForm({ ...membershipForm, transactionId: e.target.value })} />
+                      <label htmlFor="gymadmindashboard-11" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Transaction ID</label>
+                      <input id="gymadmindashboard-11" className="input-field" value={membershipForm.transactionId} onChange={(e) => setMembershipForm({ ...membershipForm, transactionId: e.target.value })} />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Notes</label>
-                    <input className="input-field" value={membershipForm.notes} onChange={(e) => setMembershipForm({ ...membershipForm, notes: e.target.value })} />
+                    <label htmlFor="gymadmindashboard-12" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Notes</label>
+                    <input id="gymadmindashboard-12" className="input-field" value={membershipForm.notes} onChange={(e) => setMembershipForm({ ...membershipForm, notes: e.target.value })} />
                   </div>
                   <button type="submit" className="btn-primary justify-center" disabled={createMembershipMut.isPending || !branch?.id}>
                     <Plus className="w-4 h-4" /> Create Membership
@@ -1506,8 +1576,8 @@ const GymAdminDashboard = () => {
                   <p className="text-sm text-gray-500 mb-4">{renewTarget.member?.user?.username} — {renewTarget.plan?.name || 'Custom'}</p>
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Plan</label>
-                      <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={renewPlanId} onChange={(e) => setRenewPlanId(e.target.value)}>
+                      <label htmlFor="gymadmindashboard-13" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Plan</label>
+                      <select id="gymadmindashboard-13" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={renewPlanId} onChange={(e) => setRenewPlanId(e.target.value)}>
                         <option value="">Keep current plan</option>
                         {plans.filter((p) => p.isActive).map((p) => (
                           <option key={p.id} value={p.id}>{p.name} — ₹{p.price.toLocaleString('en-IN')}</option>
@@ -1515,8 +1585,8 @@ const GymAdminDashboard = () => {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Discount (₹)</label>
-                      <input className="input-field" type="number" min={0} value={renewDiscount} onChange={(e) => setRenewDiscount(Number(e.target.value))} />
+                      <label htmlFor="gymadmindashboard-14" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Discount (₹)</label>
+                      <input id="gymadmindashboard-14" className="input-field" type="number" min={0} value={renewDiscount} onChange={(e) => setRenewDiscount(Number(e.target.value))} />
                     </div>
                     <div className="flex gap-2">
                       <button
@@ -1655,28 +1725,28 @@ const GymAdminDashboard = () => {
                   className="grid sm:grid-cols-2 gap-4"
                   onSubmit={(e) => { e.preventDefault(); if (feeForm.memberId) recordFee.mutate(feeForm); }}
                 >
-                  <select className="input-field sm:col-span-2 bg-white! dark:bg-[#1a1a1a]!" value={feeForm.memberId} onChange={(e) => setFeeForm({ ...feeForm, memberId: e.target.value })} required>
+                  <select aria-label="Member" className="input-field sm:col-span-2 bg-white! dark:bg-[#1a1a1a]!" value={feeForm.memberId} onChange={(e) => setFeeForm({ ...feeForm, memberId: e.target.value })} required>
                     <option value="">Select member…</option>
                     {members.map((m) => (
                       <option key={m.id} value={m.id}>{m.user?.username} ({m.user?.email})</option>
                     ))}
                   </select>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Amount (₹)</label>
-                    <input className="input-field" type="number" min={0} value={feeForm.amount} onChange={(e) => setFeeForm({ ...feeForm, amount: Number(e.target.value) })} required />
+                    <label htmlFor="gymadmindashboard-15" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Amount (₹)</label>
+                    <input id="gymadmindashboard-15" className="input-field" type="number" min={0} value={feeForm.amount} onChange={(e) => setFeeForm({ ...feeForm, amount: Number(e.target.value) })} required />
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Due Date</label>
-                    <input className="input-field" type="date" value={feeForm.dueDate} onChange={(e) => setFeeForm({ ...feeForm, dueDate: e.target.value })} required />
+                    <label htmlFor="gymadmindashboard-16" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Due Date</label>
+                    <input id="gymadmindashboard-16" className="input-field" type="date" value={feeForm.dueDate} onChange={(e) => setFeeForm({ ...feeForm, dueDate: e.target.value })} required />
                   </div>
-                  <select className="input-field sm:col-span-2 bg-white! dark:bg-[#1a1a1a]!" value={feeForm.status} onChange={(e) => setFeeForm({ ...feeForm, status: e.target.value })}>
+                  <select aria-label="Status" className="input-field sm:col-span-2 bg-white! dark:bg-[#1a1a1a]!" value={feeForm.status} onChange={(e) => setFeeForm({ ...feeForm, status: e.target.value })}>
                     <option value="PENDING">Pending</option>
                     <option value="PAID">Paid</option>
                     <option value="OVERDUE">Overdue</option>
                   </select>
                   <div className="sm:col-span-2">
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Notes</label>
-                    <input className="input-field" value={feeForm.notes} onChange={(e) => setFeeForm({ ...feeForm, notes: e.target.value })} placeholder="Optional payment notes" maxLength={1000} />
+                    <label htmlFor="gymadmindashboard-17" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Notes</label>
+                    <input id="gymadmindashboard-17" className="input-field" value={feeForm.notes} onChange={(e) => setFeeForm({ ...feeForm, notes: e.target.value })} placeholder="Optional payment notes" maxLength={1000} />
                   </div>
                   <button type="submit" className="btn-primary justify-center sm:col-span-2" disabled={recordFee.isPending || !branch?.id}>
                     <Plus className="w-4 h-4" /> Record Fee
@@ -1799,8 +1869,8 @@ const GymAdminDashboard = () => {
                   <p className="text-sm text-gray-500 mb-4">{markPaidTarget.member?.user?.username} · ₹{markPaidTarget.amount.toLocaleString('en-IN')}</p>
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Payment Method</label>
-                      <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={markPaidForm.paymentMethod} onChange={(e) => setMarkPaidForm({ ...markPaidForm, paymentMethod: e.target.value })}>
+                      <label htmlFor="gymadmindashboard-18" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Payment Method</label>
+                      <select id="gymadmindashboard-18" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={markPaidForm.paymentMethod} onChange={(e) => setMarkPaidForm({ ...markPaidForm, paymentMethod: e.target.value })}>
                         <option value="CASH">Cash</option>
                         <option value="UPI">UPI</option>
                         <option value="CARD">Card</option>
@@ -1809,12 +1879,12 @@ const GymAdminDashboard = () => {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Transaction ID (optional)</label>
-                      <input className="input-field" value={markPaidForm.transactionId} onChange={(e) => setMarkPaidForm({ ...markPaidForm, transactionId: e.target.value })} />
+                      <label htmlFor="gymadmindashboard-19" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Transaction ID (optional)</label>
+                      <input id="gymadmindashboard-19" className="input-field" value={markPaidForm.transactionId} onChange={(e) => setMarkPaidForm({ ...markPaidForm, transactionId: e.target.value })} />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Notes (optional)</label>
-                      <input className="input-field" value={markPaidForm.notes} onChange={(e) => setMarkPaidForm({ ...markPaidForm, notes: e.target.value })} maxLength={1000} />
+                      <label htmlFor="gymadmindashboard-20" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Notes (optional)</label>
+                      <input id="gymadmindashboard-20" className="input-field" value={markPaidForm.notes} onChange={(e) => setMarkPaidForm({ ...markPaidForm, notes: e.target.value })} maxLength={1000} />
                     </div>
                     <div className="flex gap-2">
                       <button
@@ -1990,8 +2060,8 @@ const GymAdminDashboard = () => {
                   }}
                 >
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Member</label>
-                    <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={slipForm.memberId} onChange={(e) => setSlipForm({ ...slipForm, memberId: e.target.value })} required>
+                    <label htmlFor="gymadmindashboard-21" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Member</label>
+                    <select id="gymadmindashboard-21" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={slipForm.memberId} onChange={(e) => setSlipForm({ ...slipForm, memberId: e.target.value })} required>
                       <option value="">Select member…</option>
                       {members.map((m) => (
                         <option key={m.id} value={m.id}>{m.user?.username} ({m.user?.email})</option>
@@ -2000,17 +2070,17 @@ const GymAdminDashboard = () => {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Title</label>
-                      <input className="input-field" value={slipForm.title} onChange={(e) => setSlipForm({ ...slipForm, title: e.target.value })} placeholder="e.g. Push Day" />
+                      <label htmlFor="gymadmindashboard-22" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Title</label>
+                      <input id="gymadmindashboard-22" className="input-field" value={slipForm.title} onChange={(e) => setSlipForm({ ...slipForm, title: e.target.value })} placeholder="e.g. Push Day" />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Valid Until</label>
-                      <input className="input-field" type="date" value={slipForm.validUntil} onChange={(e) => setSlipForm({ ...slipForm, validUntil: e.target.value })} />
+                      <label htmlFor="gymadmindashboard-23" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Valid Until</label>
+                      <input id="gymadmindashboard-23" className="input-field" type="date" value={slipForm.validUntil} onChange={(e) => setSlipForm({ ...slipForm, validUntil: e.target.value })} />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Trainer (optional)</label>
-                    <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={slipForm.trainerId} onChange={(e) => setSlipForm({ ...slipForm, trainerId: e.target.value })}>
+                    <label htmlFor="gymadmindashboard-24" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Trainer (optional)</label>
+                    <select id="gymadmindashboard-24" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={slipForm.trainerId} onChange={(e) => setSlipForm({ ...slipForm, trainerId: e.target.value })}>
                       <option value="">No trainer</option>
                       {(staffData?.trainers || []).map((t) => (
                         <option key={t.id} value={t.id}>{t.user.username}</option>
@@ -2081,8 +2151,8 @@ const GymAdminDashboard = () => {
                   onSubmit={(e) => { e.preventDefault(); if (checkInForm.memberId || checkInForm.staffId) markAttendance.mutate(checkInForm); }}
                 >
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Member</label>
-                    <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={checkInForm.memberId} onChange={(e) => setCheckInForm({ ...checkInForm, memberId: e.target.value })}>
+                    <label htmlFor="gymadmindashboard-25" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Member</label>
+                    <select id="gymadmindashboard-25" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={checkInForm.memberId} onChange={(e) => setCheckInForm({ ...checkInForm, memberId: e.target.value })}>
                       <option value="">— No member —</option>
                       {members.map((m) => (
                         <option key={m.id} value={m.id}>{m.user?.username} ({m.user?.email})</option>
@@ -2090,8 +2160,8 @@ const GymAdminDashboard = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Staff (optional)</label>
-                    <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={checkInForm.staffId} onChange={(e) => setCheckInForm({ ...checkInForm, staffId: e.target.value })}>
+                    <label htmlFor="gymadmindashboard-26" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Staff (optional)</label>
+                    <select id="gymadmindashboard-26" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={checkInForm.staffId} onChange={(e) => setCheckInForm({ ...checkInForm, staffId: e.target.value })}>
                       <option value="">— No staff —</option>
                       {(staffData?.staff || []).map((s) => (
                         <option key={s.id} value={s.id}>{s.user.username} ({s.role})</option>
@@ -2154,27 +2224,27 @@ const GymAdminDashboard = () => {
                   onSubmit={(e) => { e.preventDefault(); addStaff.mutate({ ...staffForm, roleType: teamRole }); }}
                 >
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">{teamRole === 'TRAINER' ? 'Specialization' : 'Position'}</label>
-                    <input className="input-field" value={staffForm.roleSpecifics} onChange={(e) => setStaffForm({ ...staffForm, roleSpecifics: e.target.value })} placeholder={teamRole === 'TRAINER' ? 'e.g. Strength & Conditioning' : 'e.g. Receptionist'} required />
+                    <label htmlFor="gymadmindashboard-27" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">{teamRole === 'TRAINER' ? 'Specialization' : 'Position'}</label>
+                    <input id="gymadmindashboard-27" className="input-field" value={staffForm.roleSpecifics} onChange={(e) => setStaffForm({ ...staffForm, roleSpecifics: e.target.value })} placeholder={teamRole === 'TRAINER' ? 'e.g. Strength & Conditioning' : 'e.g. Receptionist'} required />
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Full Name</label>
-                    <input className="input-field" value={staffForm.username} onChange={(e) => setStaffForm({ ...staffForm, username: e.target.value })} required />
+                    <label htmlFor="gymadmindashboard-28" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Full Name</label>
+                    <input id="gymadmindashboard-28" className="input-field" value={staffForm.username} onChange={(e) => setStaffForm({ ...staffForm, username: e.target.value })} required />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Email</label>
-                      <input className="input-field" type="email" value={staffForm.email} onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} required />
+                      <label htmlFor="gymadmindashboard-29" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Email</label>
+                      <input id="gymadmindashboard-29" className="input-field" type="email" value={staffForm.email} onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} required />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone</label>
-                      <input className="input-field" value={staffForm.phone} onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })} />
+                      <label htmlFor="gymadmindashboard-30" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone</label>
+                      <input id="gymadmindashboard-30" className="input-field" value={staffForm.phone} onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })} />
                     </div>
                   </div>
                   {approvedBranches.length > 0 && (
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch</label>
-                      <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={staffForm.branchId} onChange={(e) => setStaffForm({ ...staffForm, branchId: e.target.value })}>
+                      <label htmlFor="gymadmindashboard-31" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch</label>
+                      <select id="gymadmindashboard-31" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={staffForm.branchId} onChange={(e) => setStaffForm({ ...staffForm, branchId: e.target.value })}>
                         <option value="">No branch</option>
                         {approvedBranches.map((b) => (
                           <option key={b.id} value={b.id}>{b.name}</option>
@@ -2299,12 +2369,12 @@ const GymAdminDashboard = () => {
                 }}
               >
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Title</label>
-                  <input className="input-field" value={noticeForm.title} onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })} placeholder="e.g. Closed on Monday for maintenance" required />
+                  <label htmlFor="gymadmindashboard-32" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Title</label>
+                  <input id="gymadmindashboard-32" className="input-field" value={noticeForm.title} onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })} placeholder="e.g. Closed on Monday for maintenance" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Content</label>
-                  <textarea className="input-field" rows={5} value={noticeForm.content} onChange={(e) => setNoticeForm({ ...noticeForm, content: e.target.value })} placeholder="What members should know…" required />
+                  <label htmlFor="gymadmindashboard-33" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Content</label>
+                  <textarea id="gymadmindashboard-33" className="input-field" rows={5} value={noticeForm.content} onChange={(e) => setNoticeForm({ ...noticeForm, content: e.target.value })} placeholder="What members should know…" required />
                 </div>
                 <div className="flex gap-2">
                   <button type="submit" className="btn-primary flex-1 justify-center" disabled={createNoticeMut.isPending || updateNoticeMut.isPending || !branch?.id}>
@@ -2479,12 +2549,12 @@ const GymAdminDashboard = () => {
                 Changes to these details go to the Kavach admin for approval — edit them on the <Link to="/owner/profile" className="text-[var(--color-primary)] hover:underline">Gym profile</Link> page.
               </p>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Cover Image URL</label>
-                <input className="input-field" value={branchForm.imageUrl} onChange={(e) => setBranchForm((p) => ({ ...p, imageUrl: e.target.value }))} placeholder="https://… (shows on the public gym directory)" />
+                <label htmlFor="gymadmindashboard-34" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Cover Image URL</label>
+                <input id="gymadmindashboard-34" className="input-field" value={branchForm.imageUrl} onChange={(e) => setBranchForm((p) => ({ ...p, imageUrl: e.target.value }))} placeholder="https://… (shows on the public gym directory)" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Facilities</label>
-                <input className="input-field" value={branchForm.facilities} onChange={(e) => setBranchForm((p) => ({ ...p, facilities: e.target.value }))} placeholder="Cardio Zone, Free Weights, CrossFit Area" />
+                <label htmlFor="gymadmindashboard-35" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Facilities</label>
+                <input id="gymadmindashboard-35" className="input-field" value={branchForm.facilities} onChange={(e) => setBranchForm((p) => ({ ...p, facilities: e.target.value }))} placeholder="Cardio Zone, Free Weights, CrossFit Area" />
               </div>
               <button type="submit" disabled={branchUpdate.isPending} className="btn-primary py-3 px-8">
                 {branchUpdate.isPending ? 'Saving…' : 'Save Changes'}
@@ -2640,7 +2710,7 @@ const GymAdminDashboard = () => {
                     <option key={m.id} value={m.user.id}>{m.user.username} ({m.user.phone || m.user.email})</option>
                   ))}
                 </select>
-                <select className="input-field" value={referralForm.rewardType} onChange={(e) => setReferralForm((p) => ({ ...p, rewardType: e.target.value }))}>
+                <select aria-label="Reward type" className="input-field" value={referralForm.rewardType} onChange={(e) => setReferralForm((p) => ({ ...p, rewardType: e.target.value }))}>
                   <option value="CREDIT">Credit</option>
                   <option value="DISCOUNT">Discount</option>
                   <option value="FREE_MONTH">Free Month</option>

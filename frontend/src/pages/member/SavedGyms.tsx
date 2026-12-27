@@ -1,3 +1,4 @@
+import { gymPath } from '../../utils/routes';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getSavedGyms } from '../../api/review.api';
@@ -13,7 +14,7 @@ export default function SavedGyms() {
         {gyms.map((g) => (
           <li key={g.id} className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
             <img src={g.imageUrl ?? '/gym/1.webp'} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
-            <Link to={`/gyms/${g.id}`} className="min-w-0 flex-1">
+            <Link to={gymPath(g)} className="min-w-0 flex-1">
               <span className="block truncate font-bold text-[var(--color-deepgray)]">{g.name}</span>
               <span className="block truncate text-sm text-[var(--color-muted)]">{g.city}, {g.state}</span>
             </Link>

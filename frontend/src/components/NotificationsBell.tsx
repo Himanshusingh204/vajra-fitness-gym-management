@@ -111,7 +111,7 @@ const NotificationsBell = () => {
           setOpen(!open);
           if (!open) load();
         }}
-        aria-label="Notifications"
+        aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         className="relative p-2.5 rounded-xl text-[var(--color-charcoal)] dark:text-gray-300 hover:bg-[var(--color-primary)]/10 transition-colors"
       >
         <Bell className="w-5 h-5" />

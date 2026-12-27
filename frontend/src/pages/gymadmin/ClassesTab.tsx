@@ -207,24 +207,24 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
           <h3 className="font-bold text-lg dark:text-white mb-4">{editingClass ? 'Edit Class' : 'Create Class'}</h3>
           <form className="grid sm:grid-cols-2 gap-4" onSubmit={handleSubmit}>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Name</label>
-              <input className="input-field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Morning Yoga" required maxLength={100} />
+              <label htmlFor="classestab-1" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Name</label>
+              <input id="classestab-1" className="input-field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Morning Yoga" required maxLength={100} />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Description</label>
-              <input className="input-field" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional description" maxLength={500} />
+              <label htmlFor="classestab-2" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Description</label>
+              <input id="classestab-2" className="input-field" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional description" maxLength={500} />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Capacity</label>
-              <input className="input-field" type="number" min={1} max={500} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} required />
+              <label htmlFor="classestab-3" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Capacity</label>
+              <input id="classestab-3" className="input-field" type="number" min={1} max={500} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} required />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Duration (min)</label>
-              <input className="input-field" type="number" min={1} max={480} value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} required />
+              <label htmlFor="classestab-4" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Duration (min)</label>
+              <input id="classestab-4" className="input-field" type="number" min={1} max={480} value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} required />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Day of Week</label>
-              <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={form.dayOfWeek} onChange={(e) => setForm({ ...form, dayOfWeek: e.target.value })}>
+              <label htmlFor="classestab-5" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Day of Week</label>
+              <select id="classestab-5" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={form.dayOfWeek} onChange={(e) => setForm({ ...form, dayOfWeek: e.target.value })}>
                 <option value="">Not scheduled</option>
                 {DAYS.map((d) => (
                   <option key={d} value={d}>{DAY_LABELS_FULL[d]}</option>
@@ -232,23 +232,23 @@ export default function ClassesTab({ gymId }: { gymId: string }) {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Location</label>
-              <input className="input-field" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="e.g. Studio 2" maxLength={200} />
+              <label htmlFor="classestab-6" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Location</label>
+              <input id="classestab-6" className="input-field" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="e.g. Studio 2" maxLength={200} />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Start Time</label>
-              <input className="input-field" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} placeholder="HH:MM" pattern="\d{2}:\d{2}" />
+              <label htmlFor="classestab-7" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Start Time</label>
+              <input id="classestab-7" className="input-field" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} placeholder="HH:MM" pattern="\d{2}:\d{2}" />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">End Time</label>
-              <input className="input-field" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} placeholder="HH:MM" pattern="\d{2}:\d{2}" />
+              <label htmlFor="classestab-8" className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">End Time</label>
+              <input id="classestab-8" className="input-field" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} placeholder="HH:MM" pattern="\d{2}:\d{2}" />
             </div>
             <div className="sm:col-span-2">
               <label className="block text-sm font-semibold text-[var(--color-deepgray)] dark:text-gray-300 mb-1.5">Trainer</label>
               {trainersLoading ? <p className="text-sm text-[var(--color-muted)]">Loading trainers…</p> : trainersError ? (
                 <p role="alert" className="text-sm text-red-600">Could not load trainers. <button type="button" className="underline" onClick={() => refetchTrainers()}>Try again</button></p>
               ) : (
-                <select className="input-field bg-white! dark:bg-[#1a1a1a]!" value={form.trainerId} onChange={(e) => setForm({ ...form, trainerId: e.target.value })}>
+                <select aria-label="Trainer" className="input-field bg-white! dark:bg-[#1a1a1a]!" value={form.trainerId} onChange={(e) => setForm({ ...form, trainerId: e.target.value })}>
                   <option value="">Unassigned</option>
                   {form.trainerId && !trainers.some((t) => t.id === form.trainerId) && <option value={form.trainerId}>Current trainer (unavailable)</option>}
                   {trainers.map((t) => (

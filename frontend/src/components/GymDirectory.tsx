@@ -1,3 +1,4 @@
+import { gymPath } from '../utils/routes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -64,7 +65,7 @@ function GymCard({ gym, featured, index }: { gym: Gym; featured: boolean; index:
           <div className="flex items-start gap-3">
             <GymLogo gym={gym} className="h-11 w-11" />
             <h3 className="min-w-0 flex-1 break-words text-xl font-extrabold leading-tight tracking-tight text-[var(--color-deepgray)] sm:text-2xl">
-              <Link to={`/gyms/${gym.id}`} className="hover:text-[var(--color-primary)]">
+              <Link to={gymPath(gym)} className="hover:text-[var(--color-primary)]">
                 {gym.name}
               </Link>
             </h3>
@@ -111,10 +112,10 @@ function GymCard({ gym, featured, index }: { gym: Gym; featured: boolean; index:
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-4">
-            <Link to={`/gyms/${gym.id}`} className="btn-primary min-h-11 flex-1 justify-center">
+            <Link to={gymPath(gym)} className="btn-primary min-h-11 flex-1 justify-center">
               Explore gym <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link to={`/register/member?gym=${gym.id}`} className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-[var(--color-primary)] underline-offset-4 hover:underline">
+            <Link to={`/register/member?gym=${gym.id}`} className="inline-flex min-h-11 min-w-11 justify-center items-center px-2 text-sm font-bold text-[var(--color-primary)] underline-offset-4 hover:underline">
               Join
             </Link>
           </div>

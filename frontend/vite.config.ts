@@ -1,9 +1,11 @@
-import { defineConfig } from 'vite';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { defineConfig, loadEnv } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
 import * as viteCompression from 'vite-plugin-compression';
+import { PAGE_META } from './src/utils/pageMeta.ts';
 
 const compression = (viteCompression as unknown as {
   default: (options?: {
@@ -13,9 +15,52 @@ const compression = (viteCompression as unknown as {
   }) => Plugin;
 }).default;
 
+const DEFAULT_SITE_URL = 'https://vajra-fitness-gym-management.vercel.app';
+const HERO_PRELOAD = '<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="/gym/hero.webp" imagesrcset="/gym/hero-960.webp 960w, /gym/hero.webp 1672w" imagesizes="(max-width: 767px) 320px, 100vw" />';
+
+// Writes dist/<page>/index.html for every PAGE_META entry, plus dist/app.html: the fallback for all
+// other routes, without a canonical so a gym page never claims to be a copy of the homepage.
+const staticPageHtml = (): Plugin => {
+  let siteUrl = DEFAULT_SITE_URL;
+  let outDir = 'dist';
+  return {
+    name: 'static-page-html',
+    apply: 'build',
+    configResolved(config) {
+      siteUrl = loadEnv(config.mode, config.root, 'VITE_').VITE_SITE_URL ?? DEFAULT_SITE_URL;
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      const template = readFileSync(`${outDir}/index.html`, 'utf8').replaceAll(DEFAULT_SITE_URL, siteUrl);
+      const swap = (html: string, pattern: RegExp, value: string) => {
+        if (!pattern.test(html)) throw new Error(`index.html has no ${pattern}`);
+        return html.replace(pattern, (_, before: string, after: string) => before + value + after);
+      };
+      const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+
+      writeFileSync(`${outDir}/app.html`, template.replace(/\s*<link rel="canonical"[^>]*>/, '').replace(/\s*<meta property="og:url"[^>]*>/, ''));
+      for (const [path, page] of Object.entries(PAGE_META)) {
+        const url = siteUrl + (page.canonical ?? path);
+        let html = swap(template, /(<title>)[^<]*(<\/title>)/, escape(page.title));
+        html = swap(html, /(<link rel="canonical" href=")[^"]*(")/, url);
+        html = swap(html, /(<meta property="og:url" content=")[^"]*(")/, url);
+        for (const key of ['name="description"', 'property="og:description"', 'name="twitter:description"'])
+          html = swap(html, new RegExp(`(<meta ${key} content=")[^"]*(")`), escape(page.description));
+        for (const key of ['property="og:title"', 'name="twitter:title"'])
+          html = swap(html, new RegExp(`(<meta ${key} content=")[^"]*(")`), escape(page.title));
+        if (path === '/') html = html.replace('</title>', `</title>\n    ${HERO_PRELOAD}`);
+        const dir = path === '/' ? outDir : outDir + path;
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(`${dir}/index.html`, html);
+      }
+    },
+  };
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
+    staticPageHtml(),
     tailwindcss(),
     react(),
     ViteImageOptimizer({
@@ -56,7 +101,8 @@ export default defineConfig({
           if (id.includes('node_modules')) {
             if (id.includes('react-router')) return 'react-router';
             if (id.includes('@tanstack')) return 'react-query';
-            if (id.includes('react-hook-form') || id.includes('@hookform') || id.includes('zod')) return 'forms';
+            // Only sign-up and login pages use these. A named chunk here also swallows React and lands on every page.
+            if (/react-hook-form|@hookform|[\\/]zod[\\/]/.test(id)) return;
             if (id.includes('axios')) return 'http';
             if (id.includes('lucide-react')) return 'icons';
             if (id.includes('zustand')) return 'state';
