@@ -12,7 +12,7 @@ import {
 import { validate } from '../middlewares/validate.middleware';
 import { prisma } from '../utils/prisma';
 import { CDN_CACHE } from '../utils/cache';
-import { gymIdParams } from '../utils/validators';
+import { publicGymParams } from '../utils/validators';
 
 const router = Router();
 
@@ -30,7 +30,7 @@ router.get('/testimonials', asyncHandler(getPublicTestimonials));
 router.get('/gym-branding', asyncHandler(getGymBranding));
 router.get('/site-content', asyncHandler(getPublicSiteContent));
 router.get('/stats', asyncHandler(getPublicStats));
-router.get('/gyms/:gymId', validate(gymIdParams, ['params']), asyncHandler(getPublicGym));
+router.get('/gyms/:gymId', validate(publicGymParams, ['params']), asyncHandler(getPublicGym));
 router.get('/sites/:slug', asyncHandler(getPublicSite));
 // The platform facility list the gym application offers.
 router.get('/facilities', asyncHandler(async (_req: Request, res: Response) => {

@@ -11,6 +11,7 @@ const WORK: Partial<Record<Role, SideLink[]>> = {
     { label: 'Attendance', icon: 'calendar-outline', href: '/member/attendance' },
     { label: 'Group classes', icon: 'people-outline', href: '/classes' },
     { label: 'Personal training', icon: 'body-outline', href: '/book-trainer' },
+    { label: 'Daily tracker', icon: 'footsteps-outline', href: '/tracker' },
     { label: 'My progress', icon: 'trending-up-outline', href: '/progress' },
     { label: 'Nutrition', icon: 'nutrition-outline', href: '/nutrition' },
     { label: 'Payments', icon: 'card-outline', href: '/member/payments' },

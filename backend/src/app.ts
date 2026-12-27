@@ -57,6 +57,7 @@ import publicRoutes from './routes/public.routes';
 import supportRoutes from './routes/support.routes';
 import bookingRoutes from './routes/booking.routes';
 import progressRoutes from './routes/progress.routes';
+import trackerRoutes from './routes/tracker.routes';
 import nutritionRoutes from './routes/nutrition.routes';
 import membershipRoutes from './routes/membership.routes';
 import notificationRoutes from './routes/notification.routes';
@@ -342,6 +343,7 @@ app.use('/api/support', ...tenantAlwaysWritable, supportRoutes);
 app.use('/api/bookings', ...tenant, bookingRoutes);
 // A member's own logs, diet plans and saved gyms are theirs, whatever happens to the gym's plan.
 app.use('/api/progress', tenantWriteLimiter, progressRoutes);
+app.use('/api/tracker', tenantWriteLimiter, trackerRoutes);
 app.use('/api/nutrition', tenantWriteLimiter, nutritionRoutes);
 app.use('/api/memberships', ...tenant, membershipRoutes);
 app.use('/api/notifications', ...tenantAlwaysWritable, notificationRoutes);

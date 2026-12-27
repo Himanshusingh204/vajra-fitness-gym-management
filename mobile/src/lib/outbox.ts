@@ -3,7 +3,8 @@ import type { Disk } from './disk';
 
 export type OutboxItem = {
   id: string;
-  kind: 'checkIn' | 'expense';
+  kind: 'checkIn' | 'expense' | 'tracker';
+  method?: 'post' | 'put';
   label: string;
   path: string;
   body: Record<string, unknown>;

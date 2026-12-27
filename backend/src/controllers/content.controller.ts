@@ -141,7 +141,11 @@ const fetchPublicGym = (where: { id: string } | { subdomain: string }) => {
 
 export const getPublicGym = async (req: Request, res: Response) => {
   try {
-    const gym = await fetchPublicGym({ id: req.params.gymId as string });
+    let id: string | undefined = req.params.gymId as string;
+    // Readable address (iron-valley-gym-indore-7b986b86): only the id part counts, so old links survive a rename.
+    const short = /-([0-9a-f]{8})$/.exec(id)?.[1];
+    if (short) id = (await prisma.gym.findFirst({ where: { id: { startsWith: `${short}-` } }, select: { id: true } }))?.id;
+    const gym = id ? await fetchPublicGym({ id }) : null;
     if (!gym) return res.status(404).json({ error: 'Gym not found' });
     res.json(gym);
   } catch {
@@ -168,22 +172,21 @@ const SITEMAP_PAGES = [
   '/subscription',
   '/contact',
   '/help',
-  '/faq',
-  '/tools',
-  '/tools/bmi-calculator',
-  '/tools/calorie-calculator',
-  '/tools/one-rep-max-calculator',
-  '/tools/protein-calculator',
-  '/register',
-  '/register/member',
-  '/register/trainer',
-  '/register/partner',
-  '/login',
+  '/guide',
+  '/download',
+  '/list-your-gym',
   '/terms',
   '/privacy',
   '/refund',
   '/cookies',
+  '/delete-account',
 ];
+
+// Same as gymPath in frontend/src/utils/routes.ts.
+const gymPath = (g: { id: string; name: string; city: string }) => {
+  const words = `${g.name} ${g.city}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
+  return `/gyms/${words ? `${words}-${g.id.slice(0, 8)}` : g.id}`;
+};
 
 const escapeXml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
@@ -193,14 +196,14 @@ export const getSitemap = async (_req: Request, res: Response) => {
     const base = (process.env.PUBLIC_SITE_URL || 'https://vajra-fitness-gym-management.vercel.app').replace(/\/+$/, '');
     const gyms = await prisma.gym.findMany({
       where: { status: 'APPROVED' },
-      select: { id: true, updatedAt: true },
+      select: { id: true, name: true, city: true, updatedAt: true },
       orderBy: { createdAt: 'asc' },
     });
 
     const urls = [
       ...SITEMAP_PAGES.map((path) => `  <url><loc>${escapeXml(base + path)}</loc></url>`),
       ...gyms.map(
-        (g) => `  <url><loc>${escapeXml(`${base}/gyms/${g.id}`)}</loc><lastmod>${g.updatedAt.toISOString()}</lastmod></url>`,
+        (g) => `  <url><loc>${escapeXml(base + gymPath(g))}</loc><lastmod>${g.updatedAt.toISOString()}</lastmod></url>`,
       ),
     ];
     const xml = [

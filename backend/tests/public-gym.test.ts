@@ -83,6 +83,15 @@ describe('Public gym page', () => {
     expect(JSON.stringify(res.body)).not.toContain('27ABCDE1234F1Z5');
   });
 
+  it('opens a gym by its readable address, even after a rename, and never an unapproved one', async () => {
+    const { gym } = await seedAdmin();
+    const short = gym.id.slice(0, 8);
+    expect((await agent.get(`/api/public/gyms/any-old-name-${short}`)).body.id).toBe(gym.id);
+    expect((await agent.get('/api/public/gyms/any-old-name-00000000')).status).toBe(404);
+    const hidden = (await seedAdmin({ approved: false })).gym;
+    expect((await agent.get(`/api/public/gyms/x-${hidden.id.slice(0, 8)}`)).status).toBe(404);
+  });
+
   it('404s for an unapproved or unknown gym and 400s for a bad id', async () => {
     const { gym } = await seedAdmin({ approved: false });
     expect((await agent.get(`/api/public/gyms/${gym.id}`)).status).toBe(404);
@@ -119,12 +128,12 @@ describe('Sitemap', () => {
     expect(xml.trim().endsWith('</urlset>')).toBe(true);
 
     const base = 'https://vajra-fitness-gym-management.vercel.app';
-    for (const path of ['/', '/gyms', '/tools/bmi-calculator', '/register/trainer', '/cookies']) {
+    for (const path of ['/', '/gyms', '/download', '/list-your-gym', '/cookies']) {
       expect(xml).toContain(`<loc>${base}${path}</loc>`);
     }
-    expect(xml).toMatch(new RegExp(`<loc>${base}/gyms/${gym.id}</loc><lastmod>\\d{4}-\\d{2}-\\d{2}T`));
+    expect(xml).toMatch(new RegExp(`<loc>${base}/gyms/[a-z0-9-]+-${gym.id.slice(0, 8)}</loc><lastmod>\\d{4}-\\d{2}-\\d{2}T`));
     expect(xml).not.toContain(hidden.id);
-    expect(xml.match(/<url>/g)).toHaveLength(23);
+    expect(xml.match(/<url>/g)).toHaveLength(16);
   });
 
   it('uses PUBLIC_SITE_URL when set', async () => {

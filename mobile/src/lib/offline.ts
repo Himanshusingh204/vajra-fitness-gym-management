@@ -10,12 +10,14 @@ export const useOutbox = () => useSyncExternalStore(outbox.subscribe, outbox.ite
 export const newId = () =>
   'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
-export const flushOutbox = () => outbox.flush((item) => api.post(item.path, item.body));
+const sendItem = ({ method = 'post', path, body }: Pick<OutboxItem, 'method' | 'path' | 'body'>) => api[method](path, body);
+
+export const flushOutbox = () => outbox.flush(sendItem);
 
 /** Sends a change now, or keeps it for later when the server can't be reached. */
 export async function sendOrKeep(item: Omit<OutboxItem, 'at'>, whenLate: (at: string) => Record<string, unknown>): Promise<'sent' | 'kept'> {
   try {
-    await api.post(item.path, item.body);
+    await sendItem(item);
     return 'sent';
   } catch (err) {
     if (!isUnreachable(err)) throw err;

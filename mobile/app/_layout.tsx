@@ -82,6 +82,7 @@ function Navigator() {
             <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications' }} />
             <Stack.Screen name="classes" options={{ headerShown: true, title: 'Group classes' }} />
             <Stack.Screen name="book-trainer" options={{ headerShown: true, title: 'Personal training' }} />
+            <Stack.Screen name="tracker" options={{ headerShown: true, title: 'Daily tracker' }} />
             <Stack.Screen name="progress" options={{ headerShown: true, title: 'My progress' }} />
             <Stack.Screen name="nutrition" options={{ headerShown: true, title: 'Nutrition' }} />
             <Stack.Screen name="delete-account" options={{ headerShown: true, title: 'Delete account' }} />

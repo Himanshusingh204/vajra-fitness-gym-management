@@ -35,6 +35,7 @@ model User {
   bookingsAsMember  Booking[]       @relation("MemberBookings")
   bookingsAsTrainer Booking[]       @relation("TrainerBookings")
   progressLogs      ProgressLog[]
+  dailyLogs         DailyLog[]
   nutritionPlans    NutritionPlan[] @relation("NutritionOwner")
   dietsAssigned     NutritionPlan[] @relation("NutritionAuthor")
 
@@ -1099,6 +1100,23 @@ model ProgressLog {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// One row per member per calendar day, typed in by the member.
+model DailyLog {
+  id            String   @id @default(uuid())
+  date          DateTime @db.Date
+  steps         Int      @default(0)
+  waterMl       Int      @default(0)
+  sleepMinutes  Int      @default(0)
+  activeMinutes Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
 }
 
 model NutritionPlan {

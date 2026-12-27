@@ -194,6 +194,7 @@ export default function MemberHome() {
           actions={[
             { label: 'Personal training', icon: 'people-outline', href: '/book-trainer' },
             { label: 'Group classes', icon: 'calendar-outline', href: '/classes' },
+            { label: 'Daily tracker', icon: 'footsteps-outline', href: '/tracker' },
             { label: 'My progress', icon: 'trending-up-outline', href: '/progress' },
             { label: 'Nutrition', icon: 'nutrition-outline', href: '/nutrition' },
             { label: 'Payments', icon: 'card-outline', href: '/member/payments' },

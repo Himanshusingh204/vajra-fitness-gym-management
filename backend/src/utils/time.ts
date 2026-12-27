@@ -23,6 +23,9 @@ export const startOfDayIn = (d: Date, timeZone = APP_TIMEZONE) => {
   return new Date(Date.UTC(year, month, day) - offset);
 };
 
+// "2026-12-24", the calendar day `d` falls on in `timeZone`.
+export const dayKeyIn = (d: Date, timeZone = APP_TIMEZONE) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+
 export const endOfDayIn = (d: Date, timeZone = APP_TIMEZONE) =>
   new Date(startOfDayIn(d, timeZone).getTime() + DAY_MS - 1);
 

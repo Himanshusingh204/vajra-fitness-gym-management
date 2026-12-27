@@ -527,6 +527,7 @@ export const deleteAccount = async (req: AuthRequest, res: Response) => {
     prisma.ticketMessage.updateMany({ where: { userId }, data: { userId: null } }),
     prisma.approvalRequest.deleteMany({ where: { requesterId: userId, type: 'ACCOUNT_EMAIL_CHANGE' } }),
     prisma.progressLog.deleteMany({ where: { userId } }),
+    prisma.dailyLog.deleteMany({ where: { userId } }),
     prisma.nutritionPlan.deleteMany({ where: { userId } }),
     prisma.refreshToken.deleteMany({ where: { userId } }),
     prisma.passwordResetToken.deleteMany({ where: { userId } }),

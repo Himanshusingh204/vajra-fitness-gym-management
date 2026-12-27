@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { endOfDayIn, startOfDayIn } from './time';
+import { dayKeyIn, endOfDayIn, startOfDayIn } from './time';
 export { z };
 
 // ---- Indian mobile number validation ----
@@ -121,6 +121,8 @@ const sanitize = (max: number) =>
 // ---- URL param validators (used with validate(schema, ['params'])) ----
 export const idParams = z.object({ id: uuid });
 export const gymIdParams = z.object({ gymId: uuid });
+// A gym's public address: its id, or a readable one ending in the first 8 characters of the id.
+export const publicGymParams = z.object({ gymId: z.union([uuid, z.string().regex(/^[a-z0-9-]{1,120}-[0-9a-f]{8}$/, 'Unknown gym')]) });
 export const memberIdParams = z.object({ memberId: uuid });
 export const classIdParams = z.object({ classId: uuid });
 export const productIdParams = z.object({ id: uuid });
@@ -753,6 +755,18 @@ export const progressSchema = z.object({
   height: z.number().positive().max(300).optional().nullable(),
   bodyFat: z.number().positive().max(100).optional().nullable(),
 });
+
+// ---- Daily tracker ----
+export const dailyLogSchema = z.object({
+  date: bookingDate.refine((s) => s <= dayKeyIn(new Date()), 'Date cannot be in the future'),
+  // Fields left out keep what was saved before.
+  steps: z.number().int().min(0).max(100_000).optional(),
+  waterMl: z.number().int().min(0).max(20_000).optional(),
+  sleepMinutes: z.number().int().min(0).max(1440).optional(),
+  activeMinutes: z.number().int().min(0).max(1440).optional(),
+});
+
+export const trackerQuery = z.object({ days: z.coerce.number().int().min(1).max(90).optional() });
 
 // ---- Nutrition plans ----
 export const nutritionPlanSchema = z.object({
