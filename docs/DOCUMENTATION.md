@@ -305,6 +305,30 @@ KavachFitness follows a **logical multi-tenancy** model within a shared PostgreS
 
 The data layer is managed with **Prisma ORM** against PostgreSQL (`backend/prisma/schema.prisma`). All monetary values are stored using exact precision `Decimal(10, 2)`.
 
+### Entity Relationships (core tables)
+
+```mermaid
+erDiagram
+  User ||--o{ Gym : owns
+  User ||--o{ MemberDetails : "is a member through"
+  User ||--o{ TrainerDetails : "trains through"
+  User ||--o{ DailyLog : "tracks days"
+  User ||--o{ ProgressLog : "weighs in"
+  Gym ||--o{ Branch : has
+  Gym ||--o{ MembershipPlan : sells
+  Gym ||--o{ MemberDetails : enrols
+  Gym ||--o{ GymSubscription : "pays Kavach through"
+  SaaSPlan ||--o{ GymSubscription : defines
+  MemberDetails ||--o{ Membership : holds
+  MembershipPlan ||--o{ Membership : "sold as"
+  MemberDetails ||--o{ Fee : owes
+  MemberDetails ||--o{ Attendance : "checks in"
+  MemberDetails ||--o{ WorkoutSlip : follows
+  GymClass ||--o{ ClassBooking : seats
+  Order ||--o{ LedgerEntry : posts
+  Order ||--o{ Refund : reverses
+```
+
 ### Core User & Roles
 - **`User`**: Central identity with `email` (unique), `password` (Argon2 hash), `phone`, `role`, `isActive`, and `tokenVersion` (for instant token revocation).
 - **Roles**:
@@ -337,6 +361,11 @@ The data layer is managed with **Prisma ORM** against PostgreSQL (`backend/prism
 ### Attendance & Activity Logs
 - **`Attendance`**: Timestamped record (`checkIn`, `checkOut`, `status: PRESENT | ABSENT`, `source: MANUAL | QR | BIOMETRIC`, `gymId`, `memberId`, `staffId`, `branchId`).
 - **Daily Safeguard**: Controller prevents duplicate member check-ins on the same calendar day.
+
+### Daily Tracker
+- **`DailyLog`**: one row per user per day (`steps`, `waterMl`, `sleepMinutes`, `activeMinutes`), typed in by the member. There is no automatic step counting.
+- `GET /api/tracker` returns the last 7 days and `PUT /api/tracker` saves one day. Both only touch the signed-in member's rows. The day is the gym's calendar day (`APP_TIMEZONE`), and a future date is refused.
+- Flow: member taps "+250 ml" → the screen updates at once → `PUT` saves the new total → the list is read again. In the phone and Windows apps a save made offline waits in the outbox and is sent later.
 
 ### Indexes
 

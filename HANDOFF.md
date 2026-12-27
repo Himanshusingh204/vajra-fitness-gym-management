@@ -3,7 +3,70 @@
 Project: Kavach Fitness, a multi-tenant gym management platform for Indian gyms.
 Branch: `staging` (`main` is production). Main reference: [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
-## Start here (next session)
+## Start here: state on 2026-12-24
+
+Everything is built, committed and pushed. `staging` = `aa8bba7`; `main` = `9d59195` (PR #29, same files). **The public site still runs the old version** because the production database has not had its migrations.
+
+### To put the website live
+
+Owner, in the Render dashboard (backend service, Root Directory `backend`):
+
+1. `DATABASE_URL` is the same database as in Vercel. Set `DIRECT_URL` to the unpooled Neon address (live updates need it).
+2. Start command: `npx prisma migrate deploy && npm start`. Deploy `main` or `staging`. The log must say all migrations were applied.
+3. Add `LIVE_URL` = `wss://<service>.onrender.com/api/live` in Render and Vercel.
+
+Then, in this repo:
+
+1. Check `GET https://vajra-fitness-gym-management.vercel.app/api/reviews/gym/7b986b86-82a0-4783-a72a-582951abd8eb`. 200 means the tables exist. **400 means they don't: do not release.** (400 on 2026-12-24.)
+2. Remove `"git": { "deploymentEnabled": { "main": false } }` from `vercel.json`. It holds the production deploy. Push to `staging`, wait for CI/CD, E2E and Security, then fast-forward or merge to `main`.
+3. Check live: `/api/health`, `/api/gym/cities`, `/api/gym?paged=1&limit=12` are 200, `/api/live` returns the address, then sign up, sign in, book a class, open Profit & loss.
+
+Releasing before the migrations breaks sign-in, sign-up and profiles.
+
+### Other things only the owner can do
+
+- Change the Neon password, then update it in Vercel and Render.
+- Android: add GitHub secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` from `C:\Users\Himanshu\kavach-android-key\` and back that folder up. Then tag `mobile-v1.0.1`, check the APK link, and set it as `ANDROID_DOWNLOAD_URL` in `frontend/src/utils/constants.ts`.
+- Move `C:\Users\Himanshu\kavach-live-passwords.txt` to a password manager and delete it.
+- Optional: Razorpay, SMTP and WhatsApp keys, support contact (Admin, Content), final plan prices, domain, code-signing certificate, store accounts.
+
+### Added on 2026-12-27
+
+- Daily tracker (steps, water, sleep, workout) on the website and in the apps. New migration `20261228000000_daily_logs`; the release steps above apply it too.
+- Bulk select on the owner's members list: approve, activate, deactivate, message. No bulk delete on purpose.
+- Each public page is built with its own title, description and link preview (`frontend/src/utils/pageMeta.ts`). All other addresses fall back to `app.html`. Gym pages still share a generic link preview.
+- Gym pages have readable addresses (`/gyms/iron-valley-gym-indore-7b986b86`). Only the last 8 characters matter, so old links and renamed gyms keep working.
+- `/guide` is the user guide with pictures (`frontend/public/guide`, taken from demo data with emails hidden). `/download` has steps for Android, iPhone, Windows, Mac and Linux.
+- Sign-up and password forms show a tick when an entry is accepted.
+- Form labels, contrast and tap targets fixed across the dashboards.
+- Not tested: the tracker on a real phone.
+- Before running ads: replace the two demo gyms on the live site with real ones, and add an ad conversion tag with a cookie choice (the cookie notice says "no tracking").
+
+### Added on 2026-12-24
+
+Offline use in the apps, new app icon, owner tools in the app, search and filters on dashboard lists, profit and loss, supplier orders, sale receipts and refunds, live updates (WebSocket), CDN caching, member panel, Ctrl+K search, attendance by date, sample photos with "Change photo", small animations. How each works: `docs/DOCUMENTATION.md`. New migrations: `20261225000000`, `20261226000000`, `20261227000000`.
+
+### Checks
+
+Before the push: 369 server, 26 browser, 49 app and 4 desktop tests passed; type checks, lint and builds clean. GitHub's three checks passed on `aa8bba7`; those on the merge commit were still running. Windows app 2.2.0 is public (`apps` release); its build was tested locally, the public file was not. Until the site is released its Profit & loss and Supplier orders screens show an error.
+
+Not tested: a real phone, live updates and CDN in production, real Razorpay, SMTP or WhatsApp, a real printer.
+
+### Known limits
+
+- The website keeps the old logo; only the apps have the new icon.
+- Supplier orders are placed on the website; the app can receive and pay them. Sale refunds are website only and always for the whole sale.
+- Salaries entered both in Payroll and as an expense count twice in Profit & loss.
+
+### Rules
+
+Commit and push only when asked, `staging` first, no AI co-author line. Never touch the Neon database from this computer; use local Postgres (`npm run dev:local`). Demo logins are in the older notes below.
+
+---
+
+# Older notes (some of this is out of date)
+
+## Session of 2026-11-06
 
 Rules: never touch the Neon DB in `backend/.env`; use only local Postgres (`vajra_admin:vajra_secure_pass@localhost:5432`, db `vajra_fitness_qa`, tests on `vajra_fitness_test`). Run the API with `npm run dev:local` in `backend/` (port 5000) and the web with `npm run dev -- --port 5173` in `frontend/`. Commit and push only when the user asks, to `staging`, with no Claude co-author line. Check with backend `npx tsc --noEmit`, frontend `npx tsc -b`, `npm run lint`, `npm run build`.
 
