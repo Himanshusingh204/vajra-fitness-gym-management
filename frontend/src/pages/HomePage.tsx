@@ -1,3 +1,4 @@
+import { featureLabel } from '../utils/planFeatures';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../utils/routes';
@@ -275,7 +276,7 @@ const HomePage = () => {
                         
                       </div>
                       <div className="pt-1">
-                        <h4 className="text-xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-1.5">{step.title}</h4>
+                        <h3 className="text-xl font-extrabold text-[var(--color-deepgray)] dark:text-white mb-1.5">{step.title}</h3>
                         <p className="text-[var(--color-muted)] leading-relaxed">{step.desc}</p>
                       </div>
                     </div>
@@ -348,7 +349,7 @@ const HomePage = () => {
                             }`}>
                               <Check className="w-3.5 h-3.5" />
                             </span>
-                            <span className="first-letter:uppercase">{f.replace(/-/g, ' ')}</span>
+                            <span className="first-letter:uppercase">{featureLabel(f)}</span>
                           </li>
                         ))}
                       </ul>
@@ -408,7 +409,7 @@ const HomePage = () => {
                       </div>
                     )}
                     <div>
-                      <h4 className="font-extrabold text-[var(--color-deepgray)] dark:text-white">{t.name}</h4>
+                      <h3 className="font-extrabold text-[var(--color-deepgray)] dark:text-white">{t.name}</h3>
                       <p className="text-sm font-medium text-[var(--color-primary)]">{t.role}</p>
                     </div>
                   </div>

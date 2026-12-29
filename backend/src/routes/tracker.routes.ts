@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { getMyDays, saveMyDay } from '../controllers/tracker.controller';
+import { getMyDays, getMySummary, saveMyDay } from '../controllers/tracker.controller';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { readLimiter } from '../middlewares/rateLimit.middleware';
 import { validate } from '../middlewares/validate.middleware';
@@ -15,6 +15,7 @@ const wrap = (fn: Function) => (req: Request, res: Response, next: NextFunction)
 router.use(readLimiter, authenticate, authorize(['MEMBER']));
 
 router.get('/', validate(trackerQuery, ['query']), wrap(getMyDays));
+router.get('/summary', validate(trackerQuery, ['query']), wrap(getMySummary));
 router.put('/', validate(dailyLogSchema), wrap(saveMyDay));
 
 export default router;

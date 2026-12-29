@@ -1,11 +1,11 @@
 import { prisma } from '../utils/prisma';
 import { createNotification } from '../services/notification.service';
-import { syncExpiredMemberships, EXPIRING_SOON_DAYS, DAY_MS } from '../services/membership.service';
+import { syncExpiredMemberships, endingSoon, EXPIRING_SOON_DAYS, DAY_MS, QUIET_DAYS, quietMember } from '../services/membership.service';
 import { processExpiredSubscriptions } from '../services/subscription.service';
 import { backgroundJobsRun, backgroundJobsErrors } from '../utils/metrics';
 import { sendMembershipExpiryEmail } from '../utils/email';
 import { logger } from '../utils/logger';
-import { formatDay } from '../utils/time';
+import { formatDay, startOfDayIn } from '../utils/time';
 import { purgeFinishedJobs, runJobs } from './queue';
 import { scheduleMoneyJobs } from '../services/payout.service';
 
@@ -206,6 +206,46 @@ export const runSubscriptionDunning = async () => {
   return { dunningReminders: reminders, escalatedToPastDue: escalated };
 };
 
+// ---- Morning summary for owners ----
+
+const SUMMARY_TITLE = 'Your gym today';
+const SUMMARY_FROM_HOUR = 7;
+
+// Once a day, from 7 in the morning: what needs the owner. Nothing to do, nothing sent.
+export const runOwnerSummaries = async (now = new Date()) => {
+  const dayStart = startOfDayIn(now);
+  if (now.getTime() - dayStart.getTime() < SUMMARY_FROM_HOUR * HOUR_MS) return 0;
+
+  const [gyms, sent, requests, overdue, ending, quiet] = await Promise.all([
+    prisma.gym.findMany({ where: { status: 'APPROVED', owner: { isActive: true } }, select: { id: true, name: true, ownerId: true } }),
+    prisma.notification.findMany({ where: { title: { startsWith: SUMMARY_TITLE }, createdAt: { gte: dayStart } }, select: { userId: true, title: true } }),
+    prisma.memberDetails.groupBy({ by: ['gymId'], where: { status: 'PENDING' }, _count: true }),
+    prisma.fee.groupBy({ by: ['gymId'], where: { status: 'OVERDUE' }, _count: true }),
+    prisma.membership.groupBy({ by: ['gymId'], where: endingSoon(now), _count: true }),
+    prisma.memberDetails.groupBy({ by: ['gymId'], where: quietMember(now), _count: true }),
+  ]);
+  const done = new Set(sent.map((n) => `${n.userId} ${n.title}`));
+  const lines: [Map<string, number>, string, string][] = [
+    [new Map(requests.map((r) => [r.gymId, r._count])), 'join request', 'join requests'],
+    [new Map(overdue.map((r) => [r.gymId, r._count])), 'overdue fee', 'overdue fees'],
+    [new Map(ending.map((r) => [r.gymId, r._count])), 'plan ending soon', 'plans ending soon'],
+    [new Map(quiet.map((r) => [r.gymId, r._count])), `member not seen for ${QUIET_DAYS} days`, `members not seen for ${QUIET_DAYS} days`],
+  ];
+
+  let count = 0;
+  for (const gym of gyms) {
+    const title = `${SUMMARY_TITLE}: ${gym.name}`;
+    const parts = lines.flatMap(([byGym, one, many]) => {
+      const n = byGym.get(gym.id) ?? 0;
+      return n ? [`${n} ${n === 1 ? one : many}`] : [];
+    });
+    if (!parts.length || done.has(`${gym.ownerId} ${title}`)) continue;
+    await createNotification({ userId: gym.ownerId, type: 'INFO', title, message: `${parts.join(', ')}.`, link: '/owner' });
+    count += 1;
+  }
+  return count;
+};
+
 const runTracked = async <T>(job: string, fn: () => Promise<T>): Promise<T> => {
   try {
     const result = await fn();
@@ -227,6 +267,7 @@ export const runScheduledJobs = async () => {
     runTracked('paymentReconciliation', runPaymentReconciliation),
     runTracked('subscriptionDunning', runSubscriptionDunning),
     runTracked('jobQueue', runJobs),
+    runTracked('ownerSummaries', () => runOwnerSummaries()),
     runTracked('moneyJobs', scheduleMoneyJobs),
     runTracked('jobCleanup', purgeFinishedJobs),
   ]);

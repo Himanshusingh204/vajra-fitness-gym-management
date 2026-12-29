@@ -1,16 +1,17 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { ChevronDown, Menu, BookOpen, MonitorDown, Settings, X, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Lock, Menu, BookOpen, MonitorDown, Settings, X, type LucideIcon } from 'lucide-react';
 import DashboardSignOut from '../DashboardSignOut';
 import NotificationsBell from '../NotificationsBell';
 import { ThemeSelector } from '../ThemeSelector';
+import MaintenanceGate from '../MaintenanceGate';
 import QuickSearch from './QuickSearch';
 import { useLiveUpdates } from '../../hooks/useLiveUpdates';
 import { useAuthStore } from '../../store/useAuthStore';
 
 // `id` is the section key the page body switches on; it reaches the page
 // through the outlet context. A `hidden` link keeps its page but leaves the menu.
-export type ShellLink = { to: string; id: string; label: string; icon: LucideIcon; badge?: number; hidden?: boolean };
+export type ShellLink = { to: string; id: string; label: string; icon: LucideIcon; badge?: number; hidden?: boolean; /** The gym's plan leaves this page out. 'checking' while the plan loads. */ locked?: 'yes' | 'checking' };
 /** `folded` groups start closed; they hold what people rarely open. */
 export type ShellGroup = { label: string; links: ShellLink[]; folded?: boolean };
 
@@ -26,6 +27,8 @@ type Props = {
   banner?: ReactNode;
   /** Lets the search find this gym's members. */
   searchGymId?: string;
+  /** Shown in place of a page whose link is locked. */
+  lockedPage?: (label: string) => ReactNode;
 };
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -126,7 +129,7 @@ const PageSkeleton = () => (
   </div>
 );
 
-export default function DashboardShell({ title, subtitle, groups, tabBar, switcher, banner, searchGymId }: Props) {
+export default function DashboardShell({ title, subtitle, groups, tabBar, switcher, banner, searchGymId, lockedPage }: Props) {
   useLiveUpdates();
   const { pathname } = useLocation();
   const role = useAuthStore((s) => s.user?.role);
@@ -155,10 +158,11 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
 
   const groupLinks = (group: ShellGroup) => (
     <div className="space-y-0.5">
-      {group.links.filter((l) => !l.hidden).map(({ to, label, icon: Icon, badge }) => (
+      {group.links.filter((l) => !l.hidden).map(({ to, label, icon: Icon, badge, locked }) => (
         <NavLink key={to} to={to} end={to === root} onClick={close} className={linkClass}>
           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{label}</span>
+          {locked === 'yes' && <Lock className="nav-lock ml-auto h-3.5 w-3.5 shrink-0" role="img" aria-label="Not in your plan" />}
           {!!badge && (
             <span key={badge} className="pop-in ml-auto shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">{badge}</span>
           )}
@@ -184,7 +188,7 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
   }, [drawerOpen]);
 
   return (
-    <div className="dash min-h-dvh bg-[var(--color-base)] lg:flex">
+    <div data-role={role} className="dash min-h-dvh bg-[var(--color-base)] lg:flex">
       {drawerOpen && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={close} aria-hidden="true" />}
 
       <aside
@@ -246,7 +250,7 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
           <Link to="/" aria-label="KavachFitness home" className="flex shrink-0 items-center justify-center gap-2 rounded-lg px-1">
             <img src="/logo.svg" alt="" width="32" height="32" className="h-8 w-auto" />
             <span className="hidden text-base font-extrabold tracking-tight text-[var(--color-deepgray)] dark:text-white xl:inline">
-              Kavach<span className="text-[var(--color-primary)]">Fitness</span>
+              Kavach<span className="text-[#800020] dark:text-[#f87171]">Fitness</span>
             </span>
           </Link>
           <nav aria-label="Website" className="hidden items-center md:flex">
@@ -270,7 +274,9 @@ export default function DashboardShell({ title, subtitle, groups, tabBar, switch
           <h1 className="sr-only">{current?.label ?? title}</h1>
           {banner}
           <Suspense fallback={<PageSkeleton />}>
-            <Outlet context={current?.id} />
+            <MaintenanceGate>
+              {current?.locked === 'yes' ? lockedPage?.(current.label) : current?.locked === 'checking' ? <PageSkeleton /> : <Outlet context={current?.id} />}
+            </MaintenanceGate>
           </Suspense>
         </main>
       </div>

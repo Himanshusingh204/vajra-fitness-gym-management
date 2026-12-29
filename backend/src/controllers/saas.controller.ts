@@ -161,8 +161,8 @@ export const getSubscriptions = async (req: AuthRequest, res: Response) => {
         ...(gymId ? { gymId } : {}),
       },
       include: {
-        gym: { select: { id: true, name: true, city: true, ownerId: true } },
-        plan: { select: { id: true, name: true, code: true, monthlyPrice: true } },
+        gym: { select: { id: true, name: true, city: true, ownerId: true, extraFeatures: true } },
+        plan: { select: { id: true, name: true, code: true, monthlyPrice: true, features: true } },
       },
       orderBy: { createdAt: 'desc' },
     });

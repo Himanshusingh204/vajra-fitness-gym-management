@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   Activity, Bell, Building2, CalendarDays, CreditCard, Dumbbell, Footprints, MapPin, Salad, TrendingUp,
-  UserCircle, Users,
-} from 'lucide-react';
+  UserCircle, Users, ChartNoAxesCombined, ClipboardCheck } from 'lucide-react';
 import DashboardShell from '../components/shell/DashboardShell';
 import { getMyGyms } from '../api/member.api';
 import { useAuthStore } from '../store/useAuthStore';
@@ -67,13 +66,14 @@ export default function MemberLayout() {
         { label: 'My gym', links: [
           { to: '/dashboard/membership', id: 'membership', label: 'Membership', icon: Building2, hidden },
           { to: '/dashboard/payments', id: 'fees', label: 'Payments', icon: CreditCard, hidden },
-          { to: '/dashboard/attendance', id: 'attendance', label: 'Attendance', icon: CalendarDays, hidden },
+          { to: '/dashboard/attendance', id: 'attendance', label: 'Attendance', icon: ClipboardCheck, hidden },
           { to: '/dashboard/classes', id: 'classes', label: 'Classes', icon: CalendarDays, hidden },
           { to: '/bookings', id: 'pt', label: 'Personal training', icon: Users, hidden },
         ] },
         { label: 'Training', links: [
           { to: '/dashboard/workouts', id: 'workouts', label: 'Workouts', icon: Dumbbell, hidden },
           { to: '/dashboard/tracker', id: 'tracker', label: 'Daily tracker', icon: Footprints },
+          { to: '/dashboard/analytics', id: 'analytics', label: 'My analytics', icon: ChartNoAxesCombined },
           { to: '/dashboard/progress', id: 'progress', label: 'Progress', icon: TrendingUp },
           { to: '/dashboard/nutrition', id: 'nutrition', label: 'Nutrition', icon: Salad },
         ] },

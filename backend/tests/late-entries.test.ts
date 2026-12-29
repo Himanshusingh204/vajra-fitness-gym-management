@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../src/utils/prisma';
-import { authPost, authToken, seedAdmin, seedMember, seedSubscription } from './helpers';
+import { authPost, authToken, seedAdmin, seedMember } from './helpers';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 const setup = async () => {
   const { user, gym } = await seedAdmin();
-  await seedSubscription(gym.id, 50, 50, 50);
   const { details } = await seedMember(gym.id);
   return { gym, owner: await authToken(user), member: details };
 };

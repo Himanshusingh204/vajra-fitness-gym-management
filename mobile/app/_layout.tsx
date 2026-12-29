@@ -16,6 +16,7 @@ import {
 } from '@expo-google-fonts/outfit';
 import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue';
 import { queryClient } from '@/lib/queryClient';
+import { AppMaintenance } from '@/components/AppMaintenance';
 import { DesktopAlerts } from '@/components/DesktopAlerts';
 import { OfflineBar } from '@/components/OfflineBar';
 import { LiveUpdates } from '@/components/LiveUpdates';
@@ -110,7 +111,9 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <AuthProvider>
-            <Navigator />
+            <AppMaintenance>
+              <Navigator />
+            </AppMaintenance>
           </AuthProvider>
         </ThemeProvider>
       </QueryClientProvider>

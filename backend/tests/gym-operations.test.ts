@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { prisma } from '../src/utils/prisma';
 import { commissionBpsForGym } from '../src/services/commission';
 import { freezeMembership, unfreezeMembership } from '../src/services/membership.service';
+import { PLAN_FEATURES } from '../src/services/entitlements.service';
 import { templateMessage, whatsappNumber } from '../src/utils/whatsapp';
 import { authDelete, authGet, authPost, authPut, authToken, seedAdmin, seedMember, seedSubscription, seedSuperAdmin, seedTrainer } from './helpers';
 
 const DAY = 24 * 60 * 60 * 1000;
-const allFeatures = (planId: string) => prisma.saaSPlan.update({ where: { id: planId }, data: { features: JSON.stringify(['pt-bookings', 'workout-slips']) } });
+const allFeatures = (planId: string) => prisma.saaSPlan.update({ where: { id: planId }, data: { features: JSON.stringify(Object.keys(PLAN_FEATURES)) } });
 
 const setup = async () => {
   const { user, gym } = await seedAdmin();

@@ -4,6 +4,7 @@ import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { readLimiter, userWriteLimiter } from '../middlewares/rateLimit.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { reviewSchema, reviewReplySchema, reviewPageQuery, gymIdParams, idParams } from '../utils/validators';
+import { requireFeature } from '../middlewares/subscription.middleware';
 
 const router = Router();
 router.use(readLimiter);
@@ -18,7 +19,7 @@ router.use(authenticate);
 
 router.get('/gym/:gymId/mine', validate(gymIdParams, ['params']), asyncHandler(getMyReview));
 router.put('/gym/:gymId', authorize(['MEMBER']), userWriteLimiter, validate(gymIdParams, ['params']), validate(reviewSchema), asyncHandler(saveReview));
-router.put('/:id/reply', authorize(['GYM_ADMIN']), userWriteLimiter, validate(idParams, ['params']), validate(reviewReplySchema), asyncHandler(replyToReview));
+router.put('/:id/reply', authorize(['GYM_ADMIN']), requireFeature('reviews'), userWriteLimiter, validate(idParams, ['params']), validate(reviewReplySchema), asyncHandler(replyToReview));
 router.delete('/:id', userWriteLimiter, validate(idParams, ['params']), asyncHandler(deleteReview));
 
 export default router;

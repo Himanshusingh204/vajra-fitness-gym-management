@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity, BarChart3, Building2, CalendarDays, CreditCard, Diamond, FileText, Globe,
-  Landmark, LayoutDashboard, LifeBuoy, MapPinned, MessageSquare, UserCircle, Users,
+  Activity, BarChart3, Building2, CalendarDays, Construction, CreditCard, Diamond, FileText, Globe,
+  Landmark, LayoutDashboard, LifeBuoy, MapPinned, MessageSquare, ScanSearch, UserCircle, Users,
 } from 'lucide-react';
 import DashboardShell from '../components/shell/DashboardShell';
 import { useAuthStore } from '../store/useAuthStore';
@@ -50,6 +50,8 @@ export default function AdminLayout() {
           { to: '/admin/messages', id: 'messages', label: 'Contact messages', icon: MessageSquare },
         ] },
         { label: 'System', folded: true, links: [
+          { to: '/admin/maintenance', id: 'maintenance', label: 'Maintenance', icon: Construction },
+          { to: '/admin/site-health', id: 'site-health', label: 'Site health (SEO)', icon: ScanSearch },
           { to: '/admin/audit', id: 'audit', label: 'Audit log', icon: FileText },
           { to: '/admin/system', id: 'system', label: 'System status', icon: Activity },
           { to: '/admin/account', id: 'account', label: 'Account', icon: UserCircle },

@@ -7,6 +7,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { useListFilter } from '../components/ui/useListFilter';
 import ItemPhoto from '../components/ui/ItemPhoto';
 import PhotoBanner from '../components/ui/PhotoBanner';
+import { dailyPhoto } from '../utils/samplePhoto';
 import SlotPicker from '../components/ui/SlotPicker';
 import { LineChart } from '../components/charts';
 import { CheckInButton, ReferralCard } from './member/SelfService';
@@ -25,6 +26,8 @@ import { CreditCard, Dumbbell, Calendar, ChevronRight, MapPin, Building2, BadgeC
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
 import SavedGyms from './member/SavedGyms';
 import Tracker from './member/Tracker';
+import Analytics from './member/Analytics';
+import TodayStrip from './member/TodayStrip';
 import { NeedsGym, NoGymHome } from './member/NoGym';
 import GymLogo from '../components/GymLogo';
 import StatTile from '../components/ui/StatTile';
@@ -360,7 +363,7 @@ const MemberDashboard = () => {
   };
 
   // Tabs that work without a gym fall through to the normal page below.
-  const worksWithoutGym = ['tracker', 'progress', 'nutrition', 'settings', 'notifications', 'gyms'].includes(activeTab);
+  const worksWithoutGym = ['tracker', 'analytics', 'progress', 'nutrition', 'settings', 'notifications', 'gyms'].includes(activeTab);
   if (profileMissing && !worksWithoutGym) {
     return <div className="p-4 md:p-10">{activeTab === 'overview' ? <NoGymHome name={user?.username} /> : <NeedsGym tab={activeTab} />}</div>;
   }
@@ -392,7 +395,7 @@ const MemberDashboard = () => {
         {activeTab === 'overview' && (
           <div className="max-w-5xl">
             <PhotoBanner
-              photo="/images/auth-member.webp"
+              photo={dailyPhoto(['/images/auth-member.webp', '/images/day-run.webp', '/gym/2.webp', '/images/day-track.webp'])}
               name={user?.username?.split(' ')[0]}
               text={<>Your gym is <b>{profile?.gym?.name}</b></>}
               actions={currentMembership && (
@@ -403,6 +406,7 @@ const MemberDashboard = () => {
             />
 
             {requestNotice}
+            <TodayStrip />
 
             {/* Membership summary */}
             <div className="card p-5 sm:p-7 mb-6 relative overflow-hidden rounded-xl">
@@ -650,6 +654,7 @@ const MemberDashboard = () => {
         )}
 
         {activeTab === 'tracker' && <Tracker />}
+        {activeTab === 'analytics' && <Analytics />}
 
         {/* PROGRESS TAB */}
         {activeTab === 'progress' && (

@@ -14,6 +14,7 @@ export type { SubscriptionInfo, SubscriptionStatus } from '../services/entitleme
 
 export interface SubscriptionRequest extends AuthRequest {
   callerId?: string;
+  callerRole?: string;
   gymId?: string;
   subscription?: SubscriptionInfo | null;
 }
@@ -77,6 +78,7 @@ export const requireValidSubscription = async (req: SubscriptionRequest, res: Re
     const caller = await identifyCaller(req);
     if (!caller) return next();
     req.callerId = caller.userId;
+    req.callerRole = caller.role;
     if (caller.role === 'SUPER_ADMIN') return next();
 
     const gymId = await resolveOwnGymId(caller, req);
@@ -141,4 +143,12 @@ export const requireFeature = (feature: PlanFeature) => (req: SubscriptionReques
     success: false,
     error: { code: 'FEATURE_NOT_ENTITLED', message: `This gym's plan does not include ${PLAN_FEATURES[feature]}.` },
   });
+};
+
+// For a whole group of routes. Members and trainers can still look at what they already have
+// (a payslip, a booked class) after the gym moves to a smaller plan.
+export const requireFeatureArea = (feature: PlanFeature) => {
+  const check = requireFeature(feature);
+  return (req: SubscriptionRequest, res: Response, next: NextFunction) =>
+    req.method === 'GET' && ['MEMBER', 'TRAINER'].includes(req.callerRole ?? '') ? next() : check(req, res, next);
 };

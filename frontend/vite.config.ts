@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
 import * as viteCompression from 'vite-plugin-compression';
 import { PAGE_META } from './src/utils/pageMeta.ts';
+import { CONTENT } from './src/pages/docs/content.ts';
 
 const compression = (viteCompression as unknown as {
   default: (options?: {
@@ -38,6 +39,20 @@ const staticPageHtml = (): Plugin => {
       };
       const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
+      // Search and AI tools that don't run JavaScript read this in place of the app.
+      const plain = (text: string) => escape(text.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1').replaceAll('**', ''));
+      const readable = (path: string, title: string, description: string) => {
+        const article = CONTENT[path.replace('/docs/', '')];
+        const parts = (article?.sections ?? []).map((s) =>
+          `<h2>${plain(s.title)}</h2>${(s.body ?? []).map((p) => `<p>${plain(p)}</p>`).join('')}${s.list ? `<ul>${s.list.map((l) => `<li>${plain(l)}</li>`).join('')}</ul>` : ''}`);
+        const links = Object.entries(PAGE_META).filter(([, p]) => !p.canonical).map(([to, p]) => `<li><a href="${to}">${escape(p.title)}</a></li>`);
+        return `<noscript><h1>${escape(title)}</h1><p>${escape(description)}</p>${parts.join('')}<p>Turn on JavaScript to use Kavach Fitness.</p><ul>${links.join('')}</ul></noscript>`;
+      };
+
+      const llms = readFileSync(`${outDir}/llms.txt`, 'utf8').replaceAll(DEFAULT_SITE_URL, siteUrl).trimEnd();
+      const pages = Object.entries(PAGE_META).filter(([, p]) => !p.canonical).map(([path, p]) => `- [${p.title}](${siteUrl}${path}): ${p.description}`);
+      writeFileSync(`${outDir}/llms.txt`, `${llms}\n\n## Pages\n\n${pages.join('\n')}\n`);
+
       writeFileSync(`${outDir}/app.html`, template.replace(/\s*<link rel="canonical"[^>]*>/, '').replace(/\s*<meta property="og:url"[^>]*>/, ''));
       for (const [path, page] of Object.entries(PAGE_META)) {
         const url = siteUrl + (page.canonical ?? path);
@@ -48,6 +63,7 @@ const staticPageHtml = (): Plugin => {
           html = swap(html, new RegExp(`(<meta ${key} content=")[^"]*(")`), escape(page.description));
         for (const key of ['property="og:title"', 'name="twitter:title"'])
           html = swap(html, new RegExp(`(<meta ${key} content=")[^"]*(")`), escape(page.title));
+        html = html.replace('<div id="root"></div>', (root) => root + readable(path, page.title, page.description));
         if (path === '/') html = html.replace('</title>', `</title>\n    ${HERO_PRELOAD}`);
         const dir = path === '/' ? outDir : outDir + path;
         mkdirSync(dir, { recursive: true });

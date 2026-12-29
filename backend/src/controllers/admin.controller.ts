@@ -7,6 +7,7 @@ import { enqueueJob } from '../jobs/queue';
 import { DEFAULT_COMMISSION_BPS } from '../services/commission';
 import { createNotification } from '../services/notification.service';
 import { decideRequest, ApprovalError, registrationKey } from '../services/approval.service';
+import { clearSubscriptionCache } from '../middlewares/subscription.middleware';
 import { redis, isRedisAvailable } from '../utils/redis';
 import { APP_TIMEZONE, startOfMonthIn, endOfMonthIn } from '../utils/time';
 
@@ -542,6 +543,17 @@ export const deleteUserAccount = async (req: AuthRequest, res: Response) => {
 // ---------------- CMS: FAQs ----------------
 const auditAdmin = (req: AuthRequest, action: string, entity: string, entityId: string) =>
   logAudit({ action, entity, entityId, userId: req.user?.userId ?? null });
+
+// Features switched on for one gym, on top of its plan.
+export const setGymFeatures = async (req: AuthRequest, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
+  const gymId = req.params.gymId as string;
+  const { features } = req.body as { features: string[] };
+  const gym = await prisma.gym.update({ where: { id: gymId }, data: { extraFeatures: features }, select: { id: true, extraFeatures: true } });
+  clearSubscriptionCache(gymId);
+  await logAudit({ action: 'GYM_FEATURES_UPDATED', entity: 'Gym', entityId: gymId, details: JSON.stringify({ features }), userId: req.user?.userId ?? null });
+  res.json(gym);
+};
 
 export const getFaqs = async (_req: Request, res: Response) => {
   try {

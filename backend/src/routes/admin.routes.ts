@@ -16,6 +16,7 @@ import {
   createTestimonial,
   updateTestimonial,
   deleteTestimonial,
+  setGymFeatures,
   getSiteContent,
   createSiteContent,
   updateSiteContent,
@@ -44,6 +45,7 @@ import { listPayouts, setPayoutAccount } from '../services/payout.service';
 import { prisma } from '../utils/prisma';
 import { validate } from '../middlewares/validate.middleware';
 import { userStatusSchema, faqSchema, updateFaqSchema, testimonialSchema, updateTestimonialSchema, siteContentSchema, updateSiteContentSchema, ticketAdminSchema, ticketReplySchema, commissionSchema, gymUpdateSchema, gymIdParams, userIdParams, idParams, faqIdParams, testimonialIdParams } from '../utils/validators';
+import { PLAN_FEATURES, type PlanFeature } from '../services/entitlements.service';
 
 const router = Router();
 
@@ -58,6 +60,8 @@ router.get('/gyms', asyncHandler(getGyms));
 router.put('/gyms/:gymId/approve', validate(gymIdParams, ['params']), asyncHandler(approveGym));
 router.put('/gyms/:gymId/suspend', validate(gymIdParams, ['params']), asyncHandler(suspendGym));
 router.put('/gyms/:gymId', validate(gymIdParams, ['params']), validate(gymUpdateSchema), asyncHandler(updateGymProfile));
+const gymFeaturesSchema = z.object({ features: z.array(z.enum(Object.keys(PLAN_FEATURES) as [PlanFeature, ...PlanFeature[]])).max(50) });
+router.put('/gyms/:gymId/features', validate(gymIdParams, ['params']), validate(gymFeaturesSchema), asyncHandler(setGymFeatures));
 router.delete('/gyms/:gymId', validate(gymIdParams, ['params']), asyncHandler(deleteGym));
 const decisionSchema = z
   .object({

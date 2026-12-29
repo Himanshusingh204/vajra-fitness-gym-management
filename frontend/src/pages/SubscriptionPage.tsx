@@ -1,3 +1,4 @@
+import { featureLabel } from '../utils/planFeatures';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ROUTES } from '../utils/routes';
@@ -264,7 +265,7 @@ const SubscriptionPage = () => {
                         <ul className="space-y-2.5">
                           {features.map((f) => (
                             <li key={f} className={`flex items-start gap-2.5 text-sm ${highlight ? 'text-white/85' : 'text-[var(--color-charcoal)] dark:text-gray-300'}`}>
-                              <Check className="w-4 h-4 mt-0.5 shrink-0" /> <span className="first-letter:uppercase">{f.replace(/-/g, ' ')}</span>
+                              <Check className="w-4 h-4 mt-0.5 shrink-0" /> <span className="first-letter:uppercase">{featureLabel(f)}</span>
                             </li>
                           ))}
                           {plan.maxMembers && (

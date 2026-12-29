@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { formatDay } from '../utils/time';
 import { createNotification, notifyGymOwner } from './notification.service';
@@ -5,6 +6,18 @@ import { createNotification, notifyGymOwner } from './notification.service';
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const EXPIRING_SOON_DAYS = 7;
+export const QUIET_DAYS = 10;
+
+export const endingSoon = (now = new Date()): Prisma.MembershipWhereInput => ({
+  status: 'ACTIVE',
+  endDate: { gte: now, lte: new Date(now.getTime() + EXPIRING_SOON_DAYS * DAY_MS) },
+});
+
+// Active members who joined a while ago and have not come in since.
+export const quietMember = (now = new Date()): Prisma.MemberDetailsWhereInput => {
+  const since = new Date(now.getTime() - QUIET_DAYS * DAY_MS);
+  return { status: 'ACTIVE', joiningDate: { lt: since }, attendances: { none: { checkIn: { gte: since } } } };
+};
 
 // Marks ACTIVE memberships whose end date has passed as EXPIRED.
 export const syncExpiredMemberships = async () => {

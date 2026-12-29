@@ -10,18 +10,6 @@
 - No default member/staff passwords are used; accounts are activated via one-time secure links.
 - Payments support cash, UPI, card, bank transfer, and other manual methods, with PDF receipts.
 
-## Pages
-
-- Home: https://vajra-fitness-gym-management.vercel.app/
-- Find a Gym: https://vajra-fitness-gym-management.vercel.app/gyms
-- Membership: https://vajra-fitness-gym-management.vercel.app/membership
-- About: https://vajra-fitness-gym-management.vercel.app/about
-- Contact: https://vajra-fitness-gym-management.vercel.app/contact
-- Help Center: https://vajra-fitness-gym-management.vercel.app/help
-- Terms & Conditions: https://vajra-fitness-gym-management.vercel.app/terms
-- Privacy Policy: https://vajra-fitness-gym-management.vercel.app/privacy
-- Refund Policy: https://vajra-fitness-gym-management.vercel.app/refund
-
 ## Legal
 
 - Proprietary / Commercial use only.

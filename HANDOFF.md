@@ -30,6 +30,15 @@ Releasing before the migrations breaks sign-in, sign-up and profiles.
 - Move `C:\Users\Himanshu\kavach-live-passwords.txt` to a password manager and delete it.
 - Optional: Razorpay, SMTP and WhatsApp keys, support contact (Admin, Content), final plan prices, domain, code-signing certificate, store accounts.
 
+### Added on 2026-12-29
+
+- Paid features per plan plus extras per gym, a hidden Basic plan, page maintenance, site health, member analytics on web and apps, a morning summary for owners, a new dropdown list, one accent colour per dashboard. How to use them: "Selling Features, Maintenance and Site Health" in `docs/DOCUMENTATION.md`.
+- Checked on the finished build: 380 server, 51 app and 35 browser tests passed (two server tests needed a re-run after an outdated setup and a timeout). Every page was opened as every role on demo data, owner and member pages also at phone width, without errors. All migrations ran on an empty local database.
+- Not checked: the new app screens on a real phone or in the Windows app, and the live site.
+- Local databases `vajra_fitness_preview`, `vajra_fitness_migrate` and `vajra_fitness_test_s1` to `_s4` were made for these checks and can be dropped.
+- New migration `20261229000000_gym_features`. The release steps above apply it too.
+- The Windows app and the Android APK need a new build to include the app changes.
+
 ### Added on 2026-12-27
 
 - Daily tracker (steps, water, sleep, workout) on the website and in the apps. New migration `20261228000000_daily_logs`; the release steps above apply it too.

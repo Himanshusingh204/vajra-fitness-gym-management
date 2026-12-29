@@ -40,7 +40,9 @@ document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][media="print"]')
 // Restore an existing httpOnly refresh-token session on startup (no token is
 // persisted in localStorage, so a refresh cookie is the only thing that can
 // restore a session). Fire-and-forget: bootstrapped flips true after the call.
-useAuthStore.getState().bootstrap();
+// Inside the admin's site check (a hidden frame) the page shows as a visitor sees it.
+if (window.self === window.top) useAuthStore.getState().bootstrap();
+else useAuthStore.setState({ bootstrapped: true });
 
 // Collect Core Web Vitals after the page settles (opt-in via env var).
 window.addEventListener('load', () => {

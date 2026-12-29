@@ -279,7 +279,7 @@ KavachFitness follows a **logical multi-tenancy** model within a shared PostgreS
 2. **Server-Side Identification**: The caller's tenant (`gymId`) is determined exclusively by server-side authentication (`req.user.userId`). Client-provided `gymId` headers or parameters are validated against authenticated ownership or staff records before any query executes.
 3. **Database Scoping**: All tenant-scoped entities (`MemberDetails`, `StaffDetails`, `TrainerDetails`, `Fee`, `Attendance`, `Membership`, `GymClass`, `Product`, `Expense`) carry a foreign key `gymId` with composite indexes for rapid, partitioned lookups.
 4. **Subscription Isolation**: Unpaid or expired gyms are restricted to read-only access via server-side subscription middleware.
-5. **Plan Features**: `PLAN_FEATURES` in `entitlements.service.ts` lists what a plan must name before its gyms can use it: `pt-bookings`, `workout-slips` and `advanced-reports`. Routes check this with `requireFeature`, which answers 403 `FEATURE_NOT_ENTITLED`. Everything else comes with every plan. Super Admins set features, prices and limits under Subscriptions. Old bookings and slips stay visible after a downgrade.
+5. **Plan Features**: `PLAN_FEATURES` in `entitlements.service.ts` lists what a plan must name before its gyms can use it: `pt-bookings`, `workout-slips`, `advanced-reports`, `classes`, `reminders`, `profit-loss`, `expenses`, `payroll`, `inventory`, `equipment`, `reviews` and `referrals`. `Gym.extraFeatures` opens single features for one gym on top of its plan. Routes check this with `requireFeature`, which answers 403 `FEATURE_NOT_ENTITLED`. Everything else comes with every plan. Super Admins set features, prices and limits under Subscriptions. Old bookings and slips stay visible after a downgrade.
 
 ### Request Execution Pipeline
 
@@ -681,6 +681,14 @@ Test commands: `npm test` in `backend` runs the Vitest suite and takes about 10 
 
 ### Site Settings an Admin Can Change
 Under Content (CMS), Site Content: announcement bar, home page headline and intro, support email, phone, WhatsApp and hours. Pages read them with `useSiteContent()` and `useSupport()` (`frontend/src/hooks/useSiteContent.ts`) and leave out anything not set. The commission rate is under Marketplace finance.
+
+### Selling Features, Maintenance and Site Health
+- **A new client on fewer features**: Admin → SaaS & subscriptions. The migration adds a hidden `Basic` plan (members, attendance, fees, enquiries, notices, staff, reports) with no price. Set its price, activate it, then use Assign Plan to Gym. New sign-ups still start with a 14-day Professional trial, which opens everything.
+- **The client pays for more**: move them to a bigger plan, or open "Extra features" in their row and tick single tools (`PUT /api/admin/gyms/:gymId/features`). Billing for extras is by hand. Locked pages show a lock on the web and in the apps, the API answers `403 FEATURE_NOT_ENTITLED`, and no data is deleted. Members and trainers can still read what they already have.
+- **Maintenance**: Admin → Maintenance. One switch per page, for the whole website, and for the phone and desktop apps, with an optional message. Switches are `SiteContent` rows with section `MAINTENANCE`; the page list is `frontend/src/utils/maintenance.ts`. Sign-in pages and the admin console always stay open. It hides pages, it does not stop the API.
+- **Site health**: Admin → Site health opens every page in `PAGE_META` in a hidden frame and checks SEO, basic accessibility and AI search. That needs `X-Frame-Options: SAMEORIGIN` and `frame-ancestors 'self'`. It does not replace `npm run audit:a11y`.
+- **AI search (GEO)**: the build writes each page's text into a `<noscript>` block and the page list into `llms.txt` (`frontend/vite.config.ts`).
+- **Automatic work**: owners get one summary notification each morning (`runOwnerSummaries`). `GET /api/tracker/summary?days=` works out member analytics for the web and the apps.
 
 ### Account Security
 - Two-step sign in for the platform admin (`/api/auth/2fa`): authenticator codes (RFC 6238), each accepted once, plus 8 one-time recovery codes. The secret is encrypted with a key made from `JWT_SECRET`, so changing `JWT_SECRET` stops the codes; sign in with a recovery code and set it up again.

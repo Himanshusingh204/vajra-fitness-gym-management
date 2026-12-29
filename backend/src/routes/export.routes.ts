@@ -4,6 +4,8 @@ import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { readLimiter } from '../middlewares/rateLimit.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { gymIdParams } from '../utils/validators';
+import { requireFeature } from '../middlewares/subscription.middleware';
+import type { PlanFeature } from '../services/entitlements.service';
 
 const router = Router();
 router.use(readLimiter);
@@ -30,8 +32,11 @@ const gymReports = {
   stock: reports.exportStock,
   equipment: reports.exportEquipment,
 };
+// Reports about something the plan may leave out.
+const REPORT_FEATURE: Record<string, PlanFeature> = { expenses: 'expenses', payroll: 'payroll', sales: 'inventory', stock: 'inventory', equipment: 'equipment' };
 for (const [name, handler] of Object.entries(gymReports)) {
-  router.get([`/gym/:gymId/${name}.csv`, `/gym/:gymId/${name}.pdf`], ...owner, asyncHandler(handler));
+  const feature = REPORT_FEATURE[name];
+  router.get([`/gym/:gymId/${name}.csv`, `/gym/:gymId/${name}.pdf`], ...owner, ...(feature ? [requireFeature(feature)] : []), asyncHandler(handler));
 }
 
 router.get(['/users.csv', '/users.pdf'], authorize(['SUPER_ADMIN']), asyncHandler(reports.exportUsers));

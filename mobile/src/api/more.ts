@@ -58,11 +58,20 @@ export const addProgress = (body: { weight: number; height?: number; bodyFat?: n
 
 export type TrackerDay = { date: string; steps: number; waterMl: number; sleepMinutes: number; activeMinutes: number };
 export const getMyDays = () => api.get<{ days: TrackerDay[] }>('/tracker');
+export type TrackerSummary = {
+  days: number;
+  daysLogged: number;
+  streak: number;
+  visits: number;
+  metrics: Record<Exclude<keyof TrackerDay, 'date'>, { goal: number; average: number; best: number; goalDays: number; previousAverage: number }>;
+};
+export const getMySummary = (days: number) => api.get<TrackerSummary>('/tracker/summary', { days: String(days) });
 
 export type NutritionPlan = { id: string; title: string; calories?: number | null; meals: string; assignedBy?: { username: string } | null };
 export const getNutrition = () => api.get<NutritionPlan[]>('/nutrition');
 
 // Gym owner
+export const getMyPlan = () => api.get<{ hasSubscription: boolean; features: string[] }>('/saas/my-subscription');
 export type ReminderAudience = 'ALL' | 'EXPIRING' | 'FEES_DUE';
 export type Reminder = {
   id: string;

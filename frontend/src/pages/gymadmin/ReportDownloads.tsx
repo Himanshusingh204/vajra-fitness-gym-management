@@ -21,7 +21,10 @@ const CURRENT = [
 
 type Report = readonly [kind: string, title: string, hint: string];
 
-export default function ReportDownloads({ gymId }: { gymId: string }) {
+// Reports about something the gym's plan may leave out.
+const NEEDS: Record<string, string> = { expenses: 'expenses', payroll: 'payroll', sales: 'inventory', stock: 'inventory', equipment: 'equipment' };
+
+export default function ReportDownloads({ gymId, hasFeature }: { gymId: string; hasFeature: (feature: string) => boolean }) {
   const today = new Date();
   const [from, setFrom] = useState(localDateString(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [to, setTo] = useState(localDateString(today));
@@ -29,7 +32,7 @@ export default function ReportDownloads({ gymId }: { gymId: string }) {
 
   const list = (reports: readonly Report[], query = '') => (
     <ul className="divide-y divide-[var(--color-border)]">
-      {reports.map(([kind, title, hint]) => (
+      {reports.filter(([kind]) => !NEEDS[kind] || hasFeature(NEEDS[kind])).map(([kind, title, hint]) => (
         <li key={kind} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div>
             <p className="font-semibold dark:text-white">{title}</p>

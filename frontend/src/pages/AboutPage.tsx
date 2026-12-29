@@ -248,7 +248,7 @@ const AboutPage = () => {
                 ].map((p) => (
                   <div key={p.label} className="card-hover p-5!">
                     <p.icon className="w-6 h-6 text-[var(--color-primary)] mb-3" />
-                    <h4 className="font-bold text-sm">{p.label}</h4>
+                    <h3 className="font-bold text-sm">{p.label}</h3>
                     <p className="text-xs text-[var(--color-muted)] mt-1">{p.text}</p>
                   </div>
                 ))}

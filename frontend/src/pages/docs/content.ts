@@ -61,10 +61,11 @@ export const CONTENT: Record<string, Doc> = {
     ],
   },
   'daily-tracker': {
-    facts: [['Tracks', 'Steps, water, sleep, workout'], ['How', 'You type it in'], ['Shows', 'Last 7 days'], ['Who can see it', 'Only you']],
+    facts: [['Tracks', 'Steps, water, sleep, workout'], ['How', 'You type it in'], ['Shows', '7, 30 or 90 days'], ['Who can see it', 'Only you']],
     related: ['classes-and-training', 'your-data', 'apps-and-offline'],
     sections: [
       { title: 'Using the tracker', body: ['Open Daily tracker on your dashboard. Tap a quick button such as + 250 ml, or type a total and save it. Each bar fills as you get closer to the goal.', 'Kavach does not count steps by itself. Copy the number from your phone or watch.'], image: 'tracker', alt: 'Daily tracker on a phone' },
+      { title: 'My analytics', body: ['**My analytics** works out your averages, best day, goal days, streak and gym visits for the last 7, 30 or 90 days, and compares them with the days before. The website and the apps show the same numbers.'] },
       { title: 'The goals', list: ['8,000 steps', '2,500 ml of water', '8 hours of sleep', '30 minutes of exercise'], body: ['The goals are the same for everyone and are a simple guide, not medical advice.'] },
       { title: 'Body progress', body: ['Progress is a separate page for weight, height and body fat. Add an entry every week or two and the chart shows the change. Your trainer can use it to adjust your plan.'] },
     ],
@@ -113,6 +114,7 @@ export const CONTENT: Record<string, Doc> = {
     related: ['listing-a-gym', 'fees-and-reports'],
     sections: [
       { title: 'Trial and plans', body: ['A new gym starts with a free trial. After that you choose a plan. Plans differ in how many members, trainers, staff and branches you can add, and in which tools are included. Current prices are on the [[/subscription|subscription page]] and include GST.'] },
+      { title: 'Tools with a lock', body: ['A lock next to a page in your dashboard means your plan does not include it. Choose a bigger plan, or ask us to add that one tool to your gym. Anything you saved there before is kept.'] },
       { title: 'Renewing', body: ['You can see the end date on your dashboard. After it passes there is a short **grace period** to renew before features lock.'] },
       { title: 'If a plan ends', body: ['Your records are not deleted. You can still edit your gym profile and answer enquiries, and everything opens again when you renew. Your members can still use their own progress and nutrition pages.'] },
       { title: 'Cancelling', body: ['You can cancel at any time. The plan runs until the end of the period you paid for. See the [[/refund|refund policy]].'] },

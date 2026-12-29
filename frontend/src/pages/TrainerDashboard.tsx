@@ -18,6 +18,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { useListFilter } from '../components/ui/useListFilter';
 import Avatar from '../components/ui/Avatar';
 import PhotoBanner from '../components/ui/PhotoBanner';
+import { dailyPhoto } from '../utils/samplePhoto';
 import StatTile from '../components/ui/StatTile';
 import { Calendar, Users, Clock, CheckCircle, XCircle, Plus, Download, Wallet, CalendarDays } from 'lucide-react';
 import { downloadFile } from '../services/api';
@@ -143,7 +144,7 @@ const TrainerDashboard = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
         {activeTab === 'overview' && (
           <PhotoBanner
-            photo="/images/auth-trainer.webp"
+            photo={dailyPhoto(['/images/auth-trainer.webp', '/images/day-bench.webp', '/gym/1.webp', '/images/day-watch.webp'])}
             name={user?.username?.split(' ')[0]}
             text={pendingRequests > 0
               ? `${pendingRequests} session ${pendingRequests === 1 ? 'request is' : 'requests are'} waiting for you.`

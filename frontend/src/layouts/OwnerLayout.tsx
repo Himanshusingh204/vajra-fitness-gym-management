@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  Banknote, BarChart3, Bell, BellRing, Building2, Calendar, CalendarDays, ClipboardCheck, ClipboardList,
-  CreditCard, Diamond, Dumbbell, Gift, HandCoins, LifeBuoy, Megaphone, Package, PieChart, Scale, Settings,
-  Shield, Sparkles, Star, Store, UserCircle, UserCog, Users, Wallet, Wrench,
+  Banknote, BarChart3, Bell, BellRing, Building2, CalendarCheck, CalendarDays, ClipboardCheck, ClipboardList,
+  CreditCard, Diamond, Dumbbell, Gift, HandCoins, IdCard, LifeBuoy, Medal, Megaphone, Package, PieChart, Scale, Settings,
+  Sparkles, Star, Store, UserCircle, UserCog, Users, Wallet, Wrench,
 } from 'lucide-react';
-import DashboardShell from '../components/shell/DashboardShell';
+import DashboardShell, { type ShellGroup } from '../components/shell/DashboardShell';
+import PlanLock from '../components/PlanLock';
 import ShellBanner from '../components/shell/ShellBanner';
 import { getMyGymSubscription } from '../api/saas.api';
 import { useAuthStore } from '../store/useAuthStore';
 import api from '../services/api';
+import { PAGE_FEATURE } from '../utils/planFeatures';
 
 export default function OwnerLayout() {
   const email = useAuthStore((s) => s.user?.email);
@@ -24,7 +26,15 @@ export default function OwnerLayout() {
     enabled: !!branch?.id,
     refetchInterval: 30000,
   });
-  const { data: subscription } = useQuery({ queryKey: ['my-gym-subscription'], queryFn: getMyGymSubscription });
+  const { data: subscription, isError: planError } = useQuery({ queryKey: ['my-gym-subscription'], queryFn: getMyGymSubscription });
+
+  // Without any plan the console is view only and nothing is locked, same as the server.
+  const lockOf = (id: string) => {
+    const feature = PAGE_FEATURE[id];
+    if (!feature || planError) return undefined;
+    if (!subscription) return 'checking';
+    return subscription.hasSubscription && !subscription.features.includes(feature) ? 'yes' : undefined;
+  };
 
   const banner =
     branch?.status === 'DRAFT' ? (
@@ -46,14 +56,15 @@ export default function OwnerLayout() {
       title={isLoading ? 'Loading…' : branch?.name || 'Gym console'}
       subtitle={email}
       tabBar={['/owner', '/owner/members', '/owner/bookings', '/owner/attendance']}
-      groups={[
+      lockedPage={(label) => <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6"><PlanLock feature={label.toLowerCase()} note="Upgrade to unlock it. Anything you saved here before is kept." /></div>}
+      groups={([
         { label: 'Daily', links: [
           { to: '/owner', id: 'overview', label: 'Overview', icon: Building2 },
           { to: '/owner/members', id: 'members', label: 'Members', icon: Users, badge: stats?.pendingMembers },
           { to: '/owner/attendance', id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
           { to: '/owner/fees', id: 'fees', label: 'Fees', icon: CreditCard },
           { to: '/owner/classes', id: 'classes', label: 'Classes & schedule', icon: CalendarDays },
-          { to: '/owner/bookings', id: 'bookings', label: 'Bookings', icon: Calendar },
+          { to: '/owner/bookings', id: 'bookings', label: 'Bookings', icon: CalendarCheck },
           { to: '/owner/enquiries', id: 'enquiries', label: 'Enquiries', icon: ClipboardList },
           { to: '/owner/reminders', id: 'reminders', label: 'Reminders', icon: BellRing },
           // Opened from the bell in the top bar.
@@ -63,14 +74,14 @@ export default function OwnerLayout() {
           ...(branch && branch.status !== 'APPROVED' ? [{ to: '/partner/application', id: 'application', label: 'Gym application', icon: ClipboardCheck }] : []),
           { to: '/owner/profile', id: 'profile', label: 'Gym profile', icon: Store },
           { to: '/owner/plans', id: 'plans', label: 'Plans & pricing', icon: Diamond },
-          { to: '/owner/trainers', id: 'trainers', label: 'Trainers', icon: Shield },
+          { to: '/owner/trainers', id: 'trainers', label: 'Trainers', icon: Medal },
           { to: '/owner/staff', id: 'staff', label: 'Staff', icon: UserCog },
         ] },
         { label: 'Reports & money', folded: true, links: [
           { to: '/owner/business', id: 'business', label: 'Profit & loss', icon: Scale },
           { to: '/owner/analytics', id: 'analytics', label: 'Analytics', icon: PieChart },
           { to: '/owner/reports', id: 'reports', label: 'Reports', icon: BarChart3 },
-          { to: '/owner/memberships', id: 'memberships', label: 'Memberships', icon: ClipboardCheck },
+          { to: '/owner/memberships', id: 'memberships', label: 'Memberships', icon: IdCard },
           { to: '/owner/earnings', id: 'earnings', label: 'Earnings', icon: HandCoins },
           { to: '/owner/expenses', id: 'expenses', label: 'Expenses', icon: Wallet },
           { to: '/owner/payroll', id: 'payroll', label: 'Payroll', icon: Banknote },
@@ -89,7 +100,7 @@ export default function OwnerLayout() {
           { to: '/owner/account', id: 'account', label: 'Account', icon: UserCircle },
           { to: '/owner/support', id: 'support', label: 'Support', icon: LifeBuoy },
         ] },
-      ]}
+      ] satisfies ShellGroup[] as ShellGroup[]).map((g) => ({ ...g, links: g.links.map((l) => ({ ...l, locked: lockOf(l.id) })) }))}
     />
   );
 }

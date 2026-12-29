@@ -80,7 +80,7 @@ const findCurrentSubscription = (gymId: string) =>
   prisma.gymSubscription.findFirst({
     where: { gymId, status: { notIn: IGNORED_STATUSES } },
     orderBy: { createdAt: 'desc' },
-    include: { plan: true },
+    include: { plan: true, gym: { select: { extraFeatures: true } } },
   });
 
 // Uncached. The subscription middleware caches this per gym.
@@ -100,7 +100,7 @@ export const loadSubscriptionInfo = async (gymId: string): Promise<SubscriptionI
     planId: sub.plan.id,
     planCode: sub.plan.code,
     planName: sub.plan.name,
-    features: parseFeatures(sub.plan.features),
+    features: [...new Set([...parseFeatures(sub.plan.features), ...sub.gym.extraFeatures])],
     maxMembers: sub.plan.maxMembers,
     maxTrainers: sub.plan.maxTrainers,
     maxStaff: sub.plan.maxStaff,
@@ -116,10 +116,20 @@ export const loadSubscriptionInfo = async (gymId: string): Promise<SubscriptionI
 };
 
 // Features a plan has to list before a gym can use them. Everything else comes with every plan.
+// Keep the codes the same as frontend/src/utils/planFeatures.ts and mobile/src/lib/planFeatures.ts.
 export const PLAN_FEATURES = {
   'pt-bookings': 'personal training bookings',
   'workout-slips': 'workout slips',
   'advanced-reports': 'analytics',
+  classes: 'group classes',
+  reminders: 'reminders',
+  'profit-loss': 'profit and loss',
+  expenses: 'expenses',
+  payroll: 'payroll',
+  inventory: 'inventory and sales',
+  equipment: 'equipment',
+  reviews: 'replying to reviews',
+  referrals: 'referrals',
 } as const;
 export type PlanFeature = keyof typeof PLAN_FEATURES;
 

@@ -118,6 +118,9 @@ model Gym {
   openingHours String?
   galleryUrls  String[] @default([])
 
+  // Plan features switched on for this gym alone, on top of its plan (PLAN_FEATURES).
+  extraFeatures String[] @default([])
+
   ownerId         String
   owner           User                  @relation("GymOwner", fields: [ownerId], references: [id])
   membershipPlans MembershipPlan[]

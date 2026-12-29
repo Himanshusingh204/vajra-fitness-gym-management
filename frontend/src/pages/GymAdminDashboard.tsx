@@ -42,6 +42,7 @@ import Avatar from '../components/ui/Avatar';
 import ItemPhoto, { PhotoField } from '../components/ui/ItemPhoto';
 import MemberPanel from './gymadmin/MemberPanel';
 import PhotoBanner from '../components/ui/PhotoBanner';
+import { dailyPhoto } from '../utils/samplePhoto';
 import BusinessTab from './gymadmin/BusinessTab';
 import WhatsAppLink from '../components/WhatsAppLink';
 import { checkOut } from '../api/staff.api';
@@ -59,7 +60,7 @@ type Member = { id: string; status: string; joiningDate: string; user: { id: str
 type WorkoutSlip = { id: string; title: string | null; exercises: string; assignedDate: string; validUntil: string | null; member: { id: string; user: { username: string; email: string } }; trainer: { id: string; user: { username: string } } | null };
 type StaffEntry = { id: string; role: string; specialization: string | null; salary?: number | null; hourlyRate?: number | null; joiningDate: string; user: { id: string; username: string; email: string; phone: string | null }; branch?: { id: string; name: string } | null };
 type AttendanceRecord = { id: string; checkIn: string; checkOut: string | null; status: string; member: { user: { username: string } } | null; staff: { user: { username: string } } | null };
-type GymStats = { totalMembers: number; activeMembers: number; pendingMembers: number; trainers: number; staff: number; totalRevenue: number; revenueThisMonth: number; pendingFees: number; attendanceToday: number; plans: number; notices: number };
+type GymStats = { totalMembers: number; activeMembers: number; pendingMembers: number; trainers: number; staff: number; totalRevenue: number; revenueThisMonth: number; pendingFees: number; attendanceToday: number; plans: number; notices: number; plansEndingSoon: number; quietMembers: number };
 
 const EQUIPMENT_CONDITION: Record<string, string> = { OPERATIONAL: 'Working', MAINTENANCE: 'Being serviced', DAMAGED: 'Damaged', RETIRED: 'Retired' };
 
@@ -679,7 +680,7 @@ const GymAdminDashboard = () => {
         {activeTab === 'overview' && (
           <div className="space-y-6">
             <PhotoBanner
-              photo={branch?.imageUrl || '/images/auth-owner.webp'}
+              photo={branch?.imageUrl || dailyPhoto(['/images/auth-owner.webp', '/images/day-studio.webp', '/images/day-reception.webp', '/gym/hero.webp'])}
               text={stats?.attendanceToday ? `${stats.attendanceToday} ${stats.attendanceToday === 1 ? 'person has' : 'people have'} come to ${branch?.name} today.` : `Nobody has checked in at ${branch?.name ?? 'your gym'} yet today.`}
               changeTo="/owner/profile"
               actions={
@@ -723,6 +724,8 @@ const GymAdminDashboard = () => {
                     { to: '/owner/members', label: 'Join requests', count: stats?.pendingMembers ?? 0 },
                     { to: '/owner/bookings', label: 'Sessions to confirm', count: bookings.filter((b: any) => b.status === 'PENDING').length },
                     { to: '/owner/fees', label: 'Unpaid fees', count: stats?.pendingFees ?? 0 },
+                    { to: '/owner/memberships', label: 'Plans ending this week', count: stats?.plansEndingSoon ?? 0 },
+                    { to: '/owner/attendance', label: 'Members not seen for 10 days', count: stats?.quietMembers ?? 0 },
                     { to: '/owner/enquiries', label: 'Open enquiries', count: enquiries.filter((e: any) => !['CONVERTED', 'LOST', 'CLOSED'].includes(e.status)).length },
                   ].map(({ to, label, count }) => (
                     <li key={to}>
@@ -734,7 +737,7 @@ const GymAdminDashboard = () => {
                   ))}
                 </ul>
                 <p className="mt-3 border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-muted)]">
-                  {stats?.trainers ?? 0} trainers, {stats?.staff ?? 0} staff and {stats?.plans ?? 0} plans at your gym
+                  {stats?.trainers ?? 0} trainers, {stats?.staff ?? 0} staff and {stats?.plans ?? 0} plans at your gym. This list updates by itself, and a summary reaches your alerts every morning. Members get expiry and fee reminders automatically.
                 </p>
               </section>
             </div>
@@ -775,7 +778,6 @@ const GymAdminDashboard = () => {
         )}
 
         {/* Analytics */}
-        {activeTab === 'analytics' && !!subscription && !hasFeature('advanced-reports') && <PlanLock feature="analytics" note="Fee totals and every report download are still under Reports." />}
         {activeTab === 'analytics' && hasFeature('advanced-reports') && (
           <div className="space-y-8">
             {analyticsLoading ? (
@@ -2812,7 +2814,7 @@ const GymAdminDashboard = () => {
                 </div>
               )}
             </div>
-            {branch?.id && <ReportDownloads gymId={branch.id} />}
+            {branch?.id && <ReportDownloads gymId={branch.id} hasFeature={hasFeature} />}
             {branch?.id && <AccountingExport gymId={branch.id} />}
           </div>
         )}

@@ -15,7 +15,7 @@ const asyncHandler = (fn: Function) => (req: Request, res: Response, next: NextF
 
 router.get('/gym/:gymId/stats', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(gymIdParams, ['params']), asyncHandler(gymStats));
 const businessQuery = z.object({ monthsBack: z.coerce.number().int().min(0).max(60).optional() });
-router.get('/gym/:gymId/business', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(gymIdParams, ['params']), validate(businessQuery, ['query']), asyncHandler(businessSummary));
+router.get('/gym/:gymId/business', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), requireFeature('profit-loss'), validate(gymIdParams, ['params']), validate(businessQuery, ['query']), asyncHandler(businessSummary));
 router.get('/gym/:gymId/analytics', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), requireFeature('advanced-reports'), validate(gymIdParams, ['params']), asyncHandler(gymAnalytics));
 router.get('/gym/:gymId/revenue', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), validate(gymIdParams, ['params']), asyncHandler(revenueReport));
 router.get('/gym/:gymId/trainers', authenticate, authorize(['GYM_ADMIN', 'SUPER_ADMIN']), requireFeature('advanced-reports'), validate(gymIdParams, ['params']), asyncHandler(trainerPerformance));

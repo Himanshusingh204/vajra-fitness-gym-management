@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getMyDays, type TrackerDay } from '@/api/more';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getMyDays, getMySummary, type TrackerDay } from '@/api/more';
 import { Button } from '@/components/Button';
-import { Card, ListRow } from '@/components/Card';
+import { Card, ListRow, Stat } from '@/components/Card';
 import { Field } from '@/components/Field';
 import { Screen } from '@/components/Screen';
+import { Segmented } from '@/components/Segmented';
 import { ErrorState, FormError, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
 import { formatDate } from '@/lib/format';
@@ -27,7 +28,8 @@ type Metric = {
   adds: [number, string][];
 };
 
-// Keep goals, limits and steps the same as frontend/src/pages/member/Tracker.tsx.
+// Keep goals, limits and steps the same as frontend/src/pages/member/trackerMetrics.ts, and goals the same as
+// GOALS in backend/src/controllers/tracker.controller.ts.
 const METRICS: Metric[] = [
   { key: 'steps', label: 'Steps', icon: 'footsteps-outline', goal: 8000, max: 100_000, per: 1, unit: 'steps', adds: [[1000, '1,000'], [2500, '2,500']] },
   { key: 'waterMl', label: 'Water', icon: 'water-outline', goal: 2500, max: 20_000, per: 1, unit: 'ml', adds: [[250, '250 ml'], [500, '500 ml']] },
@@ -110,6 +112,46 @@ function MetricCard({ metric: m, value, onSave }: { metric: Metric; value: numbe
   );
 }
 
+const PERIODS = [7, 30, 90].map((d) => ({ value: String(d), label: `${d} days` }));
+
+// Worked out on the server, so the website shows the same numbers.
+function Numbers() {
+  const [days, setDays] = useState('30');
+  const summary = useQuery({ queryKey: [...KEY, 'summary', days], queryFn: () => getMySummary(Number(days)), placeholderData: keepPreviousData });
+  const data = summary.data;
+  return (
+    <View style={styles.list}>
+      <Text variant="heading">My analytics</Text>
+      <Segmented label="Period" value={days} options={PERIODS} onChange={setDays} />
+      {summary.isError ? (
+        <ErrorState error={summary.error} onRetry={() => summary.refetch()} />
+      ) : !data ? (
+        <Loading />
+      ) : (
+        <>
+          <View style={styles.stats}>
+            <Stat label="Days in a row" value={data.streak} icon="flame-outline" tone="warning" />
+            <Stat label="Days logged" value={data.daysLogged} icon="create-outline" />
+            <Stat label="Gym visits" value={data.visits} icon="enter-outline" tone="accent" />
+          </View>
+          {METRICS.map((m) => {
+            const { average, best, goalDays, previousAverage } = data.metrics[m.key];
+            const change = previousAverage && average ? Math.round(((average - previousAverage) / previousAverage) * 100) : null;
+            return (
+              <ListRow
+                key={m.key}
+                icon={m.icon}
+                title={`${m.label}: ${shown(m, average)}${m.key === 'steps' ? '' : ` ${m.unit}`} on an average day`}
+                subtitle={`Best ${shown(m, best)}, goal reached on ${goalDays} ${goalDays === 1 ? 'day' : 'days'}${change === null ? '' : `, ${change > 0 ? '+' : ''}${change}% on the ${days} days before`}`}
+              />
+            );
+          })}
+        </>
+      )}
+    </View>
+  );
+}
+
 // Manual entry only: nothing here reads the phone's step counter.
 export default function Tracker() {
   const queryClient = useQueryClient();
@@ -157,6 +199,7 @@ export default function Tracker() {
           {METRICS.map((m) => (
             <MetricCard key={m.key} metric={m} value={today[m.key]} onSave={(value) => setToday(m.key, value)} />
           ))}
+          <Numbers />
           <View style={styles.list}>
             <Text variant="heading">Last 7 days</Text>
             {[...days].reverse().map((d) => (
@@ -175,4 +218,5 @@ const styles = StyleSheet.create({
   track: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
   bar: { height: 8, borderRadius: radius.pill },
   list: { gap: space.sm },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
 });

@@ -1,31 +1,14 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Droplets, Dumbbell, Footprints, Loader2, Moon, Plus, type LucideIcon } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
+import { Link } from 'react-router';
 import { getMyDays, saveMyDay, type TrackerDay } from '../../api/tracker.api';
 import { BarChart } from '../../components/charts';
 import PageHeader from '../../components/ui/PageHeader';
-
-type MetricKey = Exclude<keyof TrackerDay, 'date'>;
-type Metric = {
-  key: MetricKey; label: string; icon: LucideIcon; goal: number; max: number;
-  /** Stored units in one shown unit: sleep is kept in minutes and shown in hours. */
-  per: number; unit: string; adds: [number, string][];
-};
-
-// Keep goals, limits and steps the same as mobile/app/tracker.tsx.
-const METRICS: Metric[] = [
-  { key: 'steps', label: 'Steps', icon: Footprints, goal: 8000, max: 100_000, per: 1, unit: 'steps', adds: [[1000, '1,000'], [2500, '2,500']] },
-  { key: 'waterMl', label: 'Water', icon: Droplets, goal: 2500, max: 20_000, per: 1, unit: 'ml', adds: [[250, '250 ml'], [500, '500 ml']] },
-  { key: 'sleepMinutes', label: 'Sleep', icon: Moon, goal: 480, max: 1440, per: 60, unit: 'hours', adds: [[30, '30 min'], [60, '1 hour']] },
-  { key: 'activeMinutes', label: 'Workout', icon: Dumbbell, goal: 30, max: 1440, per: 1, unit: 'min', adds: [[15, '15 min'], [30, '30 min']] },
-];
+import { METRICS, shown, todayKey, type Metric, type MetricKey } from './trackerMetrics';
 
 const KEY = ['myDays'];
 const EMPTY = { steps: 0, waterMl: 0, sleepMinutes: 0, activeMinutes: 0 };
-const shown = (m: Metric, value: number) => Math.round((value / m.per) * 10) / 10;
-
-// The gym's calendar day, which is what the server checks against.
-const todayKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 function MetricCard({ metric: m, value, onSave }: { metric: Metric; value: number; onSave: (value: number) => void }) {
   const [draft, setDraft] = useState('');
@@ -40,7 +23,7 @@ function MetricCard({ metric: m, value, onSave }: { metric: Metric; value: numbe
   return (
     <section aria-label={m.label} className="min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5">
       <div className="flex items-center gap-3">
-        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)]/10 text-[var(--color-primary)]"><Icon className="h-5 w-5" /></span>
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: m.color, background: `color-mix(in srgb, ${m.color} 14%, transparent)` }}><Icon className="h-5 w-5" /></span>
         <h3 className="font-bold text-[var(--color-deepgray)]">{m.label}</h3>
         <span className="ml-auto text-sm font-semibold text-[var(--color-muted)]">{percent >= 100 ? 'Goal reached' : `${percent}%`}</span>
       </div>
@@ -49,7 +32,7 @@ function MetricCard({ metric: m, value, onSave }: { metric: Metric; value: numbe
         {' '}of {shown(m, m.goal).toLocaleString('en-IN')} {m.unit}
       </p>
       <div role="progressbar" aria-label={`${m.label} goal`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--color-border)]">
-        <div className="h-full rounded-full bg-[var(--color-primary)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${percent}%`, background: m.color }} />
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {m.adds.map(([amount, label]) => (
@@ -70,7 +53,7 @@ function MetricCard({ metric: m, value, onSave }: { metric: Metric; value: numbe
 
 export default function Tracker() {
   const queryClient = useQueryClient();
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: KEY, queryFn: getMyDays });
+  const { data, isPending, isError, refetch } = useQuery({ queryKey: KEY, queryFn: () => getMyDays() });
   const [chartKey, setChartKey] = useState<MetricKey>('steps');
   const chosen = METRICS.find((m) => m.key === chartKey)!;
 
@@ -109,7 +92,7 @@ export default function Tracker() {
 
   return (
     <div className="max-w-5xl">
-      <PageHeader title="Daily tracker" description="Log your steps, water, sleep and workout for today." />
+      <PageHeader title="Daily tracker" description="Log your steps, water, sleep and workout for today. The app shows the same numbers." actions={<Link to="/dashboard/analytics" className="btn-outline">My analytics</Link>} />
       {isPending ? (
         <p role="status" className="flex items-center gap-2 p-8 text-[var(--color-muted)]"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Loading your day</p>
       ) : isError ? (

@@ -23,6 +23,11 @@ import DataTable, { type Column } from '../components/ui/DataTable';
 import StatusBadge from '../components/ui/StatusBadge';
 import { useTableQuery } from '../components/ui/useTableQuery';
 import { errorText } from '../utils/errorText';
+import { MAINTENANCE_SECTION } from '../utils/maintenance';
+import { PLAN_FEATURES } from '../utils/planFeatures';
+import MaintenancePanel from './superadmin/MaintenancePanel';
+import SiteHealth from './superadmin/SiteHealth';
+import GymExtras from './superadmin/GymExtras';
 import type { SaaSPlan } from '../api/saas.api';
 
 type AnalyticsData = {
@@ -119,12 +124,6 @@ const deltaNote = ({ last30, prev30 }: OverviewCount) => {
   return `+${last30} this month, ${pct >= 0 ? 'up' : 'down'} ${Math.abs(pct)}%`;
 };
 
-// Features the server only opens for plans that list them (PLAN_FEATURES in entitlements.service.ts).
-const PLAN_FEATURES: Record<string, string> = {
-  'pt-bookings': 'Personal training bookings',
-  'workout-slips': 'Workout slips',
-  'advanced-reports': 'Analytics',
-};
 const EMPTY_PLAN = {
   name: '', code: '', description: '', monthlyPrice: 0, quarterlyPrice: 0, halfYearlyPrice: 0, yearlyPrice: 0,
   maxGyms: 1, maxBranches: 1, maxMembers: '', maxTrainers: '', maxStaff: '', features: '', included: [] as string[],
@@ -137,8 +136,8 @@ type Subscription = {
   amount: number;
   startDate: string;
   endDate: string;
-  gym: { id: string; name: string; city: string };
-  plan: { id: string; name: string; code: string; monthlyPrice: number };
+  gym: { id: string; name: string; city: string; extraFeatures: string[] };
+  plan: { id: string; name: string; code: string; monthlyPrice: number; features: string };
 };
 
 type PlatformMessage = {
@@ -233,11 +232,13 @@ const SuperAdminDashboard = () => {
     refetchInterval: 60000,
   });
 
-  const { data: siteContent = [], isLoading: siteContentLoading } = useQuery<SiteContent[]>({
+  const { data: allSiteContent = [], isLoading: siteContentLoading } = useQuery<SiteContent[]>({
     queryKey: ['admin-site-content'],
     queryFn: () => api.get('/admin/cms/site-content').then((r) => r.data),
     refetchInterval: 60000,
   });
+  // The maintenance switches have their own page.
+  const siteContent = allSiteContent.filter((c) => c.section !== MAINTENANCE_SECTION);
 
   const { data: tickets = [], isLoading: ticketsLoading } = useQuery<Ticket[]>({
     queryKey: ['admin-tickets'],
@@ -1079,6 +1080,8 @@ const SuperAdminDashboard = () => {
           </Panel>
         )}
 
+        {activeTab === 'maintenance' && <MaintenancePanel />}
+        {activeTab === 'site-health' && <SiteHealth />}
         {activeTab === 'system' && <SystemStatus />}
         {activeTab === 'finance' && <FinancePanel />}
 
@@ -1689,6 +1692,7 @@ const SuperAdminDashboard = () => {
                                 {saasPlans.filter((p) => p.isActive && p.id !== s.plan.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                               </select>
                             )}
+                            <GymExtras key={s.gym.extraFeatures.join()} gym={s.gym} planFeatures={s.plan.features} />
                           </td>
                           <td data-label="Invoice" className="px-6 py-4">
                             {s.amount > 0 ? (

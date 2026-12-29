@@ -18,7 +18,7 @@ export default function PhotoBanner({ photo, name, text, actions, changeTo }: Pr
       <div className="flex min-h-48 flex-col justify-end gap-5 p-6 pt-14 sm:p-8 md:flex-row md:items-end md:justify-between">
         <div className="stagger min-w-0">
           <p className="text-sm font-medium text-white/80">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-white! sm:text-4xl">{greeting()}{name ? `, ${name}` : ''}</h2>
+          <h2 className="mt-1 font-display text-4xl uppercase tracking-wide text-white! sm:text-5xl">{greeting()}{name ? `, ${name}` : ''}</h2>
           <p className="mt-1 text-white/85">{text}</p>
         </div>
         {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}

@@ -35,6 +35,8 @@ export const getPublicSiteContent = async (_req: Request, res: Response) => {
       where: { isActive: true },
       orderBy: { key: 'asc' },
     });
+    // Maintenance switches come this way, so an old answer must not be handed out for long.
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=30');
     res.json(entries);
   } catch {
     res.status(500).json({ error: 'Failed to fetch site content' });

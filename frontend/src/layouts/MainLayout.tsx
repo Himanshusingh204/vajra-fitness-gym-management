@@ -4,6 +4,7 @@ import { useSiteContent, useSupport } from '../hooks/useSiteContent';
 import Navbar from '../components/Navbar';
 import CookieConsent from '../components/CookieConsent';
 import PageTransition from '../components/PageTransition';
+import MaintenanceGate from '../components/MaintenanceGate';
 import { MapPin, Phone, Mail, ArrowUpRight } from 'lucide-react';
 
 const FOOTER_LINKS = {
@@ -42,7 +43,7 @@ const MainLayout = () => {
       <main id="main" className="flex-grow pt-[var(--nav-height)]">
         {announcement && <p role="status" className="site-notice bg-[var(--color-section-dark)] px-4 py-2.5 text-center text-sm font-semibold text-white">{announcement}</p>}
         <PageTransition>
-          <Outlet />
+          <MaintenanceGate><Outlet /></MaintenanceGate>
         </PageTransition>
       </main>
 

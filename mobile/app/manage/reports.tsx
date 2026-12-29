@@ -7,8 +7,10 @@ import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
 import { FormError } from '@/components/States';
 import { Text } from '@/components/Text';
+import { usePlan } from '@/hooks/usePlan';
 import { useWorkGym } from '@/hooks/useWorkGym';
 import { localDateKey } from '@/lib/format';
+import { REPORT_FEATURE } from '@/lib/planFeatures';
 import { saveFile } from '@/lib/saveFile';
 import { space } from '@/theme';
 
@@ -39,6 +41,7 @@ const range = (period: Period) => {
 
 export default function Reports() {
   const gymId = useWorkGym();
+  const { isLocked } = usePlan();
   const [period, setPeriod] = useState<Period>('month');
   const save = useMutation({
     mutationFn: async ({ kind, type, dated }: { kind: string; type: 'pdf' | 'csv'; dated: boolean }) => {
@@ -61,7 +64,7 @@ export default function Reports() {
       />
       <FormError error={save.error} />
       <View style={styles.grid}>
-        {REPORTS.map(({ kind, title, dated }) => (
+        {REPORTS.filter(({ kind }) => !isLocked(REPORT_FEATURE[kind])).map(({ kind, title, dated }) => (
           <Card key={kind} style={styles.card}>
             <Text variant="label">{title}</Text>
             <Text variant="small" muted>

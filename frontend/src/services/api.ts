@@ -100,7 +100,7 @@ api.interceptors.response.use(
         const message = isDbDown(err)
           ? DB_DOWN_MESSAGE
           : err.response
-          ? (err.response.data?.error || 'Something went wrong. Please try again.')
+          ? (err.response.data?.error?.message || err.response.data?.error || 'Something went wrong. Please try again.')
           : 'Unable to reach the server. Check that the backend is running and try again.';
         useNotificationStore.getState().addNotification('error', message);
       }

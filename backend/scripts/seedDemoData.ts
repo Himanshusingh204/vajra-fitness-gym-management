@@ -1,3 +1,4 @@
+import { PLAN_FEATURES } from '../src/services/entitlements.service';
 import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 
@@ -122,7 +123,7 @@ async function seedSaaS() {
       maxStaff: 20,
       maxBranches: 3,
       advancedReports: true,
-      features: JSON.stringify(['member-management', 'attendance', 'fee-collection', 'member-portal', 'pt-bookings', 'workout-slips', 'advanced-reports', 'priority-support']),
+      features: JSON.stringify(['member-management', 'attendance', 'fee-collection', 'member-portal', ...Object.keys(PLAN_FEATURES), 'priority-support']),
     },
     {
       name: 'Enterprise',
@@ -139,7 +140,7 @@ async function seedSaaS() {
       maxStaff: 100,
       maxBranches: 20,
       advancedReports: true,
-      features: JSON.stringify(['member-management', 'attendance', 'fee-collection', 'member-portal', 'pt-bookings', 'workout-slips', 'advanced-reports', 'priority-support', 'multi-branch', 'dedicated-manager']),
+      features: JSON.stringify(['member-management', 'attendance', 'fee-collection', 'member-portal', ...Object.keys(PLAN_FEATURES), 'priority-support', 'multi-branch', 'dedicated-manager']),
     },
   ];
 

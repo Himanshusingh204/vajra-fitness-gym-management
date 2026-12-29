@@ -1,4 +1,5 @@
 import { Redirect, Stack } from 'expo-router';
+import { PlanGate } from '@/components/PlanGate';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { fonts } from '@/theme';
@@ -9,6 +10,7 @@ export default function ManageLayout() {
   if (status !== 'signedIn' || user?.role !== 'GYM_ADMIN') return <Redirect href="/" />;
   return (
     <Stack
+      screenLayout={({ children, route }) => <PlanGate screen={route.name}>{children}</PlanGate>}
       screenOptions={{
         contentStyle: { backgroundColor: colors.background },
         headerStyle: { backgroundColor: colors.surface },

@@ -26,6 +26,10 @@ Declared as CSS variables in `index.css`, light values on `:root`, dark values u
 
 Borders (`--color-border`, `--color-border-strong`) and the focus ring (`--color-ring`) are translucent and also switch per theme. `--color-section-dark` (`#141618`) is used for CTA bands and the footer and stays dark in both themes.
 
+## Dashboard accents
+
+`DashboardShell` sets `data-role`; `index.css` gives members teal, trainers indigo, staff green and the admin navy. Gym owners keep burgundy. Errors use `--color-danger`, not the accent. `--metric-*` colours the four tracker measures. Dropdowns (`select.input-field`) use `appearance: base-select` where the browser has it.
+
 ## Type
 
 `--font-sans` is Outfit. `--font-display` is Bebas Neue, falling back to Outfit. Both load from Google Fonts in `frontend/index.html`.

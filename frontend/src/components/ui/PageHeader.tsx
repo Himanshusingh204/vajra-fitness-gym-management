@@ -38,7 +38,7 @@ export default function PageHeader({ title, description, breadcrumbs, actions }:
             </ol>
           </nav>
         )}
-        <h2 className="truncate text-2xl font-extrabold text-[var(--color-deepgray)]">{title}</h2>
+        <h2 className="display truncate text-3xl sm:text-4xl">{title}</h2>
         {description && <p className="mt-1 text-sm text-[var(--color-muted)]">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}

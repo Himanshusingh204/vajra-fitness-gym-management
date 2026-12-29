@@ -10,6 +10,7 @@ import { logAudit } from '../utils/audit';
 import { startOfDayIn, startOfMonthIn } from '../utils/time';
 import { findDuplicateGym } from '../utils/duplicateGym';
 import { withRatings } from '../services/review.service';
+import { endingSoon, quietMember } from '../services/membership.service';
 import { protectedChanges, submitGymChange } from '../services/approval.service';
 
 const num = z.coerce.number();
@@ -308,7 +309,7 @@ export const getGymStats = async (req: AuthRequest, res: Response) => {
 
       const monthStart = startOfMonthIn(new Date());
 
-      const [totalMembers, activeMembers, pendingMembers, trainers, staff, totalFeesPaid, monthFeesPaid, pendingFees, attendanceToday, plans, notices] = await Promise.all([
+      const [totalMembers, activeMembers, pendingMembers, trainers, staff, totalFeesPaid, monthFeesPaid, pendingFees, attendanceToday, plans, notices, plansEndingSoon, quietMembers] = await Promise.all([
         prisma.memberDetails.count({ where: { gymId } }),
         prisma.memberDetails.count({ where: { gymId, status: 'ACTIVE' } }),
         prisma.memberDetails.count({ where: { gymId, status: 'PENDING' } }),
@@ -320,6 +321,8 @@ export const getGymStats = async (req: AuthRequest, res: Response) => {
         prisma.attendance.count({ where: { gymId, checkIn: { gte: todayStart, lt: todayEnd } } }),
         prisma.membershipPlan.count({ where: { gymId } }),
         prisma.notice.count({ where: { gymId } }),
+        prisma.membership.count({ where: { gymId, ...endingSoon() } }),
+        prisma.memberDetails.count({ where: { gymId, ...quietMember() } }),
       ]);
 
       return {
@@ -334,6 +337,8 @@ export const getGymStats = async (req: AuthRequest, res: Response) => {
         attendanceToday,
         plans,
         notices,
+        plansEndingSoon,
+        quietMembers,
       };
     });
 

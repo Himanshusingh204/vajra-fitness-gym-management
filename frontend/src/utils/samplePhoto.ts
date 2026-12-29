@@ -25,3 +25,6 @@ const OTHERWISE: Record<PhotoKind, string> = { product: 'supplement', equipment:
 
 export const sampleName = (name: string, kind: PhotoKind) => WORDS.find(([word]) => word.test(name))?.[1] ?? OTHERWISE[kind];
 export const samplePhoto = (name: string, kind: PhotoKind) => `/samples/${sampleName(name, kind)}.webp`;
+
+/** Another photo each day, the same one all day. */
+export const dailyPhoto = (photos: string[]) => photos[Math.floor(Date.now() / 86_400_000) % photos.length];

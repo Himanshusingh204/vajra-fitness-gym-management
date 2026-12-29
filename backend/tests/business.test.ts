@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../src/utils/prisma';
 import { monthIndexIn, startOfMonthIn } from '../src/utils/time';
-import { authGet, authPost, authPut, authToken, seedAdmin, seedMember, seedSubscription } from './helpers';
+import { authGet, authPost, authPut, authToken, seedAdmin, seedMember } from './helpers';
 
 const setup = async () => {
   const { user, gym } = await seedAdmin();
-  await seedSubscription(gym.id, 50, 50, 50);
   const owner = await authToken(user);
   const supplier = await prisma.supplier.create({ data: { gymId: gym.id, name: 'Fit Foods' } });
   const product = await prisma.product.create({ data: { gymId: gym.id, name: 'Whey 1kg', stock: 2, minimumStock: 5, purchasePrice: 900, sellingPrice: 1500 } });
