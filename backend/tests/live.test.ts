@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import app from '../src/app';
 import { startLive } from '../src/utils/live';
+import { dayKeyIn } from '../src/utils/time';
 import { authGet, authPost, authToken, seedAdmin, seedMember, seedSubscription } from './helpers';
 
 let server: Server;
@@ -52,7 +53,7 @@ describe('Live updates', () => {
     expect(await until(() => owner!.got.includes('changed'))).toBe(true);
 
     // A new fee also notifies that member.
-    const dueDate = new Date().toISOString().slice(0, 10);
+    const dueDate = dayKeyIn(new Date());
     await authPost(token, `/api/fees/gym/${a.gym.id}`, { memberId: details.id, amount: 100, dueDate, status: 'PENDING' });
     expect(await until(() => member!.got.includes('changed'))).toBe(true);
     await new Promise((r) => setTimeout(r, 200));
